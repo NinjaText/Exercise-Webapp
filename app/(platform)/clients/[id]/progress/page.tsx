@@ -11,6 +11,7 @@ import { getInitials } from "@/lib/utils/display-name";
 import { PhotosTab } from "@/components/progress/photos-tab";
 import { MetricsTab } from "@/components/progress/metrics-tab";
 import { SoapNotesTab } from "@/components/progress/soap-notes-tab";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -40,7 +41,7 @@ export default async function ClientProgressPage({ params }: Props) {
       <Tabs defaultValue="photos" className="gap-6">
         <PageHeader
           title="Progress tracking"
-          description={`${photos.length} photos · ${metricTypes.length} metric types · ${notes.length} notes`}
+          description={`${pluralize(photos.length, "photo")} · ${pluralize(metricTypes.length, "metric type")} · ${pluralize(notes.length, "note")}`}
           meta={
             <div className="flex min-w-0 items-center gap-3">
               <Avatar className="size-10">

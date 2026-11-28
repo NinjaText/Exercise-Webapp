@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireCronSecret } from "@/lib/auth/cron-secret";
 import { sweepReferrals } from "@/lib/referrals/sweep";
 
 // Stripe calls per open referral; allow a long run.
@@ -14,13 +15,9 @@ export const maxDuration = 300;
  * CRON_SECRET convention: Authorization: Bearer <CRON_SECRET>.
  */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  // Fails closed when CRON_SECRET is unset (lib/auth/cron-secret.ts).
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   try {
     return NextResponse.json(await sweepReferrals());

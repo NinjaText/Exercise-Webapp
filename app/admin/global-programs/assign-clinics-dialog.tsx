@@ -40,8 +40,8 @@ export function AssignClinicsDialog({
       if (result.success) {
         toast.success(
           selected.length === 0
-            ? "Program is now available to all clinics"
-            : `Program assigned to ${selected.length} clinic${selected.length === 1 ? "" : "s"}`
+            ? "Program is now available to all organizations"
+            : `Program assigned to ${selected.length} organization${selected.length === 1 ? "" : "s"}`
         );
         onOpenChange(false);
         router.refresh();
@@ -57,7 +57,7 @@ export function AssignClinicsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign to Clinics</DialogTitle>
+          <DialogTitle>Assign to Organizations</DialogTitle>
         </DialogHeader>
         <div className="py-4">
           <ClinicVisibilitySelector

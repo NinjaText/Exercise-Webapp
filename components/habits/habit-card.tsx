@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { Check, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { logHabitAction, deleteHabitAction } from "@/actions/habit-actions";
+import { callAction } from "@/lib/utils/call-action";
+import { browserDayKey } from "@/lib/utils/local-day";
 import { HabitWeekGrid } from "./habit-week-grid";
 import {
   AlertDialog,
@@ -44,11 +46,13 @@ interface HabitCardProps {
   habit: Habit;
   onToggle?: (habitId: string, completed: boolean) => void;
   showDelete?: boolean;
+  /** The viewer's local "today" as a UTC-anchored day (from the server); the week grid highlights it. */
+  today?: Date | string;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function HabitCard({ habit, onToggle, showDelete = false }: HabitCardProps) {
+export function HabitCard({ habit, onToggle, showDelete = false, today }: HabitCardProps) {
   const [isPending, startTransition] = useTransition();
 
   const todayLog = habit.logs[0] ?? null;
@@ -59,10 +63,36 @@ export function HabitCard({ habit, onToggle, showDelete = false }: HabitCardProp
     const nextCompleted = !isCompleted;
 
     startTransition(async () => {
-      const result = await logHabitAction(habit.id, nextCompleted);
+      // The browser's calendar day, so a 00:21 tap lands on today, not UTC's yesterday.
+      const result = await callAction(() =>
+        logHabitAction(habit.id, nextCompleted, undefined, undefined, browserDayKey())
+      );
 
       if (result.success) {
-        toast.success(nextCompleted ? "Habit logged!" : "Habit unmarked");
+        if (nextCompleted) {
+          // The "Done today" button does toggle back, but nothing says so;
+          // an Undo on the toast makes a mis-tap recoverable on the spot.
+          toast.success("Habit logged!", {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                startTransition(async () => {
+                  const undo = await callAction(() =>
+                    logHabitAction(habit.id, false, undefined, undefined, browserDayKey())
+                  );
+                  if (undo.success) {
+                    toast.success("Habit unmarked");
+                    onToggle?.(habit.id, false);
+                  } else {
+                    toast.error(undo.error ?? "Failed to update habit");
+                  }
+                });
+              },
+            },
+          });
+        } else {
+          toast.success("Habit unmarked");
+        }
         onToggle?.(habit.id, nextCompleted);
       } else {
         toast.error(result.error ?? "Failed to update habit");
@@ -157,13 +187,14 @@ export function HabitCard({ habit, onToggle, showDelete = false }: HabitCardProp
       </div>
 
       {/* Week grid */}
-      <HabitWeekGrid logs={habit.weekLogs ?? habit.logs} />
+      <HabitWeekGrid logs={habit.weekLogs ?? habit.logs} today={today} />
 
       {/* Complete button */}
       <button
         onClick={handleToggle}
         disabled={isPending}
         aria-label={isCompleted ? "Mark as not done" : "Mark as done"}
+        title={isCompleted ? "Tap to undo" : undefined}
         className={cn(
           "mt-auto flex h-10 w-full items-center justify-center gap-2 rounded-lg text-label outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
           isCompleted

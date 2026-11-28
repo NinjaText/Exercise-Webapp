@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireCronSecret } from "@/lib/auth/cron-secret";
 import { retryStuckProgramPurchases } from "@/lib/services/program-purchase.service";
 import { retryStuckOfferPurchases } from "@/lib/services/offer-purchase.service";
 
@@ -23,13 +24,9 @@ import { retryStuckOfferPurchases } from "@/lib/services/offer-purchase.service"
  * Vercel Cron automatically sends this header when CRON_SECRET is configured.
  */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  // Fails closed when CRON_SECRET is unset (lib/auth/cron-secret.ts).
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const [funnel, offers] = await Promise.allSettled([
     retryStuckProgramPurchases(),

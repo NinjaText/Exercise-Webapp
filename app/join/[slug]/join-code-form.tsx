@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,9 +32,18 @@ export function JoinCodeForm({ slug, clubName }: { slug: string; clubName: strin
           autoComplete="off" autoCapitalize="characters" required className="h-11" />
       </div>
       {error && <p className="text-body text-danger-foreground" role="alert">{error}</p>}
-      <Button type="submit" size="lg" className="h-11 w-full" disabled={pending || !code.trim()}>
+      {/* Only disabled while checking: a long-lived half-opacity button on a
+          club-branded primary colour falls below readable contrast, and the
+          input's `required` already stops an empty submit. */}
+      <Button type="submit" size="lg" className="h-11 w-full" disabled={pending}>
         {pending ? "Checking…" : "Continue"}
       </Button>
+      <p className="text-body text-muted-foreground">
+        Already a member?{" "}
+        <Link href="/sign-in" className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80">
+          Sign in
+        </Link>
+      </p>
     </form>
   );
 }

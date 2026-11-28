@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateClinicalPlan } from '@/lib/services/ai.service'
 import { isAiUsageLimitError } from '@/lib/ai/usage'
+import { getClientIdsForTrainer } from '@/lib/services/client.service'
 
 export const maxDuration = 30
 
@@ -23,7 +24,15 @@ export async function POST(req: Request) {
     if (!Array.isArray(body.programGoals) || body.programGoals.length === 0) {
       return NextResponse.json({ error: 'programGoals is required' }, { status: 400 })
     }
-    const plan = await generateClinicalPlan(body)
+    // The client's profile (PHI) seeds the prompt — only the caller's own
+    // clients, same as generatePlanAction / generateProgramAction.
+    if (body.clientId) {
+      const clientIds = await getClientIdsForTrainer(dbUser.id)
+      if (!clientIds.includes(body.clientId)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+    }
+    const plan = await generateClinicalPlan({ ...body, callerOrgId: dbUser.clerkOrgId })
     return NextResponse.json({ success: true, data: plan })
   } catch (error) {
     if (isAiUsageLimitError(error)) {

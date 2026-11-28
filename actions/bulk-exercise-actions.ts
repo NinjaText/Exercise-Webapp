@@ -1,6 +1,7 @@
 "use server";
 
 import { activeCallerOnly } from "@/lib/auth/active-user";
+import { isSuperAdmin } from "@/lib/current-user";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -39,19 +40,32 @@ export interface BulkExerciseInput {
   isAssessment?: boolean;
 }
 
-async function getBulkTrainer() {
+export interface BulkImportOptions {
+  /** Super admin publishing to the Universal library (duplicates checked against every active exercise). */
+  universal?: boolean;
+}
+
+async function getBulkTrainer(options: BulkImportOptions = {}) {
   const { userId } = await auth();
   if (!userId) return { error: "Unauthorized" } as const;
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { error: "User not found" } as const;
+
+  if (options.universal) {
+    // Universal is admin-curated; a trainer asking for it gets the same
+    // refusal as any other forbidden write, never a silent fallback to org.
+    if (!(await isSuperAdmin())) return { error: "Forbidden" } as const;
+    return { dbUser, orgData: { source: "UNIVERSAL" as const }, superAdmin: true } as const;
+  }
+
   if (dbUser.role !== "TRAINER") return { error: "Forbidden" } as const;
 
   // Route to org library if the trainer belongs to an org
   const orgData = dbUser.clerkOrgId
     ? { source: "ORGANIZATION" as const, organizationId: dbUser.clerkOrgId }
     : {};
-  return { dbUser, orgData } as const;
+  return { dbUser, orgData, superAdmin: false } as const;
 }
 
 function duplicateCountMessage(conflicts: BatchExerciseConflict[]): string {
@@ -66,8 +80,11 @@ function duplicateCountMessage(conflicts: BatchExerciseConflict[]): string {
  * reviewed, so duplicates are flagged on their rows before Publish.
  * `index` in each conflict refers to the position in `rows`.
  */
-export async function checkBulkExerciseConflictsAction(rows: { name: string; videoUrl?: string }[]) {
-  const caller = await getBulkTrainer();
+export async function checkBulkExerciseConflictsAction(
+  rows: { name: string; videoUrl?: string }[],
+  options: BulkImportOptions = {}
+) {
+  const caller = await getBulkTrainer(options);
   if ("error" in caller) return { success: false as const, error: caller.error };
   if (rows.length > 200) return { success: false as const, error: "Too many rows" };
 
@@ -78,10 +95,13 @@ export async function checkBulkExerciseConflictsAction(rows: { name: string; vid
   return { success: true as const, conflicts };
 }
 
-export async function bulkCreateExercisesAction(exercises: BulkExerciseInput[]) {
-  const caller = await getBulkTrainer();
+export async function bulkCreateExercisesAction(
+  exercises: BulkExerciseInput[],
+  options: BulkImportOptions = {}
+) {
+  const caller = await getBulkTrainer(options);
   if ("error" in caller) return { success: false as const, error: caller.error };
-  const { dbUser, orgData } = caller;
+  const { dbUser, orgData, superAdmin } = caller;
 
   if (!exercises.length) return { success: false as const, error: "No exercises provided" };
 
@@ -124,15 +144,16 @@ export async function bulkCreateExercisesAction(exercises: BulkExerciseInput[]) 
 
     await logAudit({
       actorId: dbUser.id,
-      actorType: deriveActorType(dbUser),
+      actorType: superAdmin ? "SUPER_ADMIN" : deriveActorType(dbUser),
       actorName: `${dbUser.firstName} ${dbUser.lastName}`,
       action: AUDIT_ACTIONS.EXERCISE_CREATED,
       targetType: "Exercise",
-      orgId: dbUser.clerkOrgId,
-      metadata: { count: created.length, names: created.slice(0, 20).map((e) => e.name) },
+      orgId: superAdmin ? null : dbUser.clerkOrgId,
+      metadata: { count: created.length, names: created.slice(0, 20).map((e) => e.name), universal: !!superAdmin },
     });
 
     revalidatePath("/exercises");
+    revalidatePath("/admin/exercises");
     return { success: true as const, count: created.length };
   } catch (error) {
     console.error("Failed to bulk create exercises:", error);

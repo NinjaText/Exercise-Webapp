@@ -38,7 +38,7 @@ export const DEFAULT_LIGHT_TOKENS: Record<LightToken, string> = {
   "brand-foreground": "oklch(0.446 0.074 54)",
   "brand-soft": "oklch(0.951 0.015 68)",
   "brand-border": "oklch(0.866 0.034 66)",
-  "chart-2": "oklch(0.514 0.082 56)",
+  "chart-2": "oklch(0.334 0.03 52)",
   sidebar: "oklch(0.275 0.013 52)",
   "sidebar-gradient-end": "oklch(0.237 0.011 48)",
   "sidebar-accent": "oklch(0.334 0.018 53)",

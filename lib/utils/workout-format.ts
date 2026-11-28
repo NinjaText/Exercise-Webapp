@@ -15,8 +15,13 @@ import {
 } from "@/lib/utils/follow-along";
 
 /**
- * "Week 2, Day 3: Upper Body" — omits whichever index the workout doesn't carry.
+ * "Week 2: Upper Body" — omitted when the workout carries no week index.
  * A follow-along video day counts days across the whole run instead: "Day 12: Mobility flow".
+ *
+ * `dayIndex` is a weekday offset (0 = the program's first day of the week),
+ * not an ordinal, so "Day 5" here would contradict the program page, which
+ * numbers a 3-day week "Day 1–3". The surfaces that use this label already
+ * show the calendar date, so the day is left out rather than mislabelled.
  */
 export function formatDayLabel(
   workout?: {
@@ -36,10 +41,7 @@ export function formatDayLabel(
   ) {
     return `Day ${dayNumberFromIndices(workout.weekIndex, workout.dayIndex)}: ${workout.name || "Workout Session"}`;
   }
-  const parts: string[] = [];
-  if (workout.weekIndex != null) parts.push(`Week ${workout.weekIndex + 1}`);
-  if (workout.dayIndex != null) parts.push(`Day ${workout.dayIndex + 1}`);
-  const prefix = parts.length > 0 ? `${parts.join(", ")}: ` : "";
+  const prefix = workout.weekIndex != null ? `Week ${workout.weekIndex + 1}: ` : "";
   return `${prefix}${workout.name || "Workout Session"}`;
 }
 

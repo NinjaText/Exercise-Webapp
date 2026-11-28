@@ -17,7 +17,10 @@ vi.mock("@clerk/nextjs", () => ({
     React.createElement("div", { "data-testid": "sign-up", "data-redirect": p.forceRedirectUrl, "data-routing": p.routing }),
 }));
 vi.mock("next/navigation", () => ({ redirect: mockRedirect }));
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mockFindUnique } } }));
+const mockOrgFindUnique = vi.fn(async () => null);
+vi.mock("@/lib/prisma", () => ({
+  prisma: { user: { findUnique: mockFindUnique }, organization: { findUnique: mockOrgFindUnique } },
+}));
 vi.mock("@/lib/services/branding.service", () => ({ getOrgBranding: mockGetOrgBranding }));
 vi.mock("@/components/onboarding/client-onboarding-form", () => ({
   ClientOnboardingForm: () => React.createElement("div", { "data-testid": "onboarding-form" }),

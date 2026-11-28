@@ -9,6 +9,7 @@ import { ExerciseImage } from "@/components/exercises/exercise-image";
 import { instructionsToBullets } from "./format-instructions";
 import { getPrescriptionText, isCircuitBlock, type PrescriptionSet } from "./prescription";
 import { WORKOUT_STATE } from "./workout-tokens";
+import { pluralize } from "@/lib/utils/formatting";
 
 /** The slice of a session's workout the preview reads (both trackers' shapes satisfy it). */
 export type PreviewExercise = {
@@ -68,7 +69,7 @@ export function WorkoutExercisePreview({ blocks }: { blocks: PreviewBlock[] }) {
                 {rounds > 1 && (
                   <Badge variant="secondary" className="shrink-0">
                     <RotateCcw className="size-3" aria-hidden />
-                    {rounds} rounds
+                    {pluralize(rounds, "round")}
                   </Badge>
                 )}
                 <span className="shrink-0 text-caption tabular-nums">{exercises.length} ex.</span>

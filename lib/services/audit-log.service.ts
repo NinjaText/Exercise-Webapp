@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { escapeRegExp } from "@/lib/utils/regex";
 import { getActingAdminFor } from "@/lib/clubs/acting-admin-for";
 import type { AuditActorType, Prisma, User } from "@prisma/client";
 
@@ -155,12 +156,12 @@ function buildAuditWhere(params: GetAuditLogsParams): Prisma.AuditLogWhereInput 
     ...(action ? { action } : actions && { action: { in: actions } }),
     ...(targetType && { targetType }),
     ...(actorNameSearch && {
-      actorName: { contains: actorNameSearch, mode: "insensitive" as const },
+      actorName: { contains: escapeRegExp(actorNameSearch), mode: "insensitive" as const },
     }),
     ...(search && {
       OR: [
-        { actorName: { contains: search, mode: "insensitive" as const } },
-        { targetLabel: { contains: search, mode: "insensitive" as const } },
+        { actorName: { contains: escapeRegExp(search), mode: "insensitive" as const } },
+        { targetLabel: { contains: escapeRegExp(search), mode: "insensitive" as const } },
       ],
     }),
     ...((dateFrom || dateTo) && {

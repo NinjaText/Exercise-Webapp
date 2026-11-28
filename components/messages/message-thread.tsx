@@ -96,6 +96,9 @@ export function MessageThread({
   const [composeMode, setComposeMode] = useState<"message" | "note">("message");
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // First scroll is a jump: a smooth scroll started during mount is cut short
+  // by the page transition and lands mid-thread with the last bubble clipped.
+  const hasScrolledRef = useRef(false);
   const typingClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -111,7 +114,16 @@ export function MessageThread({
   );
 
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+    const anchor = scrollRef.current;
+    if (!anchor) return;
+    const behavior: ScrollBehavior = hasScrolledRef.current ? "smooth" : "instant";
+    hasScrolledRef.current = true;
+    // Scroll the thread's own viewport rather than scrollIntoView, which also
+    // nudges every scrollable ancestor (the page) and can leave the list
+    // offset inside its container.
+    const viewport = anchor.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    if (viewport) viewport.scrollTo({ top: viewport.scrollHeight, behavior });
+    else anchor.scrollIntoView({ behavior });
   }, [visibleItems.length, recipientTyping]);
 
   /** Applies a realtime patch to one message item, leaving voice notes untouched. */

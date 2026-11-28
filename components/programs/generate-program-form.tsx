@@ -70,7 +70,8 @@ interface GenerateProgramFormProps {
   clients: ClientSummary[];
   initialClientId?: string;
   onGenerateExercises?: GenerateExercisesHandler;
-  redirectTo?: string;
+  /** Where to go after a custom generate handler saves; a function gets the new program id. */
+  redirectTo?: string | ((programId: string) => string);
   clinics?: { id: string; name: string }[];
 }
 
@@ -332,7 +333,12 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
       const result = await onGenerateExercises(genParams);
       if (result.success) {
         toast.success('Program generated successfully!');
-        router.push(redirectTo ?? (result.data ? `/programs/${result.data}` : '/programs'));
+        const fallback = result.data ? `/programs/${result.data}` : '/programs';
+        router.push(
+          typeof redirectTo === 'function'
+            ? (result.data ? redirectTo(result.data) : fallback)
+            : (redirectTo ?? fallback)
+        );
       } else {
         toast.error(result.error);
         setGenerateState('CONFIGURE');

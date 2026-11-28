@@ -18,16 +18,18 @@ interface Props {
 export default async function EditProgramPage({ params }: Props) {
   const { id } = await params;
 
-  const [user, { orgId: sessionOrgId }, program, exercises, organizationProfile] = await Promise.all([
+  const [user, { orgId: sessionOrgId }, program, organizationProfile] = await Promise.all([
     requireRole("TRAINER"),
     auth(),
     programService.getProgramById(id),
-    getExercises(),
     getOrganizationProfile().catch(() => null),
   ]);
   const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
 
   if (!program || program.trainerId !== user.id) notFound();
+
+  // UNIVERSAL plus this org's own library — never another org's exercises.
+  const exercises = await getExercises({ visibleToOrganizationId: organizationOrgId ?? null });
 
   // Follow-along programs are a list of video days, not exercise blocks —
   // the block builder would show every day as an empty workout.

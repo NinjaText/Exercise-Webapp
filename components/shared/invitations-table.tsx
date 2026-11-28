@@ -140,10 +140,11 @@ export function InvitationsTable({ invitations, clerkOrgId, onChanged }: Props) 
                     <td className="px-5 py-3 max-sm:p-0">
                       <StatusBadge status={invite.status} role={STATUS_ROLE[invite.status]} size="sm" />
                     </td>
-                    <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap max-sm:p-0">
+                    {/* Relative text depends on the render time, so server/client differences are expected. */}
+                    <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap max-sm:p-0" suppressHydrationWarning>
                       {formatDistanceToNow(new Date(invite.createdAt), { addSuffix: true })}
                     </td>
-                    <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
+                    <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell" suppressHydrationWarning>
                       {invite.status === "pending"
                         ? formatDistanceToNow(new Date(invite.expiresAt), { addSuffix: true })
                         : "—"}

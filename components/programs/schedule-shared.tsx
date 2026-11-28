@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Clock, Play, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasRealVideoUrl } from "@/lib/utils/video";
@@ -166,9 +168,12 @@ export function formatPrescription(sets: ExerciseSet[]): string {
 export function ReadOnlyPanel({
   workout,
   status,
+  action,
 }: {
   workout: WorkoutData;
   status?: string;
+  /** Optional footer link — e.g. "Start workout" for the client who owns the session. */
+  action?: { href: string; label: string };
 }) {
   const statusCfg = status ? (STATUS_CONFIG[status] ?? STATUS_CONFIG.SCHEDULED) : null;
 
@@ -282,6 +287,17 @@ export function ReadOnlyPanel({
           ))}
         </div>
       </div>
+
+      {action && (
+        <div className="border-t border-border p-3">
+          <Button className="h-11 w-full sm:h-10" asChild>
+            <Link href={action.href}>
+              <Play className="size-4 fill-current" />
+              {action.label}
+            </Link>
+          </Button>
+        </div>
+      )}
     </>
   );
 }

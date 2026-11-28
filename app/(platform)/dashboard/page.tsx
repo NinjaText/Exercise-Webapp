@@ -16,6 +16,8 @@ import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
 import { getTodaysReflectionCardData } from "@/lib/reflections/todays-reflection-card-data";
 import type { TrainerMessagePreview } from "@/components/dashboard/trainer-message-banner";
 import type { QuickResourceItem } from "@/components/dashboard/quick-resources-list";
+import type { FailedPaymentNotice } from "@/components/dashboard/payment-failed-banner";
+import { listSubscriptionsForClient } from "@/lib/services/offer-subscription.service";
 import { startOfWeek, endOfWeek, startOfDay } from "date-fns";
 import { getAiUsageSummaryForTrainer } from "@/lib/ai/usage/service";
 import { AiUsageMeterCard } from "@/components/dashboard/ai-usage-meter-card";
@@ -33,6 +35,10 @@ export default async function DashboardPage() {
     // session window must be a Monday-start week.
     const trainerWeekStart = startOfWeek(now, { weekStartsOn: 1 });
     const trainerWeekEnd = endOfWeek(now, { weekStartsOn: 1 });
+
+    // Overdue sessions must read as Missed in every stat and strip below, so
+    // the sweep runs before the parallel reads rather than racing them.
+    await sessionService.markPastDueSessionsMissed(now, { trainerId: user.id });
 
     const [
       clientIds,
@@ -107,10 +113,21 @@ export default async function DashboardPage() {
 
   // Client dashboard. Uncoached club members have no inbox (messaging capability off).
   const calendarWindow = sessionService.getClientCalendarWindow(now);
-  const [{ messaging: showInbox }, coaching] = await Promise.all([
+  const [{ messaging: showInbox, billing }, coaching] = await Promise.all([
     getCapabilitiesForUser(user),
     getCoachingViewModel(user),
   ]);
+  // Trainer-billed orgs sell coaching through Stripe Connect; a past-due
+  // membership gets a banner, since the Store itself is off the nav.
+  const failedPaymentPromise: Promise<FailedPaymentNotice | null> =
+    billing === "trainer"
+      ? listSubscriptionsForClient(user.id)
+          .then((subs) => {
+            const pastDue = subs.find((s) => s.status === "PAST_DUE");
+            return pastDue ? { offerName: pastDue.offerName } : null;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
   // Started now, awaited at render: runs alongside the queries below. Never throws.
   const todaysReflectionPromise = getTodaysReflectionCardData(user, { messaging: showInbox, day: now });
 
@@ -124,7 +141,7 @@ export default async function DashboardPage() {
     sessionService.getClientCalendarSessions(user.id, calendarWindow),
     prisma.workoutSessionV2.findMany({
       where: { clientId: user.id, status: "COMPLETED" },
-      select: { startedAt: true, completedAt: true },
+      select: { startedAt: true, completedAt: true, durationMinutes: true },
     }),
     prisma.sessionExerciseLog.count({
       where: { session: { clientId: user.id }, status: "COMPLETED" },
@@ -134,10 +151,15 @@ export default async function DashboardPage() {
   ]);
 
   // --- Trainer message banner -------------------------------------------
-  // Only an *unread* thread from the trainer side warrants interrupting the
-  // dashboard; anything else stays in the Inbox.
+  // Only an *unread* thread whose latest message is the trainer's warrants
+  // interrupting the dashboard; anything else stays in the Inbox. The sender
+  // check matters: a thread can hold unread trainer messages while the newest
+  // item is the client's own reply (or shared reflection), and announcing that
+  // back to them as "from your trainer" is wrong.
   const unreadTrainerThread =
-    inboxThreads.find((t) => t.otherUser.role === "TRAINER" && t.unreadCount > 0) ?? null;
+    inboxThreads.find(
+      (t) => t.otherUser.role === "TRAINER" && t.unreadCount > 0 && t.lastMessage.senderId === t.otherUser.id,
+    ) ?? null;
   const unreadTrainerMessage: TrainerMessagePreview | null = unreadTrainerThread
     ? {
         trainerId: unreadTrainerThread.otherUser.id,
@@ -177,8 +199,11 @@ export default async function DashboardPage() {
     completedSessionDates.map((s) => s.completedAt ?? new Date()).filter(Boolean) as Date[],
     now
   );
+  // The tracker's own elapsed time when it reported one (guided timer,
+  // follow-along watch time); otherwise wall-clock from start to finish.
   const minutesExercised = Math.round(
     completedSessionDates.reduce((total, s) => {
+      if (s.durationMinutes != null) return total + s.durationMinutes;
       if (!s.startedAt || !s.completedAt) return total;
       return total + (s.completedAt.getTime() - s.startedAt.getTime()) / 60000;
     }, 0)
@@ -201,6 +226,7 @@ export default async function DashboardPage() {
         showInbox={showInbox}
         coaching={coaching}
         todaysReflection={await todaysReflectionPromise}
+        failedPayment={await failedPaymentPromise}
       />
     </PageShell>
   );

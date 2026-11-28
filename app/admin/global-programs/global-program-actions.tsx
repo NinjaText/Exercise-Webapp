@@ -12,6 +12,7 @@ import {
 import { MoreVertical, Pencil, Send, Trash2, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
   pushGlobalProgramUpdateAction,
   deleteGlobalProgramAction,
@@ -34,6 +35,10 @@ export function GlobalProgramActions({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
+  // Both are in-app confirmations: a push notifies every organization that
+  // has the program, and Archive removes it from their libraries.
+  const [pushConfirmOpen, setPushConfirmOpen] = useState(false);
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
 
   async function handlePushUpdate() {
     setLoading(true);
@@ -51,7 +56,6 @@ export function GlobalProgramActions({
   }
 
   async function handleDelete() {
-    if (!confirm(`Archive "${programName}"? It will no longer appear in the organization library.`)) return;
     setLoading(true);
     try {
       const result = await deleteGlobalProgramAction(programId);
@@ -84,15 +88,15 @@ export function GlobalProgramActions({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setAssignOpen(true)} className="flex items-center gap-2">
             <Building2 className="h-4 w-4" />
-            Assign to Clinics
+            Assign to Organizations
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handlePushUpdate} className="flex items-center gap-2">
+          <DropdownMenuItem onClick={() => setPushConfirmOpen(true)} className="flex items-center gap-2">
             <Send className="h-4 w-4" />
             Push Update Notification
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onClick={handleDelete}
+            onClick={() => setArchiveConfirmOpen(true)}
             className="flex items-center gap-2 text-destructive focus:text-destructive"
           >
             <Trash2 className="h-4 w-4" />
@@ -106,6 +110,29 @@ export function GlobalProgramActions({
         currentOrganizationIds={currentOrganizationIds}
         open={assignOpen}
         onOpenChange={setAssignOpen}
+      />
+      <ConfirmDialog
+        open={pushConfirmOpen}
+        onOpenChange={setPushConfirmOpen}
+        title={`Push an update for "${programName}"?`}
+        description="Every organization that has this program will be told a new version is available. Do this after you've finished editing, not for every small change."
+        confirmLabel="Push update"
+        onConfirm={() => {
+          setPushConfirmOpen(false);
+          void handlePushUpdate();
+        }}
+      />
+      <ConfirmDialog
+        open={archiveConfirmOpen}
+        onOpenChange={setArchiveConfirmOpen}
+        title={`Archive "${programName}"?`}
+        description="It will no longer appear in any organization's library. Copies that trainers already made are unaffected."
+        confirmLabel="Archive"
+        variant="destructive"
+        onConfirm={() => {
+          setArchiveConfirmOpen(false);
+          void handleDelete();
+        }}
       />
     </>
   );

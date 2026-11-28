@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const prisma: Record<string, any> = {
     program: {
       findMany: vi.fn(),
       update: vi.fn(),
@@ -14,8 +15,11 @@ vi.mock('@/lib/prisma', () => ({
     workoutBlockV2: { createMany: vi.fn() },
     blockExerciseV2: { createMany: vi.fn() },
     exerciseSet: { createMany: vi.fn() },
-  },
-}))
+  }
+  // createProgram/assignProgram run inside $transaction; hand the callback the same mocks.
+  prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma))
+  return { prisma }
+})
 
 import { prisma } from '@/lib/prisma'
 import {
@@ -88,7 +92,7 @@ describe('getGlobalPrograms', () => {
       expect.objectContaining({
         where: {
           status: { not: 'ARCHIVED' },
-          OR: [{ isGlobal: true }, { isPublic: true }],
+          OR: [{ isGlobal: true }, { isPublic: true, OR: [{ clientId: null }, { clientId: { isSet: false } }] }],
         },
       })
     )
@@ -111,7 +115,7 @@ describe('getGlobalPrograms', () => {
                 { organizationIds: { has: 'org_123' } },
               ],
             },
-            { isPublic: true },
+            { isPublic: true, OR: [{ clientId: null }, { clientId: { isSet: false } }] },
           ],
         },
       })
@@ -396,6 +400,22 @@ describe('duplicateProgram', () => {
 
     expect(result).toBeDefined()
     expect(mockCreate).toHaveBeenCalled()
+  })
+
+  it('names an explicit duplicate "<name> (Copy)" but keeps the name for an assignment copy', async () => {
+    const source = { id: 'prog_1', trainerId: 'trainer_1', isPublic: false, isGlobal: false, name: 'Knee Rehab', workouts: [] }
+    mockFindUnique.mockResolvedValue(source as never)
+    mockCreate.mockResolvedValue({ id: 'copy_1' } as never)
+
+    await duplicateProgram('prog_1', 'trainer_1')
+    expect(mockCreate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ name: 'Knee Rehab (Copy)' }) })
+    )
+
+    await duplicateProgram('prog_1', 'trainer_1', false, { keepName: true })
+    expect(mockCreate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ name: 'Knee Rehab' }) })
+    )
   })
 
   it('rejects duplicating another trainer\'s private, non-global program', async () => {

@@ -25,8 +25,13 @@ export function formatUtcDate(d: Date): string {
   return `${MONTH_ABBREVIATIONS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** The current date at UTC midnight — the reference point for "is today" / `max` clamps. */
+/**
+ * The viewer's LOCAL calendar day as a UTC-anchored date — the reference
+ * point for "is today" / `max` clamps. Built from local wall-clock components
+ * on purpose: the raw UTC date is still yesterday for a client logging
+ * after midnight east of UTC (and tomorrow late in the evening west of it).
+ */
 export function utcToday(): Date {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 }

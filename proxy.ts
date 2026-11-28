@@ -3,6 +3,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { PUBLIC_ROUTES } from "@/lib/auth/public-routes";
 import { CLUB_ADMIN_COOKIE, houseCoachSessionInvalid } from "@/lib/clubs/admin-session-token";
 import { legacyHostRedirect } from "@/lib/utils/legacy-host";
+import { unauthenticatedNonPageResponse } from "@/lib/auth/unauthenticated-response";
 
 const isPublicRoute = createRouteMatcher([...PUBLIC_ROUTES]);
 let warnedMissingPublicMetadata = false;
@@ -15,6 +16,11 @@ export default clerkMiddleware(async (auth, req) => {
   if (legacyTarget) return NextResponse.redirect(legacyTarget, 308);
 
   if (!isPublicRoute(req)) {
+    const { userId: signedInUserId } = await auth();
+    if (!signedInUserId) {
+      const unauthenticated = unauthenticatedNonPageResponse(req);
+      if (unauthenticated) return unauthenticated;
+    }
     await auth.protect();
   }
 

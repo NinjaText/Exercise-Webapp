@@ -11,6 +11,18 @@ export async function recordAssessment(data: {
   return prisma.assessment.create({ data });
 }
 
+export async function getAssessmentById(id: string) {
+  return prisma.assessment.findUnique({ where: { id } });
+}
+
+export async function updateAssessment(id: string, data: { value: number; notes?: string | null }) {
+  return prisma.assessment.update({ where: { id }, data });
+}
+
+export async function deleteAssessment(id: string) {
+  return prisma.assessment.delete({ where: { id } });
+}
+
 export async function getAssessments(clientId: string, assessmentType?: string) {
   return prisma.assessment.findMany({
     where: {

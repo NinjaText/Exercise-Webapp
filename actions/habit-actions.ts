@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { getClientIdsForTrainer } from "@/lib/services/client.service";
 import * as habitService from "@/lib/services/habit.service";
+import { logUserAudit, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
+import { resolveClientDayKey } from "@/lib/reflections/dates";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,6 +64,13 @@ export async function createHabitAction(data: {
       frequency: data.frequency ?? "DAILY",
     });
 
+    await logUserAudit(user, () => ({
+      action: AUDIT_ACTIONS.HABIT_CREATED,
+      targetType: "HabitDefinition",
+      targetId: habit.id,
+      targetLabel: data.name.trim(),
+      metadata: { clientId: targetClientId },
+    }));
     revalidatePath("/habits");
     revalidatePath("/dashboard");
 
@@ -76,22 +85,29 @@ export async function createHabitAction(data: {
  * Logs (or updates) today's entry for a habit. Only the owning client or
  * a trainer linked to that client should call this — the page-level auth
  * guards enforce ownership; here we do a basic role check.
+ *
+ * `dayKey` is the browser's local "YYYY-MM-DD" (see lib/reflections/dates.ts):
+ * the log lands on the day the client sees, not the server's UTC date.
+ * Accepted only within a day of the server's date; otherwise today (UTC).
  */
 export async function logHabitAction(
   habitId: string,
   completed: boolean,
   value?: number,
-  notes?: string
+  notes?: string,
+  dayKey?: string
 ): Promise<ActionResult<{ id: string }>> {
   const user = await getCurrentUser();
 
   if (!habitId) {
     return { success: false, error: "Habit ID is required" };
   }
+  const now = new Date();
+  const day = (dayKey && resolveClientDayKey(dayKey, now)) || now;
 
   const habit = await prisma.habitDefinition.findUnique({
     where: { id: habitId },
-    select: { clientId: true },
+    select: { clientId: true, name: true },
   });
   if (!habit) {
     return { success: false, error: "Habit not found" };
@@ -109,7 +125,7 @@ export async function logHabitAction(
   try {
     const log = await habitService.logHabit(
       habitId,
-      new Date(),
+      day,
       completed,
       value,
       notes
@@ -140,7 +156,7 @@ export async function deleteHabitAction(
 
   const habit = await prisma.habitDefinition.findUnique({
     where: { id: habitId },
-    select: { clientId: true },
+    select: { clientId: true, name: true },
   });
   if (!habit) {
     return { success: false, error: "Habit not found" };
@@ -158,6 +174,13 @@ export async function deleteHabitAction(
   try {
     await habitService.deleteHabit(habitId);
 
+    await logUserAudit(user, () => ({
+      action: AUDIT_ACTIONS.HABIT_DELETED,
+      targetType: "HabitDefinition",
+      targetId: habitId,
+      targetLabel: habit.name,
+      metadata: { clientId: habit.clientId },
+    }));
     revalidatePath("/habits");
     revalidatePath("/dashboard");
 

@@ -5,7 +5,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/actions/admin-club-actions", () => ({ createClubAction: vi.fn(), updateClubAction: vi.fn() }));
 
-import { ClubForm, clubFormPayload, type ClubFormValues } from "../club-form";
+import { ClubForm, clubFormPayload, validateClubForm, type ClubFormValues } from "../club-form";
 
 const values: ClubFormValues = {
   name: "Pine", joinSlug: "pine", joinCode: "PINE24", trialDays: 14,
@@ -73,5 +73,38 @@ describe("clubFormPayload", () => {
       trialRequiresCard: true,
       openJoin: true,
     });
+  });
+});
+
+describe("validateClubForm", () => {
+  const valid = { ...values, starterProgramIds: ["prog_1"] };
+
+  it("passes a complete form", () => {
+    expect(validateClubForm(valid)).toEqual({});
+  });
+
+  it("names each missing or malformed field", () => {
+    const errors = validateClubForm({ ...valid, name: " ", joinSlug: "Pine Valley", joinCode: "ab", trialDays: 0, starterProgramIds: [] });
+    expect(errors.name).toMatch(/required/);
+    expect(errors.joinSlug).toMatch(/lowercase/i);
+    expect(errors.joinCode).toMatch(/4–32/);
+    expect(errors.trialDays).toMatch(/1–365/);
+    expect(errors.starterProgramIds).toMatch(/starter program/);
+  });
+
+  it("requires a membership price unless the current one is being kept", () => {
+    expect(validateClubForm({ ...valid, membershipAmount: "" }).membershipAmount).toMatch(/required/);
+    expect(validateClubForm({ ...valid, membershipAmount: "" }, { membership: "note" }).membershipAmount).toBeUndefined();
+    expect(validateClubForm({ ...valid, membershipAmount: "abc" }).membershipAmount).toMatch(/dollar amount/);
+    expect(validateClubForm({ ...valid, membershipAmount: "0.50" }).membershipAmount).toMatch(/\$1 and \$10,000/);
+  });
+
+  it("treats a free club as needing no trial length", () => {
+    expect(validateClubForm({ ...valid, membershipAmount: "0", trialDays: 0 })).toEqual({});
+  });
+
+  it("checks the optional coaching price only when given", () => {
+    expect(validateClubForm({ ...valid, coachingAmount: "" }).coachingAmount).toBeUndefined();
+    expect(validateClubForm({ ...valid, coachingAmount: "20000" }).coachingAmount).toMatch(/\$1 and \$10,000/);
   });
 });

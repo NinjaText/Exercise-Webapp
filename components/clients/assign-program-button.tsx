@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, ListPlus } from "lucide-react";
 import { toast } from "sonner";
+import { callAction } from "@/lib/utils/call-action";
 import { Button } from "@/components/ui/button";
 import {
   getAssignableProgramsAction,
@@ -27,7 +28,7 @@ export function AssignProgramButton({ client }: { client: TargetClient }) {
 
   async function handleOpen() {
     setLoading(true);
-    const result = await getAssignableProgramsAction();
+    const result = await callAction(() => getAssignableProgramsAction());
     setLoading(false);
 
     if (!result.success) {

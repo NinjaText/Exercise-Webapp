@@ -1,6 +1,12 @@
 import { prisma } from "@/lib/prisma";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+//
+// Habit days are UTC-anchored calendar days (lib/utils/calendar-date.ts).
+// "Today" must be the *client's* local day, so every read takes it as a
+// parameter (pages pass getViewerToday(), actions the browser's day key)
+// instead of reading the server's UTC clock, which is a day off for anyone
+// logging in the evening west of UTC or early morning east of it.
 
 /** Returns a Date with time zeroed out in UTC so @@unique([habitId, date]) stays consistent. */
 function toDateOnly(d: Date): Date {
@@ -22,8 +28,8 @@ function getCurrentWeekRange(d: Date): { weekStart: Date; weekEnd: Date } {
  * Returns all active habits for a client, each decorated with today's log
  * (if the client has already logged it today).
  */
-export async function getHabitsForClient(clientId: string) {
-  const today = toDateOnly(new Date());
+export async function getHabitsForClient(clientId: string, todayDate: Date = new Date()) {
+  const today = toDateOnly(todayDate);
 
   return prisma.habitDefinition.findMany({
     where: { clientId, isActive: true },
@@ -126,8 +132,8 @@ export async function deleteHabit(habitId: string) {
  * Calculates the current consecutive-day streak, total completions, and
  * how many times the habit was completed this week.
  */
-export async function getHabitStreakAndStats(habitId: string) {
-  const today = toDateOnly(new Date());
+export async function getHabitStreakAndStats(habitId: string, todayDate: Date = new Date()) {
+  const today = toDateOnly(todayDate);
   const { weekStart, weekEnd } = getCurrentWeekRange(today);
 
   // Fetch all logs ordered newest-first to walk backward for the streak
@@ -174,8 +180,8 @@ export async function getHabitStreakAndStats(habitId: string) {
  * Returns all active habits for a client with their today status and current
  * streak — used by the habits overview page.
  */
-export async function getHabitsOverview(clientId: string) {
-  const today = toDateOnly(new Date());
+export async function getHabitsOverview(clientId: string, todayDate: Date = new Date()) {
+  const today = toDateOnly(todayDate);
 
   const habits = await prisma.habitDefinition.findMany({
     where: { clientId, isActive: true },
@@ -191,7 +197,7 @@ export async function getHabitsOverview(clientId: string) {
   // Attach streak to each habit (sequential is fine — habit counts are small)
   const habitsWithStats = await Promise.all(
     habits.map(async (habit) => {
-      const stats = await getHabitStreakAndStats(habit.id);
+      const stats = await getHabitStreakAndStats(habit.id, today);
       return { ...habit, stats };
     })
   );
@@ -203,13 +209,13 @@ export async function getHabitsOverview(clientId: string) {
  * Returns habits assigned by a trainer across all their clients,
  * grouped by clientId with client name attached.
  */
-export async function getHabitsForTrainer(trainerId: string) {
+export async function getHabitsForTrainer(trainerId: string, todayDate: Date = new Date()) {
   const habits = await prisma.habitDefinition.findMany({
     where: { trainerId, isActive: true },
     include: {
       client: { select: { id: true, firstName: true, lastName: true } },
       logs: {
-        where: { date: toDateOnly(new Date()) },
+        where: { date: toDateOnly(todayDate) },
         take: 1,
       },
     },

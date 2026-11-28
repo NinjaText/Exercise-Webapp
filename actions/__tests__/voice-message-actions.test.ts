@@ -106,11 +106,15 @@ describe('voice message send actions — pair rule', () => {
     expect(messageService.sendVoiceMessage).not.toHaveBeenCalled()
   })
 
-  it('trainer-org client → trainer skips the pair rule (regression)', async () => {
+  it('trainer-org client → trainer goes through the pair rule too (cross-org fix)', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'c1', role: 'CLIENT', clerkOrgId: 'org_t' } as never)
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(getOrgCapabilities(null))
     expect(await confirmVoiceMessage('t2', PENDING, 10)).toEqual({ success: true })
-    expect(canCoachInteract).not.toHaveBeenCalled()
+    expect(canCoachInteract).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), 't2')
+
+    vi.mocked(canCoachInteract).mockResolvedValue(false)
+    expect(await generateVoiceMessageUploadUrl('t_other_org', 'webm')).toEqual({ success: false, error: MESSAGING_UNAVAILABLE })
+    expect(await confirmVoiceMessage('t_other_org', PENDING, 10)).toEqual({ success: false, error: MESSAGING_UNAVAILABLE })
   })
 
   it('trainer-org trainer → client is unchanged (regression)', async () => {

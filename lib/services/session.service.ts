@@ -49,6 +49,7 @@ export function computeScheduleVariance(
 const ADHERENCE_SESSION_LIMIT = 100;
 
 export async function getClientPastSessions(clientId: string) {
+  await markPastDueSessionsMissed(new Date(), { clientId });
   return prisma.workoutSessionV2.findMany({
     where: {
       clientId,
@@ -100,6 +101,7 @@ export async function getSessionsForClient(
   // actually opened — fetching that depth for every session up front was
   // the cause of a 44s+ page load with no benefit, since it was discarded
   // unused by every caller.
+  await markPastDueSessionsMissed(new Date(), { clientId });
   return prisma.workoutSessionV2.findMany({
     where: {
       clientId,
@@ -171,6 +173,8 @@ export async function getClientCalendarSessions(
   clientId: string,
   window: { from: Date; to: Date }
 ) {
+  // Overdue sessions read as Missed here rather than "Scheduled" forever.
+  await markPastDueSessionsMissed(new Date(), { clientId });
   return prisma.workoutSessionV2.findMany({
     where: {
       clientId,
@@ -332,6 +336,7 @@ export async function getSessionsForTrainer(
   trainerId: string,
   options?: { from?: Date; to?: Date; clientId?: string }
 ) {
+  await markPastDueSessionsMissed(new Date(), options?.clientId ? { clientId: options.clientId } : { trainerId });
   return prisma.workoutSessionV2.findMany({
     where: {
       workout: {
@@ -361,34 +366,71 @@ export async function getSessionsForTrainer(
   });
 }
 
+export type MissedSweepScope = {
+  /** Only this client's sessions. */
+  clientId?: string;
+  /** Only sessions of programs this trainer owns. */
+  trainerId?: string;
+};
+
 /**
- * Marks every still-`SCHEDULED` session whose scheduled date/time is more than
- * {@link MISSED_SESSION_GRACE_HOURS} in the past as `"MISSED"`.
+ * Marks every overdue session as `"MISSED"`:
  *
- * The query is intentionally stateless — it simply asks "which SCHEDULED
- * sessions are now past their grace period?" — so it both catches newly overdue
- * sessions and retroactively fixes any that were already overdue before this job
- * existed. It never touches sessions in IN_PROGRESS / COMPLETED / MISSED /
- * SKIPPED states.
+ * - still-`SCHEDULED` sessions whose scheduled date/time is more than
+ *   {@link MISSED_SESSION_GRACE_HOURS} in the past (any program type — a
+ *   Resource never has a pre-generated SCHEDULED row);
+ * - stale `IN_PROGRESS` sessions of *scheduled* programs, i.e. started more
+ *   than the grace period ago and never finished. Their logs are kept and a
+ *   MISSED session is still startable, so the client can pick it back up —
+ *   the fresh `startedAt` then also keeps "minutes exercised" honest.
+ *   On-Demand runs are left alone: they have no schedule to miss.
  *
- * Intended to be driven by the `/api/cron/mark-missed-sessions` cron route.
+ * The query is intentionally stateless — it asks "which sessions are now past
+ * their grace period?" — so it both catches newly overdue sessions and
+ * retroactively fixes any that were already overdue. It never touches
+ * COMPLETED / MISSED / SKIPPED sessions.
+ *
+ * Driven by the `/api/cron/mark-missed-sessions` cron route, and also run
+ * (scoped) by the session read paths below so every surface agrees even when
+ * the cron hasn't fired yet.
  *
  * @param now - Injectable "current time" for deterministic testing; defaults to
  *   the real current time in production.
  * @returns The number of sessions transitioned to MISSED.
  */
 export async function markPastDueSessionsMissed(
-  now: Date = new Date()
+  now: Date = new Date(),
+  scope: MissedSweepScope = {}
 ): Promise<{ markedMissed: number }> {
   const cutoff = new Date(
     now.getTime() - MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
   );
 
-  const result = await prisma.workoutSessionV2.updateMany({
+  const overdue = await prisma.workoutSessionV2.findMany({
     where: {
-      status: "SCHEDULED",
+      ...(scope.clientId && { clientId: scope.clientId }),
+      ...(scope.trainerId && { workout: { program: { trainerId: scope.trainerId } } }),
       scheduledDate: { lt: cutoff },
+      OR: [
+        { status: "SCHEDULED" },
+        {
+          status: "IN_PROGRESS",
+          OR: [{ startedAt: null }, { startedAt: { lt: cutoff } }],
+          // Legacy programs have no schedulingType (null or unset) and are Scheduled.
+          workout: {
+            program: {
+              OR: [{ schedulingType: "SCHEDULED" }, { schedulingType: null }, { schedulingType: { isSet: false } }],
+            },
+          },
+        },
+      ],
     },
+    select: { id: true },
+  });
+  if (overdue.length === 0) return { markedMissed: 0 };
+
+  const result = await prisma.workoutSessionV2.updateMany({
+    where: { id: { in: overdue.map((s) => s.id) } },
     data: { status: "MISSED" },
   });
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { getYouTubeVideoId } from "@/lib/utils/follow-along";
 import {
+  describeYouTubeError,
   loadYouTubeIframeApi,
   YOUTUBE_PLAYER_STATE,
   type YouTubePlayer,
@@ -158,7 +159,17 @@ function YouTubeSource({
           width: "100%",
           height: "100%",
           host: "https://www.youtube-nocookie.com",
-          playerVars: { autoplay: autoPlay ? 1 : 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1 },
+          // `origin` is required with the youtube-nocookie host: without it the
+          // API's postMessage calls are rejected and onReady never fires, so
+          // the player sat on a black frame forever.
+          playerVars: {
+            autoplay: autoPlay ? 1 : 0,
+            controls: 0,
+            rel: 0,
+            playsinline: 1,
+            modestbranding: 1,
+            origin: window.location.origin,
+          },
           events: {
             onReady: ({ target: player }) => {
               const duration = player.getDuration();
@@ -176,7 +187,7 @@ function YouTubeSource({
                 callbacks.current.onEnded?.();
               }
             },
-            onError: () => callbacks.current.onError?.("This YouTube video can't be played here."),
+            onError: ({ data }) => callbacks.current.onError?.(describeYouTubeError(data)),
           },
         });
       })

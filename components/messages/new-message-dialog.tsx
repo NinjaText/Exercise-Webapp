@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PenSquare, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { callAction } from "@/lib/utils/call-action";
 
 interface Contact {
   id: string;
@@ -34,9 +35,20 @@ interface NewMessageDialogProps {
 export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  // A client has exactly one trainer to write to: pre-selected, so the message
+  // can be typed and sent without first clicking the only card there is.
+  const onlyContact = contacts.length === 1 ? contacts[0] : null;
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(onlyContact);
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setContent("");
+      setSelectedContact(onlyContact);
+    }
+  }
 
   async function handleSend() {
     if (!selectedContact) {
@@ -49,25 +61,28 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
     }
 
     setLoading(true);
-    const result = await sendMessageAction({
-      recipientId: selectedContact.id,
-      content: content.trim(),
-    });
+    const result = await callAction(() =>
+      sendMessageAction({
+        recipientId: selectedContact.id,
+        content: content.trim(),
+      }),
+    );
     setLoading(false);
 
     if (result.success) {
       toast.success("Message sent");
-      setOpen(false);
-      setContent("");
-      setSelectedContact(null);
+      handleOpenChange(false);
+      // Land in the thread, and re-render the inbox list behind it so the new
+      // thread (or the bumped preview) shows without a manual reload.
       router.push(`/messages/${selectedContact.id}`);
+      router.refresh();
     } else {
       toast.error(result.error ?? "Failed to send message");
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger className={cn(buttonVariants(), "gap-1.5 px-2.5 sm:px-3")} aria-label="New message">
         <PenSquare className="h-4 w-4" />
         <span className="hidden sm:inline">New Message</span>
@@ -137,7 +152,7 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => handleOpenChange(false)}>
               Cancel
             </Button>
             <Button

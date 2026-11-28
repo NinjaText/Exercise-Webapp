@@ -8,7 +8,7 @@ import { OrgIdentity } from "@/components/branding/org-identity";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import { toViewModel } from "@/lib/branding/types";
 import { brandIconsMetadata } from "@/lib/branding/metadata";
-import { getPurchaseBySessionId } from "@/lib/services/program-purchase.service";
+import { getPurchaseBySessionId, NEEDS_REVIEW_STATUS } from "@/lib/services/program-purchase.service";
 import { ClaimAccount } from "./claim-account";
 import { PendingStatus } from "./pending-status";
 
@@ -37,6 +37,7 @@ export default async function SuccessPage({
 
   let purchaseFound = false;
   let claimed = false;
+  let needsReview = false;
   let ticket: string | null = null;
   let buyerEmail: string | null = null;
   let orgId: string | null = null;
@@ -46,7 +47,11 @@ export default async function SuccessPage({
     if (purchase) {
       purchaseFound = true;
       orgId = purchase.orgId;
-      if (purchase.status === "COMPLETED" && purchase.buyerClerkId) {
+      if (purchase.status === NEEDS_REVIEW_STATUS) {
+        // The buyer's email already belongs to an account that can't be moved
+        // into this org (fulfillProgramPurchase). Nothing to claim here.
+        needsReview = true;
+      } else if (purchase.status === "COMPLETED" && purchase.buyerClerkId) {
         if (purchase.accountClaimedAt) {
           claimed = true;
         } else {
@@ -76,7 +81,7 @@ export default async function SuccessPage({
     }
   }
 
-  const isPending = purchaseFound && !claimed && !ticket;
+  const isPending = purchaseFound && !claimed && !needsReview && !ticket;
 
   const branding = await getOrgBranding(orgId);
   const brandingVm = toViewModel(branding);
@@ -116,6 +121,24 @@ export default async function SuccessPage({
             <CardHeader>
               <CardTitle>This account is already set up</CardTitle>
               <CardDescription>Sign in to access your program.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild className="w-full">
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {purchaseFound && needsReview && (
+          <Card className="gap-6 py-6 shadow-md">
+            <CardHeader>
+              <CardTitle>You already have an account</CardTitle>
+              <CardDescription>
+                This email is registered with an existing account, so we couldn&apos;t add the
+                program automatically. Your payment went through — sign in and your coach will
+                get it set up for you.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild className="w-full">

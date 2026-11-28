@@ -4,11 +4,13 @@ import {
   BookOpen,
   CalendarDays,
   CreditCard,
+  ClipboardCheck,
   ClipboardList,
   Dumbbell,
   Inbox,
   LayoutDashboard,
   Library,
+  Repeat,
   Settings,
   Shield,
   ShoppingBag,
@@ -55,6 +57,11 @@ export const CLIENT_NAV: NavItem[] = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays, tier: 1 },
   { href: "/nutrition", label: "Nutrition", icon: Apple, tier: 1 },
   { href: "/messages", label: "Inbox", icon: Inbox, tier: 1 },
+  // Trainer-assigned questionnaires. Hidden with the checkIns capability
+  // (lib/org-capabilities.ts → hiddenNavHrefs), so uncoached club members
+  // never see it; the route's layout guards the page the same way.
+  { href: "/check-ins", label: "Check-ins", icon: ClipboardCheck, tier: 1 },
+  { href: "/habits", label: "Habits", icon: Repeat, tier: 1 },
   { href: "/journal", label: "Journal", icon: BookOpen, tier: 1 },
   // Programs and coaching the client's trainer sells (Stripe Connect).
   { href: "/store", label: "Store", icon: ShoppingBag, tier: 1 },

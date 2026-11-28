@@ -85,8 +85,9 @@ describe("design tokens (globals.css)", () => {
       "text-caption",
     ]);
     const expected: Record<string, [string, string, string]> = {
-      display: ["1.875rem", "2.25rem", "600"],
-      title: ["1.375rem", "1.75rem", "600"],
+      // Clay & Espresso (ecd51bc) softened the Lexend faces (display, title) to 500.
+      display: ["1.875rem", "2.25rem", "500"],
+      title: ["1.375rem", "1.75rem", "500"],
       heading: ["1rem", "1.5rem", "600"],
       body: ["0.875rem", "1.375rem", "400"],
       label: ["0.8125rem", "1.25rem", "500"],

@@ -23,6 +23,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { UtensilsCrossed, TrendingUp, Calculator } from "lucide-react";
+import { getViewerToday } from "@/lib/utils/viewer-day.server";
 
 function describeEmptyRange(preset: nutritionService.NutritionRangePreset, start: Date, end: Date): string {
   if (preset === "TODAY") return "No meals logged today.";
@@ -54,15 +55,16 @@ export default async function ClientNutritionDetailPage({
 
   const clientName = getDisplayName(client);
 
-  const today = new Date();
-  const { preset, start, end } = nutritionService.parseNutritionRangeParams(rangeParams);
+  // The trainer's local calendar day (UTC-anchored), not the server's UTC date.
+  const today = await getViewerToday();
+  const { preset, start, end } = nutritionService.parseNutritionRangeParams(rangeParams, today);
   const isSingleDay = start.getTime() === end.getTime();
   const [summary, mealsLogs, mealsComments, history7, history30, weekly] = await Promise.all([
     nutritionService.getDailySummary(clientId, today),
     nutritionService.getNutritionLogsForRange(clientId, start, end),
     nutritionService.getNutritionCommentsForRange(clientId, start, end),
-    nutritionService.getNutritionHistory(clientId, 7),
-    nutritionService.getNutritionHistory(clientId, 30),
+    nutritionService.getNutritionHistory(clientId, 7, today),
+    nutritionService.getNutritionHistory(clientId, 30, today),
     accountabilityService.computeWeeklyAccountabilityScore(clientId, today),
   ]);
   const daily = weekly.days[weekly.days.length - 1];

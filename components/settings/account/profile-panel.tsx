@@ -81,7 +81,7 @@ export function ProfilePanel({ initial, email, isClient = false }: ProfilePanelP
       title="Profile"
       description={
         isClient
-          ? "Your name and photo are what your trainer sees in messages and on your programs."
+          ? "Your name and photo appear on your programs and, if you have a coach, in your messages."
           : "Your name and photo appear to your team and clients across the app, in messages and on PDFs."
       }
       footerHint={dirty ? "You have unsaved changes." : undefined}

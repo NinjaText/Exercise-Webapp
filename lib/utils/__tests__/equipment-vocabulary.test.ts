@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canonicalEquipment, canonicalEquipmentList } from '../equipment-vocabulary'
+import { canonicalEquipment, canonicalEquipmentList, rawEquipmentValuesFor } from '../equipment-vocabulary'
 import { mapClientEquipmentToOptions } from '../program-equipment'
 
 describe('canonicalEquipment', () => {
@@ -71,5 +71,19 @@ describe('mapClientEquipmentToOptions', () => {
 
   it('collapses "None" to the bodyweight sentinel', () => {
     expect(mapClientEquipmentToOptions(['None'], options)).toEqual(['none'])
+  })
+})
+
+describe('rawEquipmentValuesFor', () => {
+  const raw = ['Dumbbells', 'light dumbbell (1-2 lb)', 'mat', 'Yoga Mat', 'Wall', 'wall (for balance)', 'none']
+
+  it('expands a canonical label to every stored spelling it covers', () => {
+    expect(rawEquipmentValuesFor(['Yoga Mat'], raw).sort()).toEqual(['Yoga Mat', 'mat'])
+    expect(rawEquipmentValuesFor(['Wall'], raw).sort()).toEqual(['Wall', 'wall (for balance)'])
+    expect(rawEquipmentValuesFor(['Dumbbells'], raw).sort()).toEqual(['Dumbbells', 'light dumbbell (1-2 lb)'])
+  })
+
+  it('keeps an unknown value so a legacy raw filter still applies', () => {
+    expect(rawEquipmentValuesFor(['Kettlebell'], raw)).toEqual(['Kettlebell'])
   })
 })

@@ -136,14 +136,17 @@ describe('events for a customer we no longer track', () => {
 })
 
 describe('charge.refunded', () => {
+  const fullRefund = { payment_intent: 'pi_1', amount: 7999, amount_refunded: 7999, refunded: true, currency: 'usd' }
+
+  beforeEach(() => {
+    vi.mocked(prisma.programPurchase.updateMany).mockResolvedValue({ count: 1 } as never)
+  })
+
   it('notifies the buyer in-app when the account exists', async () => {
-    constructEvent.mockReturnValue({
-      type: 'charge.refunded',
-      data: { object: { payment_intent: 'pi_1', amount_refunded: 7999, currency: 'usd' } },
-    })
+    constructEvent.mockReturnValue({ type: 'charge.refunded', data: { object: fullRefund } })
     vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({
       id: 'pp1', buyerUserId: 'u9', buyerEmail: 'buyer@example.com',
-      assignedProgramIds: ['prog1'],
+      assignedProgramIds: ['prog1'], status: 'COMPLETED',
     } as never)
 
     await post()
@@ -152,16 +155,63 @@ describe('charge.refunded', () => {
     expect(arg.userId).toBe('u9')
     expect(arg.email).toMatchObject({ amount: '$79.99', programCount: 1 })
     expect(sendEmail).not.toHaveBeenCalled()
+    expect(prisma.program.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['prog1'] } },
+      data: { status: 'PAUSED' },
+    })
+  })
+
+  it('keeps access on a partial refund (no pause, no status change, no notification)', async () => {
+    constructEvent.mockReturnValue({
+      type: 'charge.refunded',
+      data: { object: { ...fullRefund, amount_refunded: 2000, refunded: false } },
+    })
+    vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({
+      id: 'pp1', buyerUserId: 'u9', buyerEmail: 'buyer@example.com',
+      assignedProgramIds: ['prog1'], status: 'COMPLETED',
+    } as never)
+
+    const res = await post()
+
+    expect(res.status).toBe(200)
+    expect(prisma.program.updateMany).not.toHaveBeenCalled()
+    expect(prisma.programPurchase.updateMany).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('is idempotent: a redelivered event for an already REFUNDED purchase does nothing', async () => {
+    constructEvent.mockReturnValue({ type: 'charge.refunded', data: { object: fullRefund } })
+    vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({
+      id: 'pp1', buyerUserId: 'u9', buyerEmail: 'buyer@example.com',
+      assignedProgramIds: ['prog1'], status: 'REFUNDED',
+    } as never)
+
+    await post()
+
+    expect(prisma.program.updateMany).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when the status flip loses a race (updateMany matched 0 rows)', async () => {
+    constructEvent.mockReturnValue({ type: 'charge.refunded', data: { object: fullRefund } })
+    vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({
+      id: 'pp1', buyerUserId: 'u9', buyerEmail: 'buyer@example.com',
+      assignedProgramIds: ['prog1'], status: 'COMPLETED',
+    } as never)
+    vi.mocked(prisma.programPurchase.updateMany).mockResolvedValue({ count: 0 } as never)
+
+    await post()
+
+    expect(prisma.program.updateMany).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
   })
 
   it('emails buyerEmail directly when the account was never claimed', async () => {
-    constructEvent.mockReturnValue({
-      type: 'charge.refunded',
-      data: { object: { payment_intent: 'pi_1', amount_refunded: 7999, currency: 'usd' } },
-    })
+    constructEvent.mockReturnValue({ type: 'charge.refunded', data: { object: fullRefund } })
     vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({
       id: 'pp1', buyerUserId: null, buyerEmail: 'buyer@example.com',
-      assignedProgramIds: ['prog1'],
+      assignedProgramIds: ['prog1'], status: 'COMPLETED',
     } as never)
 
     await post()

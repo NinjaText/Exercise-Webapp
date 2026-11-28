@@ -48,7 +48,10 @@ import {
 import { format } from "date-fns";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
-import { pickStartableSession } from "@/lib/utils/session-picker";
+import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
+import { clientProgramName } from "@/lib/utils/program-name";
+import { humanizeTrainingPhases } from "@/lib/utils/training-phase";
+import { pickStartableSessionWithContext } from "@/lib/utils/session-picker";
 import { VoiceMemoRecorder } from "@/components/voice-memo/VoiceMemoRecorder";
 import { VoiceMemoPlayer } from "@/components/voice-memo/VoiceMemoPlayer";
 import { getWorkoutVoiceMemos } from "@/actions/voice-memo-actions";
@@ -61,6 +64,7 @@ import {
   dayNumberFromIndices,
   formatDuration,
 } from "@/lib/utils/follow-along";
+import { pluralize } from "@/lib/utils/formatting";
 
 
 interface ProgramDetailViewProps {
@@ -205,14 +209,24 @@ export function ProgramDetailView({
   const clientId = program.clientId as string | null;
   // Use the trainer-curated program equipment list when available;
   // fall back to auto-detecting from exercises if the list is empty.
+  // Canonical labels either way: exercise equipment is free text ("mat" vs
+  // "Yoga Mat", "wall (for balance)" vs "Wall"), and "(optional)" items drop out.
   const savedEquipment = (program.equipmentRequired as string[] | undefined) ?? [];
-  const equipmentNeeded = dedupeCaseInsensitive(
+  const equipmentNeeded = canonicalEquipmentList(
     savedEquipment.length > 0 ? savedEquipment : aggregateProgramEquipment(workouts)
   );
+  // Clients never see the trainer's "(Copy)" bookkeeping on an assigned program.
+  const displayName = isTrainer || adminMode ? (program.name as string) : clientProgramName(program.name as string);
+  const displayDescription = humanizeTrainingPhases(program.description as string | undefined);
   const durationWeeks = program.durationWeeks as number | null | undefined;
   const daysPerWeek = program.daysPerWeek as number | null | undefined;
   const level = program.level as string | null | undefined;
-  const startableSession = !isTrainer && !isResource ? pickStartableSession(sessions, new Date()) : null;
+  // Clients (coached or self-serve members alike) start from here. When the
+  // schedule has slipped into the past the earliest unfinished day is offered
+  // as a catch-up rather than leaving the program with no way in.
+  const canStartSessions = !isTrainer && !isResource;
+  const startablePick = canStartSessions ? pickStartableSessionWithContext(sessions, new Date()) : null;
+  const startableSession = startablePick?.session ?? null;
 
   const [voiceMemoWorkout, setVoiceMemoWorkout] = useState<{ id: string; name: string } | null>(null);
   const [trainerMemo, setTrainerMemo] = useState<VoiceMemoData | null>(null);
@@ -308,12 +322,12 @@ export function ProgramDetailView({
                 ]
               : [
                   { label: isTrainer ? "Programs" : "My Programs", href: "/programs" },
-                  { label: program.name as string },
+                  { label: displayName },
                 ]
           }
           back={adminMode ? { label: "Back to programs", href: "/admin/programs" } : undefined}
-          title={program.name as string}
-          description={program.description as string | undefined}
+          title={displayName}
+          description={displayDescription}
           primaryAction={
             !isTrainer && !adminMode
               ? undefined
@@ -382,12 +396,20 @@ export function ProgramDetailView({
         {startableSession && (
           <div className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-xs ring-1 ring-border sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="min-w-0">
-              <p className="text-caption">Up next</p>
+              <p className="text-caption">
+                {startablePick?.overdue
+                  ? startableSession.status === "IN_PROGRESS"
+                    ? "Pick up where you left off"
+                    : "Catch up"
+                  : "Up next"}
+              </p>
               <p className="truncate text-heading text-foreground">
                 {((startableSession.workout as Record<string, unknown> | null)?.name as string) ?? "Next workout"}
               </p>
               <p className="text-body text-muted-foreground">
+                {startablePick?.overdue && "Scheduled "}
                 {format(toLocalCalendarDate(startableSession.scheduledDate as string | Date), "EEEE, MMM d")}
+                {startablePick?.overdue && " — you can still do it today"}
               </p>
             </div>
             <Button className="h-11 shrink-0 sm:h-9" asChild>
@@ -576,7 +598,7 @@ export function ProgramDetailView({
                                           )}
                                           {(block.rounds as number) > 1 && (
                                             <Badge variant="secondary" className="text-xs">
-                                              {block.rounds as number} rounds
+                                              {pluralize(block.rounds as number, "round")}
                                             </Badge>
                                           )}
                                         </div>
@@ -661,7 +683,7 @@ export function ProgramDetailView({
                 readOnly={!isTrainer}
               />
             ) : (
-              <ClientProgramScheduleView rawSessions={sessions} />
+              <ClientProgramScheduleView rawSessions={sessions} canStart={canStartSessions} />
             )}
           </TabsContent>
         )}
@@ -754,13 +776,3 @@ export function ProgramDetailView({
   );
 }
 
-/** "Chair" and "chair" are the same item; keep the first spelling (saved lists put the canonical one first). */
-function dedupeCaseInsensitive(items: string[]): string[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const key = item.trim().toLowerCase();
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}

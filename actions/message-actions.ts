@@ -38,12 +38,14 @@ async function messagingDisabled(user: {
   return !(await getCapabilitiesForUser(user)).messaging;
 }
 
-/** Trainers, and member-billed (club) clients, must pass the pair rule to reach `recipientId`. */
+/**
+ * Every sender must pass the pair rule to reach `recipientId`: a coach and a
+ * client of the same org (trainer ↔ own client, house coach ↔ coached member).
+ */
 async function pairRuleRefuses(
   sender: { id: string; role: "TRAINER" | "CLIENT"; clerkOrgId: string | null },
   recipientId: string
 ): Promise<boolean> {
-  if (sender.role !== "TRAINER" && (await getCapabilitiesForUser(sender)).billing !== "member") return false;
   return !(await canCoachInteract(sender, recipientId));
 }
 
@@ -155,9 +157,8 @@ export async function sendMessageAction(input: {
     parsed.data.isInternal = false;
   }
 
-  // Pair rule: a trainer may only message a client who has messaging, and a
-  // club (member-billed) client only their own club's trainer. Trainer-org
-  // clients keep today's rules.
+  // Pair rule: a trainer may only message a client of their own org who has
+  // messaging, and a client only a trainer of their own org.
   if (await pairRuleRefuses(dbUser, parsed.data.recipientId)) {
     return { success: false as const, error: MESSAGING_UNAVAILABLE };
   }

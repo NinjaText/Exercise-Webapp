@@ -53,6 +53,7 @@ import {
   Copy,
   UserPlus,
   Archive,
+  RotateCcw,
   Trash2,
   Library,
   Pencil,
@@ -75,6 +76,7 @@ import {
   duplicateProgramAction,
   deleteProgramAction,
   hardDeleteProgramAction,
+  restoreProgramAction,
   copyGlobalProgramAction,
   shareProgramToUniversalAction,
   toggleProgramFavoriteAction,
@@ -292,6 +294,7 @@ interface GlobalProgramItem extends Categorized {
   name: string;
   description?: string | null;
   globalUpdatedAt?: Date | null;
+  updatedAt?: Date;
   isGlobal: boolean;
   trainer: { id: string; firstName: string; lastName: string } | null;
   /** Trainer who shared a Universal copy (copies have no trainer). */
@@ -419,6 +422,7 @@ function LibraryProgramMenu({
   program,
   onDuplicate,
   onArchive,
+  onRestore,
   onRequestHardDelete,
   onShareToUniversal,
   onAddToCollection,
@@ -426,6 +430,7 @@ function LibraryProgramMenu({
   program: ProgramListItem;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
   onShareToUniversal: (id: string, name: string) => void;
   onAddToCollection: (program: ProgramListItem) => void;
@@ -460,12 +465,17 @@ function LibraryProgramMenu({
         )}
         <DropdownMenuSeparator />
         {program.status === "ARCHIVED" ? (
-          <DropdownMenuItem
-            onClick={() => onRequestHardDelete(program.id, program.name)}
-            className="text-destructive focus:text-destructive"
-          >
-            <Trash2 className="mr-2 h-4 w-4" /> Delete Permanently
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem onClick={() => onRestore(program.id)}>
+              <RotateCcw className="mr-2 h-4 w-4" /> Restore
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => onRequestHardDelete(program.id, program.name)}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete Permanently
+            </DropdownMenuItem>
+          </>
         ) : (
           <DropdownMenuItem
             onClick={() => onArchive(program.id)}
@@ -531,6 +541,7 @@ function LibraryProgramRow({
   collectionsById,
   onDuplicate,
   onArchive,
+  onRestore,
   onRequestHardDelete,
   onShareToUniversal,
   onToggleFavorite,
@@ -543,6 +554,7 @@ function LibraryProgramRow({
   collectionsById: Map<string, string>;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
   onShareToUniversal: (id: string, name: string) => void;
   onToggleFavorite: (id: string, next: boolean) => void;
@@ -644,6 +656,7 @@ function LibraryProgramRow({
             program={program}
             onDuplicate={onDuplicate}
             onArchive={onArchive}
+            onRestore={onRestore}
             onRequestHardDelete={onRequestHardDelete}
             onShareToUniversal={onShareToUniversal}
             onAddToCollection={onAddToCollection}
@@ -857,6 +870,7 @@ function LibraryProgramCard({
   updatableSet: Set<string>;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
   onShareToUniversal: (id: string, name: string) => void;
   onToggleFavorite: (id: string, next: boolean) => void;
@@ -1373,6 +1387,8 @@ export function ProgramListClient({
   const [librarySort, setLibrarySort] = useState<LibrarySort>("recent");
   const [pendingHardDelete, setPendingHardDelete] = useState<{ id: string; name: string } | null>(null);
   const [hardDeleting, setHardDeleting] = useState(false);
+  const [pendingArchive, setPendingArchive] = useState<{ id: string; name: string } | null>(null);
+  const [archiving, setArchiving] = useState(false);
   const [pendingShare, setPendingShare] = useState<{ id: string; name: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
@@ -1644,6 +1660,10 @@ export function ProgramListClient({
   const filteredGlobal = sortLibraryPrograms(
     activeTab === "templates" && typeFilter !== "clinical"
       ? globalPrograms.filter((p) => {
+          // Universal rows can't be favorited or archived by the trainer, so
+          // those chips show none of them; "Recent" uses the copy's own date.
+          if (chipFilter === "favorites" || chipFilter === "archived") return false;
+          if (!matchesRecentWindow(p.globalUpdatedAt ?? p.updatedAt ?? new Date(0))) return false;
           if (search && !matchesSearch(p, search)) return false;
           if (!matchesSchedulingPill(p, schedulingPill)) return false;
           if (!matchesFacets(p)) return false;
@@ -1657,17 +1677,50 @@ export function ProgramListClient({
   async function handleDuplicate(id: string) {
     const result = await duplicateProgramAction(id);
     if (result.success) {
-      toast.success("Program duplicated");
+      const copy = result.data;
+      toast.success(`"${copy.name}" added to your library`, {
+        action: { label: "Open", onClick: () => router.push(`/programs/${copy.id}/edit`) },
+      });
       router.refresh();
     } else {
       toast.error(result.error);
     }
   }
 
-  async function handleArchive(id: string) {
-    const result = await deleteProgramAction(id);
+  function findProgramName(id: string) {
+    return programs.find((p) => p.id === id)?.name ?? "this program";
+  }
+
+  // Archive asks first (in-app dialog, see below) — it hides the program and
+  // takes it off the assign picker.
+  function handleArchive(id: string) {
+    setPendingArchive({ id, name: findProgramName(id) });
+  }
+
+  async function handleConfirmArchive() {
+    if (!pendingArchive) return;
+    setArchiving(true);
+    try {
+      const result = await deleteProgramAction(pendingArchive.id);
+      if (result.success) {
+        const archived = pendingArchive;
+        toast.success(`"${archived.name}" archived`, {
+          action: { label: "Undo", onClick: () => handleRestore(archived.id) },
+        });
+        setPendingArchive(null);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  async function handleRestore(id: string) {
+    const result = await restoreProgramAction(id);
     if (result.success) {
-      toast.success("Program archived");
+      toast.success(`"${findProgramName(id)}" restored`);
       router.refresh();
     } else {
       toast.error(result.error);
@@ -2080,6 +2133,7 @@ export function ProgramListClient({
                     updatableSet={updatableSet}
                     onDuplicate={handleDuplicate}
                     onArchive={handleArchive}
+                    onRestore={handleRestore}
                     onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name })}
                     onShareToUniversal={(id, name) => setPendingShare({ id, name })}
                     onToggleFavorite={handleToggleFavorite}
@@ -2114,6 +2168,7 @@ export function ProgramListClient({
                         collectionsById={collectionsById}
                         onDuplicate={handleDuplicate}
                         onArchive={handleArchive}
+                        onRestore={handleRestore}
                         onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name })}
                         onShareToUniversal={(id, name) => setPendingShare({ id, name })}
                         onToggleFavorite={handleToggleFavorite}
@@ -2319,6 +2374,26 @@ export function ProgramListClient({
             </Button>
             <Button variant="destructive" onClick={handleConfirmHardDelete} disabled={hardDeleting}>
               {hardDeleting ? "Deleting..." : "Delete Permanently"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!pendingArchive} onOpenChange={(open) => !open && !archiving && setPendingArchive(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Archive &quot;{pendingArchive?.name}&quot;?</DialogTitle>
+            <DialogDescription>
+              The program moves to Archived and leaves the assign picker. Nothing is
+              deleted — you can restore it from the Archived view at any time.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingArchive(null)} disabled={archiving}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmArchive} disabled={archiving}>
+              {archiving ? "Archiving..." : "Archive"}
             </Button>
           </DialogFooter>
         </DialogContent>

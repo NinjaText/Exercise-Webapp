@@ -170,12 +170,13 @@ export default function IndividualsPage() {
 
       <section className="bg-cream-deep py-10 sm:py-12">
         <Container className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+          {/* Same founder cutout as /about; the sand disc fills its transparent background. */}
           <Image
-            src="/landing/dpt.jpg"
-            alt="Doctor of Physical Therapy who designs MIA programs"
+            src="/landing/sharon.png"
+            alt="Dr. Sharon Ackerman, PT, DPT, founder of MIA Performance"
             width={112}
             height={112}
-            className="h-24 w-24 rounded-full object-cover sm:h-28 sm:w-28"
+            className="h-24 w-24 rounded-full bg-sand object-cover object-top sm:h-28 sm:w-28"
           />
           <div className="flex-1">
             <Eyebrow>Expert care you can trust</Eyebrow>

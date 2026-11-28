@@ -241,8 +241,14 @@ function parseYoutubeUrls(raw: string): string[] {
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
-export function BulkImportForm() {
+interface BulkImportFormProps {
+  /** "universal" (super admin, /admin/exercises) publishes to the shared library and checks duplicates platform-wide. */
+  scope?: "organization" | "universal";
+}
+
+export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) {
   const router = useRouter();
+  const universal = scope === "universal";
 
   const [mode, setMode] = useState<ImportMode>("youtube");
   const [exerciseContexts, setExerciseContexts] = useState<ExerciseContext[]>(["CLINICAL"]);
@@ -277,7 +283,8 @@ export function BulkImportForm() {
     const sent = rows;
     const timer = setTimeout(async () => {
       const result = await checkBulkExerciseConflictsAction(
-        sent.map((r) => ({ name: r.name, videoUrl: r.videoUrl || undefined }))
+        sent.map((r) => ({ name: r.name, videoUrl: r.videoUrl || undefined })),
+        { universal }
       ).catch(() => null);
       if (seq !== conflictCheckSeq.current || !result?.success) return;
       setConflicts(conflictsByRowId(sent, result.conflicts));
@@ -555,11 +562,13 @@ export function BulkImportForm() {
 
   // ── Publish ─────────────────────────────────────────────────────────────────
 
-  const readyCount = rows.filter((r) => r.name.trim() && r.bodyRegion.length > 0 && r.difficultyLevel).length;
+  // A duplicate row can't publish however complete it is, so it isn't "ready".
+  const isComplete = (r: ExerciseRow) => Boolean(r.name.trim() && r.bodyRegion.length > 0 && r.difficultyLevel);
+  const readyCount = rows.filter((r) => isComplete(r) && !conflicts[r.rowId]).length;
   const duplicateCount = rows.filter((r) => conflicts[r.rowId]).length;
 
   async function handlePublish() {
-    const ready = rows.filter((r) => r.name.trim() && r.bodyRegion.length > 0 && r.difficultyLevel);
+    const ready = rows.filter(isComplete);
     if (!ready.length) { toast.error("Each exercise needs a name, body region, and difficulty"); return; }
     if (duplicateCount > 0) { jumpToFirstDuplicate(); toast.error("Remove the duplicates before publishing"); return; }
     setPublishing(true);
@@ -580,7 +589,7 @@ export function BulkImportForm() {
       videoUrl: r.videoUrl || undefined,
       imageUrl: r.imageUrl || undefined,
     }));
-    const result = await bulkCreateExercisesAction(payload);
+    const result = await bulkCreateExercisesAction(payload, { universal });
     setPublishing(false);
     if (result.success) {
       toast.success(`${result.count} exercise${result.count === 1 ? "" : "s"} added to library`);

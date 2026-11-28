@@ -1,15 +1,33 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { WorkoutSessionTracker, isSessionStartable, isEarlyStart } from "./workout-session-tracker";
 import { WorkoutChecklistTracker } from "./workout-checklist-tracker";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ClipboardList, Zap, ChevronRight, Dumbbell, type LucideIcon } from "lucide-react";
+import { StatCard } from "@/components/shared/stat-card";
+import {
+  ClipboardList,
+  Zap,
+  ChevronRight,
+  Dumbbell,
+  CheckCircle2,
+  Gauge,
+  SkipForward,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import type { SetLogEntry, SetLogCache } from "./types";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
+import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
 import { formatDate } from "@/lib/utils/formatting";
-import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
+import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
+import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
+import { rescheduleSessionAction } from "@/actions/session-actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { WORKOUT_STATE } from "./workout-tokens";
 import { WorkoutExercisePreview, type PreviewBlock } from "./workout-exercise-preview";
@@ -30,9 +48,11 @@ function isCircuitBlock(type: string) {
 }
 
 export function WorkoutModeWrapper({ session, initialMode }: Props) {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("pick");
   const [pendingMode, setPendingMode] = useState<Exclude<Mode, "pick"> | null>(null);
   const [showEarlyStartConfirm, setShowEarlyStartConfirm] = useState(false);
+  const isCompleted = session.status === "COMPLETED";
 
   function enterMode(next: Exclude<Mode, "pick">) {
     if (isSessionStartable(session.status) && isEarlyStart(session.scheduledDate)) {
@@ -43,8 +63,22 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
     }
   }
 
+  // "Start it today instead?" means exactly that: the session moves to today
+  // so the calendar and week strip show the workout on the day it was done.
+  async function startToday() {
+    setShowEarlyStartConfirm(false);
+    const next = pendingMode;
+    const result = await rescheduleSessionAction(session.id, toUtcCalendarDate(new Date()).toISOString());
+    if (!result.success) {
+      toast.error("Couldn't move this workout to today — it will stay on its scheduled date.");
+    } else {
+      router.refresh();
+    }
+    if (next) setMode(next);
+  }
+
   useEffect(() => {
-    if (initialMode) enterMode(initialMode);
+    if (initialMode && !isCompleted) enterMode(initialMode);
     // Intentionally runs once on mount only — initialMode is a fixed prop for this component's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,6 +97,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
           actualDistance: sl.actualDistance ?? undefined,
           actualRPE: sl.actualRPE ?? undefined,
           completed: true,
+          skipped: isSkippedSetLog(sl),
         };
       }
     }
@@ -81,23 +116,31 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
     return map;
   }, [session.workout?.blocks]);
 
-  // Derive the set of fully-completed blockExerciseIds from the cache.
-  const sharedCompleted = useMemo<Set<string>>(() => {
-    const s = new Set<string>();
-    // Legacy: exercises marked COMPLETED via markExerciseDoneAction
+  // Derive the fully-completed and the skipped blockExerciseIds from the
+  // cache. Same rule as lib/utils/exercise-log-status.ts: done needs real
+  // work on every prescribed set; a skip on any set makes the exercise
+  // "skipped" once all its sets are resolved — never "done".
+  const { sharedCompleted, sharedSkipped } = useMemo(() => {
+    const completed = new Set<string>();
+    const skipped = new Set<string>();
+    // An explicit COMPLETED status (checklist tick) wins over its set logs.
     for (const log of session.exerciseLogs ?? []) {
-      if (log.status === "COMPLETED") s.add(log.blockExerciseId);
+      if (log.status === "COMPLETED") completed.add(log.blockExerciseId);
     }
-    // New: exercises whose every prescribed set appears in the cache as completed
     for (const [id, sets] of Object.entries(setLogCache)) {
+      if (completed.has(id)) continue;
       const total = setCountMap[id] ?? 0;
       if (total === 0) continue;
-      const allDone = Array.from({ length: total }, (_, i) => i).every(
-        (i) => sets[i]?.completed
-      );
-      if (allDone) s.add(id);
+      const indexes = Array.from({ length: total }, (_, i) => i);
+      const allResolved = indexes.every((i) => sets[i]?.completed);
+      if (!allResolved) continue;
+      if (indexes.some((i) => sets[i]?.skipped)) skipped.add(id);
+      else completed.add(id);
     }
-    return s;
+    for (const log of session.exerciseLogs ?? []) {
+      if (log.status === "SKIPPED" && !completed.has(log.blockExerciseId)) skipped.add(log.blockExerciseId);
+    }
+    return { sharedCompleted: completed, sharedSkipped: skipped };
   }, [session.exerciseLogs, setLogCache, setCountMap]);
 
   function handleSetLogged(
@@ -112,9 +155,91 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
   }
 
   const equipment = useMemo(
-    () => aggregateProgramEquipment(session.workout ? [session.workout] : []),
+    () => canonicalEquipmentList(aggregateProgramEquipment(session.workout ? [session.workout] : [])),
     [session.workout]
   );
+
+  const blocks: PreviewBlock[] = session.workout?.blocks ?? [];
+  const totalExercises = blocks.reduce(
+    (n, b) => n + (b.exercises?.length ?? 0),
+    0
+  );
+
+  // ── Completed session ────────────────────────────────────────────────────
+  // A finished workout is a record, not an invitation: no mode picker, no
+  // Start — re-running it used to overwrite completedAt and inflate minutes.
+  if (isCompleted) {
+    const durationMinutes: number | null =
+      session.durationMinutes ??
+      (session.startedAt && session.completedAt
+        ? Math.round((new Date(session.completedAt).getTime() - new Date(session.startedAt).getTime()) / 60000)
+        : null);
+    return (
+      <div className="flex w-full flex-col gap-4">
+        <Card>
+          <CardContent className="flex flex-col gap-4 px-4 sm:px-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className={`${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text} ${WORKOUT_STATE.completed.border} border`}>
+                <CheckCircle2 className="mr-1 size-3" aria-hidden /> Completed
+              </Badge>
+              {session.completedAt && (
+                <span className="text-caption">
+                  Completed on {formatDate(new Date(session.completedAt))}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <StatCard size="compact" label="Exercises done" value={`${sharedCompleted.size}/${totalExercises}`} icon={Dumbbell} role="success" />
+              <StatCard size="compact" label="Skipped" value={sharedSkipped.size} icon={SkipForward} role={sharedSkipped.size > 0 ? "warning" : "neutral"} />
+              <StatCard size="compact" label="Duration" value={durationMinutes != null ? `${durationMinutes} min` : "—"} icon={Timer} />
+              <StatCard size="compact" label="RPE" value={session.overallRPE ?? "—"} icon={Gauge} />
+            </div>
+            {session.overallNotes && (
+              <p className="whitespace-pre-wrap text-body text-muted-foreground">{session.overallNotes}</p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="outline" asChild>
+                <Link href="/dashboard">Back to dashboard</Link>
+              </Button>
+              <Button variant="ghost" asChild>
+                <Link href="/calendar">
+                  My calendar <ChevronRight className="size-4" />
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+        {blocks.length > 0 && (
+          <Card>
+            <CardContent className="flex flex-col gap-2 px-4 sm:px-5">
+              <p className="text-label text-muted-foreground">What this workout covered</p>
+              <WorkoutExercisePreview blocks={blocks} />
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  // ── Empty day ──────────────────────────────────────────────────────────────
+  // A day saved without exercises has nothing to start or log.
+  if (totalExercises === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 px-4 py-8 text-center sm:px-5">
+          <p className="text-title text-foreground">No exercises on this day</p>
+          <p className="max-w-md text-body text-muted-foreground">
+            There&apos;s nothing to log for this workout yet. Enjoy the rest day, or check your calendar for your next session.
+          </p>
+          <Button variant="outline" asChild>
+            <Link href="/calendar">
+              My calendar <ChevronRight className="size-4" />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (mode === "checklist") {
     return (
@@ -122,6 +247,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         session={session}
         onSwitchMode={() => setMode("session")}
         additionalCompleted={sharedCompleted}
+        additionalSkipped={sharedSkipped}
         setLogCache={setLogCache}
         onSetLogged={handleSetLogged}
       />
@@ -134,6 +260,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         session={session}
         onSwitchMode={() => setMode("checklist")}
         additionalCompleted={sharedCompleted}
+        additionalSkipped={sharedSkipped}
         setLogCache={setLogCache}
         onSetLogged={handleSetLogged}
       />
@@ -141,13 +268,9 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
   }
 
   // ── Mode picker ──────────────────────────────────────────────────────────
-  const blocks: PreviewBlock[] = session.workout?.blocks ?? [];
-  const totalExercises = blocks.reduce(
-    (n, b) => n + (b.exercises?.length ?? 0),
-    0
-  );
   const isReturning = session.status === "IN_PROGRESS";
   const alreadyDone = sharedCompleted.size;
+  const alreadySkipped = sharedSkipped.size;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -157,7 +280,9 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         <CardContent className="flex flex-col gap-3 px-4 sm:px-5">
           {isReturning && (
             <Badge variant="outline" className="w-fit">
-              {alreadyDone > 0 ? `${alreadyDone} exercises done — continuing` : "In Progress"}
+              {alreadyDone > 0 || alreadySkipped > 0
+                ? `${alreadyDone} of ${totalExercises} done${alreadySkipped > 0 ? ` · ${alreadySkipped} skipped` : ""} — continuing`
+                : "In Progress"}
             </Badge>
           )}
           <p className="text-heading text-foreground">
@@ -187,7 +312,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
 
       <section aria-labelledby="workout-mode-heading" className="flex flex-col gap-3">
         <h2 id="workout-mode-heading" className="text-heading text-foreground">
-          Choose how to train
+          {isReturning ? "Pick up where you left off" : "Choose how to train"}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <ModeOption
@@ -196,6 +321,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
             tone={WORKOUT_STATE.completed}
             title="Quick Checklist"
             description="Check off exercises as you go. Great for gym sessions."
+            actionLabel={isReturning ? "Resume" : "Start"}
           />
           <ModeOption
             onClick={() => enterMode("session")}
@@ -203,6 +329,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
             tone={WORKOUT_STATE.current}
             title="Guided Workout"
             description="Guided step-by-step with timers and set logging."
+            actionLabel={isReturning ? "Resume" : "Start"}
           />
         </div>
       </section>
@@ -211,13 +338,10 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         open={showEarlyStartConfirm}
         onOpenChange={setShowEarlyStartConfirm}
         title="Start early?"
-        description={`This workout is scheduled for ${formatDate(toLocalCalendarDate(session.scheduledDate))}. Start it today instead?`}
+        description={`This workout is scheduled for ${formatDate(toLocalCalendarDate(session.scheduledDate))}. Start it today instead? It will move to today on your calendar.`}
         confirmLabel="Start Today"
         cancelLabel="Cancel"
-        onConfirm={() => {
-          setShowEarlyStartConfirm(false);
-          if (pendingMode) setMode(pendingMode);
-        }}
+        onConfirm={() => void startToday()}
       />
     </div>
   );
@@ -233,12 +357,14 @@ function ModeOption({
   tone,
   title,
   description,
+  actionLabel,
 }: {
   onClick: () => void;
   icon: LucideIcon;
   tone: { soft: string; text: string };
   title: string;
   description: string;
+  actionLabel: string;
 }) {
   return (
     <button
@@ -258,7 +384,7 @@ function ModeOption({
         aria-hidden
       />
       <span className={`hidden items-center gap-1 text-label sm:flex ${tone.text}`}>
-        Start <ChevronRight className="size-3.5" aria-hidden />
+        {actionLabel} <ChevronRight className="size-3.5" aria-hidden />
       </span>
     </button>
   );

@@ -17,19 +17,21 @@ function dayRange(d: Date): { start: Date; end: Date } {
  * view. Falls back to today for a missing or invalid value, and clamps any
  * future date to today — the meals table never navigates ahead of the
  * present day.
+ *
+ * `today` is the viewer's local calendar day (pages pass getViewerToday());
+ * it defaults to the server clock for callers without a viewer.
  */
-export function parseNutritionDateParam(raw: string | undefined): Date {
-  if (!raw) return new Date();
+export function parseNutritionDateParam(raw: string | undefined, today: Date = new Date()): Date {
+  if (!raw) return today;
 
   // Anchor to UTC midnight — every read query in this module (via `dayRange`)
   // computes day boundaries from UTC year/month/date, so parsing in the
   // server's local timezone here would silently shift the selected day
   // whenever the process runs ahead of UTC.
   const parsed = new Date(`${raw}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return new Date();
+  if (Number.isNaN(parsed.getTime())) return today;
 
-  const now = new Date();
-  const todayUTCMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const todayUTCMidnight = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   if (parsed.getTime() > todayUTCMidnight) return new Date(todayUTCMidnight);
 
   return parsed;
@@ -186,18 +188,20 @@ function parseDateOnlyParam(raw: string | undefined): Date | undefined {
  * Parses `?range=&start=&end=` search params into a resolved meals-history
  * range. `start`/`end` (as `YYYY-MM-DD`) are only consulted when
  * `range=custom`; an unrecognized or missing preset falls back to `TODAY`.
+ * `today` is the viewer's local calendar day (see parseNutritionDateParam).
  */
-export function parseNutritionRangeParams(params: {
-  range?: string;
-  start?: string;
-  end?: string;
-}): ResolvedNutritionRange {
+export function parseNutritionRangeParams(
+  params: {
+    range?: string;
+    start?: string;
+    end?: string;
+  },
+  today: Date = new Date()
+): ResolvedNutritionRange {
   const upper = params.range?.toUpperCase();
   const preset = RANGE_PRESETS.includes(upper as NutritionRangePreset)
     ? (upper as NutritionRangePreset)
     : "TODAY";
-
-  const today = new Date();
 
   if (preset === "CUSTOM") {
     const customStart = parseDateOnlyParam(params.start);
@@ -309,7 +313,9 @@ export async function updateMealGroup(
   clientId: string,
   date: Date,
   mealType: string,
-  items: MealGroupItemInput[]
+  items: MealGroupItemInput[],
+  /** The viewer's local calendar day; decides whether new items get the real logging time. */
+  today: Date = new Date()
 ): Promise<{ ids: string[] }> {
   if (items.length === 0) {
     throw new Error("A meal must have at least one item — delete it instead if you want to remove it entirely");
@@ -335,7 +341,7 @@ export async function updateMealGroup(
   // alongside that day's other items instead of appearing far in the future
   // relative to the historical day being edited. Today's meals keep using
   // the real logging time, which is still meaningful.
-  const isCurrentUTCDay = start.getTime() === dayRange(new Date()).start.getTime();
+  const isCurrentUTCDay = start.getTime() === dayRange(today).start.getTime();
 
   const existingItems = items.filter(
     (i): i is MealGroupItemInput & { id: string } => Boolean(i.id)

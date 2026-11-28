@@ -72,7 +72,7 @@ export function TrainersWithClientsTable({ trainers }: Props) {
           const isExpanded = expanded.has(trainer.id);
           return (
             // Phones: extra right room for the three row actions in the card corner.
-            <div className="flex min-w-0 items-center gap-3 max-sm:pr-16">
+            <div className="flex w-full min-w-0 items-center gap-3 max-sm:pr-16">
               <button
                 type="button"
                 onClick={() => toggleExpanded(trainer.id)}
@@ -95,7 +95,7 @@ export function TrainersWithClientsTable({ trainers }: Props) {
         }
         const { client } = row;
         return (
-          <div className="flex min-w-0 items-center gap-3 pl-9">
+          <div className="flex w-full min-w-0 items-center gap-3 pl-9">
             <div className="w-px h-4 bg-border shrink-0" />
             <UserAvatar imageUrl={client.imageUrl} firstName={client.firstName} lastName={client.lastName} />
             <div className="min-w-0">
@@ -128,8 +128,11 @@ export function TrainersWithClientsTable({ trainers }: Props) {
       header: "Status",
       className: "hidden lg:table-cell",
       render: (row) => {
-        const isActive = row.kind === "trainer" ? row.trainer.isActive : row.client.isActive;
-        return <StatusBadge status={isActive ? "ACTIVE" : "ARCHIVED"} size="sm" />;
+        // Same rule as the All Users table, so a user reads the same in both views.
+        const user = row.kind === "trainer" ? row.trainer : row.client;
+        return (
+          <StatusBadge status={!user.isActive ? "ARCHIVED" : user.onboarded ? "ACTIVE" : "ONBOARDING"} size="sm" />
+        );
       },
     },
     {

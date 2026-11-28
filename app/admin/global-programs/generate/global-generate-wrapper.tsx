@@ -22,7 +22,9 @@ export function GlobalGenerateWrapper({ clinics }: Props) {
       clients={[]}
       clinics={clinics}
       onGenerateExercises={handleGenerate}
-      redirectTo="/admin/global-programs"
+      // Review the generated plan before it circulates: the edit page shows
+      // every week/day and the visibility selector, and saving there audits.
+      redirectTo={(programId) => `/admin/global-programs/${programId}/edit?review=1`}
     />
   );
 }

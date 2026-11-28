@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: () => undefi
 vi.mock("@clerk/nextjs", () => ({ SignUp: () => null }));
 vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(async () => ({ userId: "clerk_1" })) }));
 vi.mock("@/lib/services/club.service", () => ({ getClubBySlug: vi.fn() }));
+vi.mock("@/lib/clubs/existing-member", () => ({ getExistingClubMember: vi.fn(async () => null) }));
 vi.mock("@/lib/services/club-member.service", () => ({
   enrollClubMember: vi.fn(),
   assignNextStarterProgram: vi.fn(),

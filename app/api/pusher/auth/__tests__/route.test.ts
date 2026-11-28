@@ -25,48 +25,96 @@ function makeRequest(body: Record<string, string>): Request {
   })
 }
 
-beforeEach(() => vi.clearAllMocks())
+const me = { id: 'user_a', clerkOrgId: 'org_1', firstName: 'Alice', lastName: 'Smith', imageUrl: null }
+
+/** First lookup is the caller (by clerkId); later ones are presence owners (by id). */
+function useUsers(caller: object | null, others: Record<string, object> = {}) {
+  mockFindUnique.mockImplementation((async (args: { where: { clerkId?: string; id?: string } }) =>
+    args.where.clerkId ? caller : (others[args.where.id ?? ''] ?? null)) as never)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockAuth.mockResolvedValue({ userId: 'clerk_x' } as never)
+  mockAuthorize.mockReturnValue({ auth: 'tok' } as never)
+})
 
 describe('POST /api/pusher/auth', () => {
   it('returns 401 when unauthenticated', async () => {
-    mockAuth.mockResolvedValue({ userId: null } as any)
+    mockAuth.mockResolvedValue({ userId: null } as never)
     const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-a-b' }))
     expect(res.status).toBe(401)
   })
 
   it('returns 403 for unknown channel patterns', async () => {
-    mockAuth.mockResolvedValue({ userId: 'clerk_x' } as any)
-    mockFindUnique.mockResolvedValue({ id: 'user_a', firstName: 'A', lastName: 'B', imageUrl: null } as any)
+    useUsers(me)
     const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'public-channel' }))
     expect(res.status).toBe(403)
   })
 
-  it('returns 403 when user is not a participant in the thread channel', async () => {
-    mockAuth.mockResolvedValue({ userId: 'clerk_x' } as any)
-    mockFindUnique.mockResolvedValue({ id: 'user_c', firstName: 'C', lastName: 'D', imageUrl: null } as any)
-    const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-user_a-user_b' }))
-    expect(res.status).toBe(403)
+  describe('private-thread-*', () => {
+    it('returns 403 when user is not a participant in the thread channel', async () => {
+      useUsers({ ...me, id: 'user_c' })
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-user_a-user_b' }))
+      expect(res.status).toBe(403)
+    })
+
+    it('matches participant ids exactly, not as substrings', async () => {
+      useUsers({ ...me, id: 'user_' })
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-user_a-user_b' }))
+      expect(res.status).toBe(403)
+    })
+
+    it('authorizes a valid private thread channel when user is a participant', async () => {
+      useUsers(me)
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-user_a-user_b' }))
+      expect(res.status).toBe(200)
+      expect(mockAuthorize).toHaveBeenCalledWith('s1', 'private-thread-user_a-user_b', undefined)
+    })
   })
 
-  it('authorizes a valid private thread channel when user is a participant', async () => {
-    mockAuth.mockResolvedValue({ userId: 'clerk_x' } as any)
-    mockFindUnique.mockResolvedValue({ id: 'user_a', firstName: 'A', lastName: 'B', imageUrl: null } as any)
-    mockAuthorize.mockReturnValue({ auth: 'tok' } as any)
-    const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-thread-user_a-user_b' }))
-    expect(res.status).toBe(200)
-    expect(mockAuthorize).toHaveBeenCalledWith('s1', 'private-thread-user_a-user_b', undefined)
+  describe('private-inbox-* (message payloads)', () => {
+    it('authorizes the owner', async () => {
+      useUsers(me)
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-inbox-user_a' }))
+      expect(res.status).toBe(200)
+      expect(mockAuthorize).toHaveBeenCalledWith('s1', 'private-inbox-user_a', undefined)
+    })
+
+    it('refuses anyone else — even a same-org contact (their new messages must never leak)', async () => {
+      useUsers(me, { user_b: { clerkOrgId: 'org_1' } })
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'private-inbox-user_b' }))
+      expect(res.status).toBe(403)
+      expect(mockAuthorize).not.toHaveBeenCalled()
+    })
   })
 
-  it('authorizes a presence inbox channel for any authenticated user', async () => {
-    mockAuth.mockResolvedValue({ userId: 'clerk_x' } as any)
-    mockFindUnique.mockResolvedValue({ id: 'user_a', firstName: 'Alice', lastName: 'Smith', imageUrl: null } as any)
-    mockAuthorize.mockReturnValue({ auth: 'tok', channel_data: '{}' } as any)
-    const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-user_b' }))
-    expect(res.status).toBe(200)
-    expect(mockAuthorize).toHaveBeenCalledWith(
-      's1',
-      'presence-inbox-user_b',
-      expect.objectContaining({ user_id: 'user_a' }),
-    )
+  describe('presence-inbox-* (online status only)', () => {
+    it('authorizes the owner with their presence data', async () => {
+      useUsers(me)
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-user_a' }))
+      expect(res.status).toBe(200)
+      expect(mockAuthorize).toHaveBeenCalledWith(
+        's1',
+        'presence-inbox-user_a',
+        expect.objectContaining({ user_id: 'user_a' }),
+      )
+    })
+
+    it('authorizes a contact in the same org', async () => {
+      useUsers(me, { user_b: { clerkOrgId: 'org_1' } })
+      const res = await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-user_b' }))
+      expect(res.status).toBe(200)
+    })
+
+    it('refuses a user from another org, an unknown owner, and an org-less caller', async () => {
+      useUsers(me, { user_b: { clerkOrgId: 'org_2' } })
+      expect((await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-user_b' }))).status).toBe(403)
+      expect((await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-nobody' }))).status).toBe(403)
+
+      useUsers({ ...me, clerkOrgId: null }, { user_b: { clerkOrgId: null } })
+      expect((await POST(makeRequest({ socket_id: 's1', channel_name: 'presence-inbox-user_b' }))).status).toBe(403)
+      expect(mockAuthorize).not.toHaveBeenCalled()
+    })
   })
 })

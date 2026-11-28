@@ -8,6 +8,7 @@ const mockGetOrgBranding = vi.fn();
 
 vi.mock("@/lib/services/program-purchase.service", () => ({
   getPurchaseBySessionId: mockGetPurchaseBySessionId,
+  NEEDS_REVIEW_STATUS: "NEEDS_REVIEW",
 }));
 vi.mock("@clerk/nextjs/server", () => ({
   clerkClient: vi.fn(async () => ({

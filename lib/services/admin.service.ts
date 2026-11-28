@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { escapeRegExp } from "@/lib/utils/regex";
 import { freeAccessKind, type FreeAccessKind } from "@/lib/billing/exempt";
 import type { BodyRegion } from "@prisma/client";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -18,7 +19,9 @@ export async function getPlatformStats() {
     prisma.user.count(),
     prisma.user.count({ where: { role: "TRAINER" } }),
     prisma.user.count({ where: { role: "CLIENT" } }),
-    prisma.exercise.count(),
+    // Same filter as the exercise library (getAllExercises), so the dashboard
+    // tile and the library count agree: no archived, no assessment items.
+    prisma.exercise.count({ where: { isActive: { not: false }, isAssessment: false } }),
     prisma.program.count(),
     prisma.workoutSessionV2.count({ where: { status: "COMPLETED" } }),
     prisma.program.count({ where: { status: "ACTIVE" } }),
@@ -166,9 +169,9 @@ export async function getAllUsers(params: {
     ...(orgId && { clerkOrgId: orgId }),
     ...(search && {
       OR: [
-        { firstName: { contains: search, mode: "insensitive" as const } },
-        { lastName: { contains: search, mode: "insensitive" as const } },
-        { email: { contains: search, mode: "insensitive" as const } },
+        { firstName: { contains: escapeRegExp(search), mode: "insensitive" as const } },
+        { lastName: { contains: escapeRegExp(search), mode: "insensitive" as const } },
+        { email: { contains: escapeRegExp(search), mode: "insensitive" as const } },
       ],
     }),
   };
@@ -258,8 +261,8 @@ export async function getAllExercises(params: {
     ...(bodyRegions?.length && { bodyRegion: { hasSome: bodyRegions as BodyRegion[] } }),
     ...(search && {
       OR: [
-        { name: { contains: search, mode: "insensitive" as const } },
-        { description: { contains: search, mode: "insensitive" as const } },
+        { name: { contains: escapeRegExp(search), mode: "insensitive" as const } },
+        { description: { contains: escapeRegExp(search), mode: "insensitive" as const } },
       ],
     }),
   };
@@ -296,8 +299,8 @@ export async function getAllPrograms(params: {
     ...(visibility === "UNIVERSAL" && { isPublic: true }),
     ...(search && {
       OR: [
-        { name: { contains: search, mode: "insensitive" as const } },
-        { description: { contains: search, mode: "insensitive" as const } },
+        { name: { contains: escapeRegExp(search), mode: "insensitive" as const } },
+        { description: { contains: escapeRegExp(search), mode: "insensitive" as const } },
       ],
     }),
   };
@@ -332,7 +335,7 @@ export async function getAdminGlobalPrograms(params: {
   const where = {
     isGlobal: true,
     status: { not: "ARCHIVED" as const },
-    ...(search && { name: { contains: search, mode: "insensitive" as const } }),
+    ...(search && { name: { contains: escapeRegExp(search), mode: "insensitive" as const } }),
   };
 
   const [items, total] = await Promise.all([

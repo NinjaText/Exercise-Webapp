@@ -7,12 +7,12 @@ import { sendDueTrialReminders } from "@/lib/services/member-trial-reminder.serv
 import { sweepCoachingForExpiredTrials } from "@/lib/services/coaching.service";
 import { GET } from "../route";
 
-const req = (auth?: string) =>
+const req = (auth: string | null = "Bearer s3cret") =>
   new Request("http://localhost/api/cron/member-trial-reminders", auth ? { headers: { Authorization: auth } } : undefined);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "s3cret";
   vi.mocked(sendDueTrialReminders).mockResolvedValue({ checked: 2, sent: 1 });
   vi.mocked(sweepCoachingForExpiredTrials).mockResolvedValue({ checked: 1, canceled: 1 });
 });
@@ -39,10 +39,19 @@ describe("GET /api/cron/member-trial-reminders", () => {
     expect((await GET(req())).status).toBe(500);
   });
 
-  it("requires the cron secret when set", async () => {
-    process.env.CRON_SECRET = "s3cret";
-    expect((await GET(req())).status).toBe(401);
+  it("requires the cron secret", async () => {
+    expect((await GET(req(null))).status).toBe(401);
+    expect((await GET(req("Bearer wrong"))).status).toBe(401);
     expect(sweepCoachingForExpiredTrials).not.toHaveBeenCalled();
     expect((await GET(req("Bearer s3cret"))).status).toBe(200);
+  });
+
+  it("fails closed when CRON_SECRET is not configured", async () => {
+    delete process.env.CRON_SECRET;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await GET(req(null))).status).toBe(503);
+    expect((await GET(req("Bearer s3cret"))).status).toBe(503);
+    expect(sweepCoachingForExpiredTrials).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 });

@@ -63,7 +63,12 @@ function SelectContent({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // Off by default: aligning the selected item over the trigger sizes the
+  // popup from the trigger's position, so near the top or bottom of the
+  // viewport it shrank to a couple of rows with the overflow hidden behind
+  // hover-only scroll arrows (3 options → 2 visible). A plain dropdown
+  // below the trigger gets the full available height and a real scrollbar.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<

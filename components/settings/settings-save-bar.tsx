@@ -26,11 +26,15 @@ export function SettingsSaveBar({ dirty, saving, onDiscard, onSave, canSave = tr
   return (
     <div
       aria-hidden={!visible}
+      inert={!visible}
       className={cn(
         // <main>'s bottom padding already clears the phone tab bar and safe
         // area, and sticky offsets are measured inside that padding.
         "sticky bottom-0 z-20 mt-2 transition-all duration-200 lg:bottom-6",
-        visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
+        // `invisible` (visibility: hidden), not just opacity 0: a clean form
+        // must not read "Unsaved changes" to screen readers, find-in-page or
+        // anything else that walks the rendered text.
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none invisible translate-y-2 opacity-0"
       )}
     >
       <div

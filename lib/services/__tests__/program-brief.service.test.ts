@@ -16,9 +16,20 @@ vi.mock('mammoth', () => ({
 vi.mock('pdf-parse', () => ({
   default: vi.fn(),
 }))
+const { mockSafeFetchBuffer } = vi.hoisted(() => ({ mockSafeFetchBuffer: vi.fn() }))
+vi.mock('@/lib/utils/safe-fetch', () => ({
+  safeFetchBuffer: mockSafeFetchBuffer,
+  UnsafeUrlError: class UnsafeUrlError extends Error {},
+}))
+
+// Briefs may only be fetched from our own R2 bucket (SSRF guard in extractProgramBriefText).
+const R2_BASE = 'https://r2.example.com'
+const BRIEF_URL = `${R2_BASE}/program-briefs/trainer_1/file.docx`
 
 beforeEach(() => {
   vi.clearAllMocks()
+  process.env.CLOUDFLARE_R2_PUBLIC_URL = R2_BASE
+  mockSafeFetchBuffer.mockResolvedValue({ buffer: Buffer.alloc(0), contentType: null })
 })
 
 import { splitIntoChunks, mergeChunkSessions, deriveCircuitsFromSessions, extractBriefMetadata, extractChunkSessions, parseProgramBrief, isExerciseTraceableInDocument, flagUntraceableExercises, dropFabricatedSessions, renumberSessions, extractProgramBriefText, parseWeekdayFromLabel } from '../program-brief.service'
@@ -171,12 +182,7 @@ describe('extractProgramBriefText (docx table flattening)', () => {
         '<h1>Week 1 — Final Loading Week</h1><p>Real content here.</p>',
       messages: [],
     } as any)
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(0),
-    } as any)
-
-    const text = await extractProgramBriefText('https://example.com/file.docx', 'plan.docx')
+    const text = await extractProgramBriefText(BRIEF_URL, 'plan.docx')
 
     // Neither a bare "Week 1" header cell nor a flattened summary row like
     // "Tue | 5 mi easy | 5 mi incl. tempo" should appear anywhere — the whole
@@ -205,15 +211,36 @@ describe('extractProgramBriefText (docx table flattening)', () => {
         '</table>',
       messages: [],
     } as any)
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(0),
-    } as any)
-
-    const text = await extractProgramBriefText('https://example.com/file.docx', 'plan.docx')
+    const text = await extractProgramBriefText(BRIEF_URL, 'plan.docx')
 
     expect(text).toContain('Exercise | Sets')
     expect(text).toContain('Goblet squat | 3 x 8')
+  })
+})
+
+describe('extractProgramBriefText (SSRF guard)', () => {
+  it('fetches only URLs under our R2 program-briefs prefix, through the safe fetcher', async () => {
+    mockConvertToHtml.mockResolvedValue({ value: '<p>hi</p>', messages: [] } as any)
+    await extractProgramBriefText(BRIEF_URL, 'plan.docx')
+    expect(mockSafeFetchBuffer).toHaveBeenCalledWith(BRIEF_URL)
+  })
+
+  it.each([
+    'https://example.com/file.docx',
+    'http://127.0.0.1/latest/meta-data',
+    'http://169.254.169.254/latest/meta-data',
+    'file:///etc/passwd',
+    `${R2_BASE}/other-prefix/file.docx`,
+    `${R2_BASE}.evil.com/program-briefs/x.docx`,
+  ])('refuses %s without fetching', async (url) => {
+    await expect(extractProgramBriefText(url, 'plan.docx')).rejects.toThrow('Brief must be an uploaded file')
+    expect(mockSafeFetchBuffer).not.toHaveBeenCalled()
+  })
+
+  it('refuses every URL when the bucket is not configured', async () => {
+    delete process.env.CLOUDFLARE_R2_PUBLIC_URL
+    await expect(extractProgramBriefText(BRIEF_URL, 'plan.docx')).rejects.toThrow()
+    expect(mockSafeFetchBuffer).not.toHaveBeenCalled()
   })
 })
 

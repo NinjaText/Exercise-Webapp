@@ -458,11 +458,22 @@ export async function reorderBlockExercises(
       return { success: false, error: "Forbidden" };
     }
 
+    // Every id must be a child of this block — the ownership check above
+    // covers the block, not arbitrary block-exercise ids in `updates`.
+    const children = await prisma.blockExerciseV2.findMany({
+      where: { blockId, id: { in: updates.map((u) => u.id) } },
+      select: { id: true },
+    });
+    const childIds = new Set(children.map((c) => c.id));
+    if (updates.some((u) => !childIds.has(u.id))) {
+      return { success: false, error: "Forbidden" };
+    }
+
     // Do updates in a transaction
     await prisma.$transaction(
       updates.map(({ id, orderIndex }) =>
         prisma.blockExerciseV2.update({
-          where: { id },
+          where: { id, blockId },
           data: { orderIndex },
         })
       )

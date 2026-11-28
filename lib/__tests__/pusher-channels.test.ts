@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { threadChannel, inboxChannel } from '../pusher-channels'
+import { threadChannel, inboxChannel, presenceChannel } from '../pusher-channels'
 
 describe('threadChannel', () => {
   it('returns the same name regardless of argument order', () => {
@@ -15,7 +15,14 @@ describe('threadChannel', () => {
 })
 
 describe('inboxChannel', () => {
-  it('returns a presence channel scoped to the given userId', () => {
-    expect(inboxChannel('user_123')).toBe('presence-inbox-user_123')
+  it('returns a PRIVATE channel scoped to the given userId (message payloads go here)', () => {
+    expect(inboxChannel('user_123')).toBe('private-inbox-user_123')
+  })
+})
+
+describe('presenceChannel', () => {
+  it('returns a presence channel scoped to the given userId (online status only)', () => {
+    expect(presenceChannel('user_123')).toBe('presence-inbox-user_123')
+    expect(presenceChannel('user_123')).not.toBe(inboxChannel('user_123'))
   })
 })

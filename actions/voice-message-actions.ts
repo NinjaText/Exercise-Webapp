@@ -18,15 +18,13 @@ import { presignVoiceMessageSchema, confirmVoiceMessageSchema } from "@/lib/vali
 type SendingUser = { id: string; role: "TRAINER" | "CLIENT"; clerkOrgId: string | null }
 
 /**
- * Voice notes live inside messaging: the sender needs it, and the pair rule
- * applies to trainers (their client recipient needs it too) and to club
- * (member-billed) clients (only their own club's trainer). Trainer-org
- * clients keep today's rules.
+ * Voice notes live inside messaging: the sender needs it, and every sender
+ * must pass the pair rule — a coach and a client of the same org (trainer ↔
+ * own client, house coach ↔ coached member).
  */
 async function messagingDisabled(user: SendingUser, recipientId: string): Promise<boolean> {
   const caps = await getCapabilitiesForUser(user)
   if (!caps.messaging) return true
-  if (user.role !== "TRAINER" && caps.billing !== "member") return false
   return !(await canCoachInteract(user, recipientId))
 }
 

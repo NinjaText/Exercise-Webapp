@@ -8,7 +8,7 @@ export interface AllowanceOverride {
 
 export interface AllowanceInput {
   tier: PlanTier;
-  /** Admin-edited per-tier values; missing tiers fall back to the placeholder defaults. */
+  /** Admin-edited per-tier values; missing tiers fall back to the built-in defaults. */
   tierAllowances?: Partial<Record<PlanTier, number>>;
   override?: AllowanceOverride | null;
   /** Bonus granted for the current cycle only. */

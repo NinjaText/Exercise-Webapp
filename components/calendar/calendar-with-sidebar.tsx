@@ -19,6 +19,7 @@ import { enUS } from "date-fns/locale";
 import { toast } from "sonner";
 import { rescheduleSessionAction } from "@/actions/session-actions";
 import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
+import { clientProgramName } from "@/lib/utils/program-name";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -184,14 +185,16 @@ export function CalendarWithSidebar({ sessions, isTrainer, onSessionClick }: Pro
 
     return {
       id: s.id as string,
-      title: (workout?.name as string) || (program?.name as string) || "Workout",
+      title: (workout?.name as string) || clientProgramName(program?.name as string | undefined) || "Workout",
       start: toLocalCalendarDate(s.scheduledDate as string),
       end: new Date(toLocalCalendarDate(s.scheduledDate as string).getTime() + 60 * 60 * 1000),
       status: s.status as string,
       clientName: client
         ? `${client.firstName} ${client.lastName}`
         : undefined,
-      programName: program?.name as string | undefined,
+      // Calendar sessions always belong to an assigned copy — never show the
+      // trainer's "(Copy)" bookkeeping on a client's calendar.
+      programName: program?.name ? clientProgramName(program.name as string) : undefined,
       exerciseCount,
       resource: s,
     };

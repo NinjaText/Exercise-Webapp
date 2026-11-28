@@ -7,6 +7,7 @@ import { Sparkles, TriangleAlert, Lightbulb, CircleCheck, ChevronDown } from "lu
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { dismissInsightAction } from "@/actions/dismiss-insight-action";
+import { callAction } from "@/lib/utils/call-action";
 import type { InsightKind } from "@/lib/constants/insights";
 import {
   ACTIONS_BY_INSIGHT_KIND,
@@ -39,9 +40,30 @@ function insightKey(insight: CoachingInsight): string {
 
 const DEFAULT_VISIBLE_INSIGHTS = 3;
 
+type LoadState = "loading" | "ready" | "error";
+
+/**
+ * Fetches the insights, resolving to null when the response is anything but
+ * the expected JSON: a 401 for an expired session, a 5xx, or a redirect that
+ * landed on an HTML page. Those are failures to show, not an empty list.
+ */
+async function fetchInsights(): Promise<CoachingInsight[] | null> {
+  try {
+    const res = await fetch("/api/dashboard/ai-insights");
+    if (!res.ok || res.redirected) return null;
+    const data: unknown = await res.json();
+    const insights = (data as { insights?: unknown } | null)?.insights;
+    return Array.isArray(insights) ? (insights as CoachingInsight[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AiInsightsList() {
   const [insights, setInsights] = useState<CoachingInsight[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  // Bumped by "Try again"; the effect re-runs the fetch.
+  const [attempt, setAttempt] = useState(0);
   const [dismissingKey, setDismissingKey] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   // Which insights are open. Each is long (observation, reasoning, next step,
@@ -52,25 +74,21 @@ export function AiInsightsList() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/dashboard/ai-insights")
-      .then((res) => (res.ok ? res.json() : { insights: [] }))
-      .then((data) => {
-        if (!active) return;
-        const next = Array.isArray(data.insights) ? data.insights : [];
-        setInsights(next);
-        // Open the first one so the card never reads as an empty shell.
-        if (next.length > 0) setOpenKeys(new Set([insightKey(next[0])]));
-      })
-      .catch(() => {
-        if (active) setInsights([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    fetchInsights().then((next) => {
+      if (!active) return;
+      if (!next) {
+        setLoadState("error");
+        return;
+      }
+      setInsights(next);
+      // Open the first one so the card never reads as an empty shell.
+      if (next.length > 0) setOpenKeys(new Set([insightKey(next[0])]));
+      setLoadState("ready");
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   function toggleInsight(key: string) {
     setOpenKeys((prev) => {
@@ -85,10 +103,12 @@ export function AiInsightsList() {
     const key = insightKey(insight);
     setDismissingKey(key);
     startTransition(async () => {
-      const result = await dismissInsightAction({
-        clientId: insight.clientId,
-        kind: insight.kind,
-      });
+      const result = await callAction(() =>
+        dismissInsightAction({
+          clientId: insight.clientId,
+          kind: insight.kind,
+        }),
+      );
       setDismissingKey(null);
       if (result.success) {
         setInsights((prev) => prev.filter((i) => insightKey(i) !== key));
@@ -98,13 +118,36 @@ export function AiInsightsList() {
     });
   }
 
-  if (loading) {
+  if (loadState === "loading") {
     return (
       <div className="space-y-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-16 animate-pulse rounded-lg bg-surface-muted motion-reduce:animate-none" />
         ))}
       </div>
+    );
+  }
+
+  if (loadState === "error") {
+    return (
+      <EmptyState
+        size="compact"
+        icon={TriangleAlert}
+        title="Couldn't load insights"
+        description="Check your connection, or sign in again if your session expired."
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLoadState("loading");
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
+        }
+      />
     );
   }
 

@@ -18,6 +18,7 @@ import { notifyUser, NOTIFICATION_TYPES } from "@/lib/services/notification.serv
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { appBaseUrl } from "@/lib/utils/app-url";
 import { logUserAudit, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
+import { auditTargetLabel } from "@/lib/audit/catalog";
 import { getClientIdsForTrainer, getTrainerForClient } from "@/lib/services/client.service";
 import * as nutritionService from "@/lib/services/nutrition.service";
 import * as nutritionAiService from "@/lib/services/nutrition-ai.service";
@@ -26,6 +27,7 @@ import { lookupFoodByBarcode } from "@/lib/services/food-barcode.service";
 import { normalizeBarcode, type BarcodeLookupResult } from "@/lib/nutrition/food-barcode";
 import { calculateMacros } from "@/lib/nutrition/macro-calculator";
 import { saveMacroCalculatorSchema } from "@/lib/validators/macro-calculator";
+import { getViewerToday } from "@/lib/utils/viewer-day.server";
 import {
   upsertNutritionTargetSchema,
   addWaterLogSchema,
@@ -89,6 +91,12 @@ export async function upsertNutritionTargetAction(
 
   try {
     const target = await nutritionService.updateNutritionTarget(clientId, user.role, updates);
+    await logUserAudit(user, () => ({
+      action: AUDIT_ACTIONS.NUTRITION_TARGET_UPDATED,
+      targetType: "NutritionTarget",
+      targetId: target.id,
+      metadata: { clientId, fields: Object.keys(updates) },
+    }));
     revalidatePath("/nutrition");
     revalidatePath(`/nutrition/${clientId}`);
     return { success: true, data: { id: target.id } };
@@ -128,6 +136,12 @@ export async function saveMacroCalculatorTargetAction(
       fatG: result.fatG,
     };
     await nutritionService.saveCalculatedNutritionTarget(clientId, values, inputs);
+    await logUserAudit(user, () => ({
+      action: AUDIT_ACTIONS.NUTRITION_TARGET_UPDATED,
+      targetType: "NutritionTarget",
+      targetId: clientId,
+      metadata: { clientId, source: "macro-calculator", ...values },
+    }));
     revalidatePath("/nutrition");
     revalidatePath(`/nutrition/${clientId}`);
     revalidatePath(`/nutrition/${clientId}/calculator`);
@@ -156,7 +170,7 @@ export async function deleteNutritionLogAction(logId: string): Promise<ActionRes
       action: AUDIT_ACTIONS.MEAL_DELETED,
       targetType: "NutritionLog",
       targetId: logId,
-      targetLabel: log.mealType,
+      targetLabel: auditTargetLabel("NutritionLog", log.mealType),
     }));
     revalidatePath("/nutrition");
     return { success: true, data: undefined };
@@ -194,7 +208,14 @@ export async function updateMealGroupAction(
   }
 
   try {
-    const { ids } = await nutritionService.updateMealGroup(clientId, parsedDate.data, mealType, parsed.data.items);
+    // "Today" on the viewer's clock decides whether new items get the real logging time.
+    const { ids } = await nutritionService.updateMealGroup(
+      clientId,
+      parsedDate.data,
+      mealType,
+      parsed.data.items,
+      await getViewerToday()
+    );
     revalidatePath("/nutrition");
     revalidatePath(`/nutrition/${clientId}`);
     return { success: true, data: { ids } };
@@ -496,7 +517,7 @@ export async function createNutritionLogsBulkAction(
       action: AUDIT_ACTIONS.MEAL_LOGGED,
       targetType: "NutritionLog",
       targetId: created[0]?.id,
-      targetLabel: mealType,
+      targetLabel: auditTargetLabel("NutritionLog", mealType),
       metadata: { items: created.length, date },
     }));
     revalidatePath("/nutrition");

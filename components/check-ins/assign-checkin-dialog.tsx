@@ -20,6 +20,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { assignCheckInAction } from "@/actions/checkin-actions";
+import { callAction } from "@/lib/utils/call-action";
 import { UserPlus } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ export function AssignCheckInDialog({
 
     setAssigning(true);
     try {
-      const result = await assignCheckInAction(templateId, clientId);
+      const result = await callAction(() => assignCheckInAction(templateId, clientId));
       if (result.success) {
         toast.success("Check-in assigned successfully");
         setOpen(false);
@@ -76,7 +77,7 @@ export function AssignCheckInDialog({
         size="sm"
         variant="outline"
         onClick={() => setOpen(true)}
-        className="gap-2 w-full"
+        className="min-w-0 flex-1 gap-2"
       >
         <UserPlus className="h-4 w-4" />
         Assign to Client

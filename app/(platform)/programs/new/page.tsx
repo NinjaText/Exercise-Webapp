@@ -13,14 +13,15 @@ export default async function NewProgramPage({
   searchParams: Promise<{ clientId?: string }>;
 }) {
   const { clientId } = await searchParams;
-  const [user, { orgId: sessionOrgId }, exercises, organizationProfile] = await Promise.all([
+  const [user, { orgId: sessionOrgId }, organizationProfile] = await Promise.all([
     requireRole("TRAINER"),
     auth(),
-    getExercises(),
     getOrganizationProfile().catch(() => null),
   ]);
   const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
-  const [usage, collections] = await Promise.all([
+  const [exercises, usage, collections] = await Promise.all([
+    // UNIVERSAL plus this org's own library — never another org's exercises.
+    getExercises({ visibleToOrganizationId: organizationOrgId ?? null }),
     getExerciseUsageForTrainer(user.id),
     listCollections(user.id),
   ]);

@@ -4,6 +4,7 @@ import { meteredAiCall } from "@/lib/ai/usage";
 import mammoth from "mammoth";
 import pdfParse from "pdf-parse";
 import { normalizeExerciseName } from "./ai.service";
+import { safeFetchBuffer, UnsafeUrlError } from "@/lib/utils/safe-fetch";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -589,21 +590,32 @@ This is chunk ${chunkIndex + 1} of ${totalChunks}.${continuityNote ? ` ${continu
   return JSON.parse(raw) as ChunkExtractionResult;
 }
 
+/**
+ * Briefs are uploaded to R2 by generateProgramBriefUploadUrlAction, so the
+ * only legitimate `fileUrl` is one under our public bucket. Anything else
+ * (and any URL at all when the bucket isn't configured) is refused — the
+ * server must never fetch an arbitrary caller-supplied address.
+ */
+function isAllowedBriefUrl(fileUrl: string): boolean {
+  const base = process.env.CLOUDFLARE_R2_PUBLIC_URL;
+  if (!base) return false;
+  return fileUrl.startsWith(`${base.replace(/\/+$/, "")}/program-briefs/`);
+}
+
 export async function extractProgramBriefText(fileUrl: string, fileName: string) {
-  const res = await fetch(fileUrl);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch file: ${res.status}`);
+  if (!isAllowedBriefUrl(fileUrl)) {
+    throw new UnsafeUrlError("Brief must be an uploaded file");
   }
+  // Defence in depth: public http(s) host only, no redirects, size/time caps.
+  const { buffer } = await safeFetchBuffer(fileUrl);
 
   const lowerName = fileName.toLowerCase();
   if (lowerName.endsWith(".pdf")) {
-    const buffer = Buffer.from(await res.arrayBuffer());
     const parsed = await pdfParse(buffer);
     return parsed.text || "";
   }
 
   if (lowerName.endsWith(".docx")) {
-    const buffer = Buffer.from(await res.arrayBuffer());
     // mammoth's extractRawText drops soft line breaks (<w:br/>) entirely, which
     // collapses Word bullet lists authored with Shift+Enter into one unparseable
     // line. Convert to HTML first so <br> and block tags can be turned into real
@@ -612,7 +624,7 @@ export async function extractProgramBriefText(fileUrl: string, fileName: string)
     return htmlToPlainText(converted.value || "");
   }
 
-  return await res.text();
+  return buffer.toString("utf8");
 }
 
 function tableRowToLine(rowHtml: string): string {

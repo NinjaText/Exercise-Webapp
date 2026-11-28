@@ -25,6 +25,7 @@ import { AssignProgramDialog } from "@/components/programs/assign-program-dialog
 import { toast } from "sonner";
 import { CircleCheck, Loader2, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { callAction } from "@/lib/utils/call-action";
 
 /** The invitee, as captured by this dialog, once the invitation has been sent. */
 interface InvitedClient {
@@ -76,12 +77,16 @@ export function AddClientDialog({
     }
 
     startTransition(async () => {
-      const result = await inviteClientAction({
-        email,
-        firstName,
-        lastName: form.lastName,
-        phone: form.phone,
-      });
+      // A thrown action (expired session, dropped connection) must land in
+      // the toast below, not the route error boundary — the form stays up.
+      const result = await callAction(() =>
+        inviteClientAction({
+          email,
+          firstName,
+          lastName: form.lastName,
+          phone: form.phone,
+        }),
+      );
 
       if (result.success) {
         toast.success(
@@ -104,7 +109,7 @@ export function AddClientDialog({
 
   async function handleOpenAssign() {
     setLoadingPrograms(true);
-    const result = await getAssignableProgramsAction();
+    const result = await callAction(() => getAssignableProgramsAction());
     setLoadingPrograms(false);
 
     if (!result.success) {
@@ -120,7 +125,7 @@ export function AddClientDialog({
   }
 
   async function handleBulkInvite(emails: string[]): Promise<InviteEmailResult[]> {
-    const result = await bulkInviteAction(emails);
+    const result = await callAction(() => bulkInviteAction(emails));
     if (!result.success) {
       toast.error(result.error ?? "Bulk invite failed");
       return emails.map((e) => ({ email: e, success: false, error: result.error }));

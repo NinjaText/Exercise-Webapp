@@ -26,6 +26,7 @@ import {
 } from "@/lib/utils/workout-format";
 import { isVideoWorkout } from "@/lib/utils/follow-along";
 import { TrainerMessageBanner, type TrainerMessagePreview } from "./trainer-message-banner";
+import { PaymentFailedBanner, type FailedPaymentNotice } from "./payment-failed-banner";
 import { WeekStrip } from "./week-strip";
 import { QuickResourcesList, type QuickResourceItem } from "./quick-resources-list";
 import { DashboardInboxCard } from "@/components/dashboard/dashboard-inbox-card";
@@ -85,6 +86,8 @@ interface ClientDashboardProps {
   coaching?: CoachingViewModel | null;
   /** Today's Reflection card (sits between Up next and Resources/Inbox); null/absent renders nothing. */
   todaysReflection?: TodaysReflectionCardData | null;
+  /** A past-due coaching membership (trainer-billed orgs only); null/absent renders no banner. */
+  failedPayment?: FailedPaymentNotice | null;
 }
 
 /**
@@ -106,6 +109,7 @@ export function ClientDashboard({
   showInbox = true,
   coaching = null,
   todaysReflection = null,
+  failedPayment = null,
 }: ClientDashboardProps) {
   const today = new Date();
   const todayWorkout =
@@ -134,6 +138,8 @@ export function ClientDashboard({
         description={format(today, "EEEE, MMMM d")}
         breadcrumb={[{ label: "Dashboard" }]}
       />
+
+      <PaymentFailedBanner notice={failedPayment} />
 
       {showInbox && <TrainerMessageBanner message={unreadTrainerMessage} />}
 

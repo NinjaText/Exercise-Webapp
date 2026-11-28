@@ -38,12 +38,15 @@ interface PageProps {
 
 type UserRow = Awaited<ReturnType<typeof getAllUsers>>["items"][number];
 
+const ROLE_ITEMS = { ALL: "All roles", TRAINER: "Trainer", CLIENT: "Client" };
+const SORT_ITEMS = { joined: "Newest first", active: "Recently active" };
+
 const userColumns: Column<UserRow>[] = [
   {
     key: "user",
     header: "User",
     render: (u) => (
-      <div className="flex items-center gap-3">
+      <div className="flex w-full min-w-0 items-center gap-3">
         <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted overflow-hidden">
           {u.imageUrl ? (
             <Image src={u.imageUrl} alt="" fill className="object-cover" />
@@ -215,8 +218,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                   className="h-10 pl-9 sm:h-9"
                 />
               </div>
-              <Select name="role" defaultValue={role}>
-                <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-36 sm:flex-none">
+              {/* `items` gives SelectValue the label for the selected key (otherwise
+                  Base UI prints the raw value, e.g. "ALL"). Phones stack the
+                  selects full-width instead of sharing one row. */}
+              <Select name="role" defaultValue={role} items={ROLE_ITEMS}>
+                <SelectTrigger className="h-10 w-full sm:h-9 sm:w-36">
                   <SelectValue placeholder="All roles" />
                 </SelectTrigger>
                 <SelectContent>
@@ -226,7 +232,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                 </SelectContent>
               </Select>
               <Select name="org" defaultValue={orgId || "ALL"}>
-                <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-48 sm:flex-none">
+                <SelectTrigger className="h-10 w-full sm:h-9 sm:w-48">
                   <SelectValue placeholder="All organizations">
                     {selectedOrgLabel}
                   </SelectValue>
@@ -240,8 +246,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <Select name="sort" defaultValue={sort}>
-                <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-44 sm:flex-none">
+              <Select name="sort" defaultValue={sort} items={SORT_ITEMS}>
+                <SelectTrigger className="h-10 w-full sm:h-9 sm:w-44">
                   <SelectValue placeholder="Newest first" />
                 </SelectTrigger>
                 <SelectContent>
@@ -249,7 +255,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                   <SelectItem value="active">Recently active</SelectItem>
                 </SelectContent>
               </Select>
-              <Button type="submit" variant="outline" className="h-10 sm:h-9">
+              <Button type="submit" variant="outline" className="h-10 w-full sm:h-9 sm:w-auto">
                 Filter
               </Button>
             </form>

@@ -18,7 +18,14 @@ import { SelectField, TextAreaField, TextField, ToggleGroupField, toggleItem } f
 
 const NO_PROFILES: never[] = [];
 
-const STEPS: readonly StepMeta[] = [
+/**
+ * Which intake a client gets. Trainer/clinic orgs run a rehab-flavoured
+ * history (pain score, injury or surgery date, past surgeries); a club's
+ * members are gym-goers, so those questions go and the wording follows.
+ */
+export type ClientOnboardingVariant = "clinic" | "club";
+
+const CLINIC_STEPS: readonly StepMeta[] = [
   { title: "About you", description: "Your name and how your trainer can reach you." },
   {
     title: "Health & history",
@@ -28,13 +35,27 @@ const STEPS: readonly StepMeta[] = [
   { title: "Review", description: "Check your details, then finish setting up your profile." },
 ];
 
+const CLUB_STEPS: readonly StepMeta[] = [
+  { title: "About you", description: "Your name and how we can reach you." },
+  {
+    title: "Fitness & health",
+    description: "Anything that affects how you train — old injuries, conditions, or nothing at all. Everything here is optional.",
+  },
+  { title: "Training & goals", description: "What you have to work with and what you want to achieve." },
+  { title: "Review", description: "Check your details, then finish setting up your profile." },
+];
+
+export function clientOnboardingSteps(variant: ClientOnboardingVariant): readonly StepMeta[] {
+  return variant === "club" ? CLUB_STEPS : CLINIC_STEPS;
+}
+
 /** Sends the profile; a server-side refusal is shown as a toast, as before. */
 export async function submitClientOnboarding(values: ClientOnboardingValues) {
   const result = await completeClientOnboarding(buildClientOnboardingPayload(values));
   if (result && !result.success) toast.error(result.error);
 }
 
-export function ClientOnboardingForm() {
+export function ClientOnboardingForm({ variant = "clinic" }: { variant?: ClientOnboardingVariant } = {}) {
   const form = useStepForm(EMPTY_CLIENT_ONBOARDING_VALUES, CLIENT_STEP_VALIDATORS);
   const [loading, setLoading] = useState(false);
 
@@ -50,7 +71,7 @@ export function ClientOnboardingForm() {
 
   return (
     <StepForm
-      steps={STEPS}
+      steps={clientOnboardingSteps(variant)}
       step={form.step}
       onBack={form.back}
       onContinue={form.next}
@@ -64,6 +85,7 @@ export function ClientOnboardingForm() {
         errors={form.errors}
         set={form.set}
         goTo={form.goTo}
+        variant={variant}
       />
     </StepForm>
   );
@@ -75,10 +97,12 @@ interface StepFieldsProps {
   errors: FieldErrors;
   set: (patch: Partial<ClientOnboardingValues>) => void;
   goTo: (step: number) => void;
+  variant?: ClientOnboardingVariant;
 }
 
 /** The fields of one client onboarding step (exported for render tests). */
-export function ClientOnboardingStepFields({ step, values: v, errors, set, goTo }: StepFieldsProps) {
+export function ClientOnboardingStepFields({ step, values: v, errors, set, goTo, variant = "clinic" }: StepFieldsProps) {
+  const club = variant === "club";
   switch (step) {
     case 0:
       return (
@@ -131,42 +155,52 @@ export function ClientOnboardingStepFields({ step, values: v, errors, set, goTo 
             label="Main reason you're here"
             value={v.primaryDiagnosis}
             onValueChange={(primaryDiagnosis) => set({ primaryDiagnosis })}
-            placeholder="e.g., Build strength, improve my golf game, recover from a knee injury"
+            placeholder={
+              club
+                ? "e.g., Build strength, lose weight, train for a race"
+                : "e.g., Build strength, improve my golf game, recover from a knee injury"
+            }
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              id="painScore"
-              label="Current pain, if any (0–10)"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              max="10"
-              value={v.painScore}
-              onValueChange={(painScore) => set({ painScore })}
-              placeholder="0 = no pain"
-            />
-            <TextField
-              id="injuryDate"
-              label="Date of injury or surgery (if any)"
-              type="date"
-              value={v.injuryDate}
-              onValueChange={(injuryDate) => set({ injuryDate })}
-            />
-          </div>
-          <TextAreaField
-            id="surgeryHistory"
-            label="Past surgeries (if any)"
-            value={v.surgeryHistory}
-            onValueChange={(surgeryHistory) => set({ surgeryHistory })}
-            placeholder="e.g., Right knee surgery, Jan 2024"
-            rows={2}
-          />
+          {/* Rehab history: pain, injury/surgery date, past surgeries. A club
+              member isn't a patient, so they only get the general questions below. */}
+          {!club && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  id="painScore"
+                  label="Current pain, if any (0–10)"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="10"
+                  value={v.painScore}
+                  onValueChange={(painScore) => set({ painScore })}
+                  placeholder="0 = no pain"
+                />
+                <TextField
+                  id="injuryDate"
+                  label="Date of injury or surgery (if any)"
+                  type="date"
+                  value={v.injuryDate}
+                  onValueChange={(injuryDate) => set({ injuryDate })}
+                />
+              </div>
+              <TextAreaField
+                id="surgeryHistory"
+                label="Past surgeries (if any)"
+                value={v.surgeryHistory}
+                onValueChange={(surgeryHistory) => set({ surgeryHistory })}
+                placeholder="e.g., Right knee surgery, Jan 2024"
+                rows={2}
+              />
+            </>
+          )}
           <TextAreaField
             id="limitations"
-            label="Injuries or physical limitations"
+            label={club ? "Injuries or limitations we should know about" : "Injuries or physical limitations"}
             value={v.limitations}
             onValueChange={(limitations) => set({ limitations })}
-            placeholder="e.g., Tight lower back, limited shoulder range"
+            placeholder={club ? "e.g., Bad knee, tight lower back" : "e.g., Tight lower back, limited shoulder range"}
             rows={2}
           />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -232,13 +266,30 @@ export function ClientOnboardingStepFields({ step, values: v, errors, set, goTo 
         </>
       );
     default:
-      return <ClientReview values={v} goTo={goTo} />;
+      return <ClientReview values={v} goTo={goTo} variant={variant} />;
   }
 }
 
 const activityLabel = (value: string) => ACTIVITY_LEVELS.find((l) => l.value === value)?.label ?? value;
 
-function ClientReview({ values: v, goTo }: { values: ClientOnboardingValues; goTo: (step: number) => void }) {
+function ClientReview({
+  values: v,
+  goTo,
+  variant = "clinic",
+}: {
+  values: ClientOnboardingValues;
+  goTo: (step: number) => void;
+  variant?: ClientOnboardingVariant;
+}) {
+  const STEPS = clientOnboardingSteps(variant);
+  const rehabRows: [string, string][] =
+    variant === "club"
+      ? []
+      : [
+          ["Pain score", v.painScore ? `${v.painScore} / 10` : ""],
+          ["Date of injury / surgery", v.injuryDate],
+          ["Past surgeries", v.surgeryHistory],
+        ];
   const sections: { step: number; rows: [string, string][] }[] = [
     {
       step: 0,
@@ -252,9 +303,7 @@ function ClientReview({ values: v, goTo }: { values: ClientOnboardingValues; goT
       step: 1,
       rows: [
         ["Main reason", v.primaryDiagnosis],
-        ["Pain score", v.painScore ? `${v.painScore} / 10` : ""],
-        ["Date of injury / surgery", v.injuryDate],
-        ["Past surgeries", v.surgeryHistory],
+        ...rehabRows,
         ["Injuries / limitations", v.limitations],
         ["Health conditions", v.comorbidities],
         ["Movements you find hard", v.functionalChallenges],

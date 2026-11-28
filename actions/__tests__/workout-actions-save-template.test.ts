@@ -35,6 +35,15 @@ describe('saveAiTemplateAction', () => {
     expect(mockPlanCreate).not.toHaveBeenCalled()
   })
 
+  it('refuses a client (templates are trainer library items)', async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: 'client_1', role: 'CLIENT' } as never)
+
+    const result = await saveAiTemplateAction({ title: 'Test', blocks: [] })
+
+    expect(result).toEqual({ success: false, error: 'Forbidden' })
+    expect(mockPlanCreate).not.toHaveBeenCalled()
+  })
+
   it('creates a template plan for an authenticated trainer', async () => {
     mockGetCurrentUser.mockResolvedValue(trainer as never)
     mockPlanCreate.mockResolvedValue({ id: 'plan_1' } as never)

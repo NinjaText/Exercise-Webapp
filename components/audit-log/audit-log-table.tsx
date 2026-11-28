@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationBar } from "@/components/shared/pagination-bar";
 import { AuditLogDetailSheet } from "@/components/audit-log/audit-log-detail-sheet";
 import {
-  AUDIT_ACTOR_TYPES, AUDIT_ACTOR_TONE, auditActionMeta, humanizeType, type AuditActorTypeKey,
+  AUDIT_ACTOR_TYPES, AUDIT_ACTOR_TONE, auditActionMeta, auditTargetLabel, humanizeType, type AuditActorTypeKey,
 } from "@/lib/audit/catalog";
 import { ROLE_CLASSES } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
@@ -87,7 +87,7 @@ export function AuditLogTable({
       render: (entry) => {
         // Clinic-level events (branding, settings) target the org itself.
         const label =
-          entry.targetLabel ??
+          auditTargetLabel(entry.targetType, entry.targetLabel) ??
           (entry.targetType === "Organization" && entry.orgId ? orgNames?.[entry.orgId] : undefined);
         return label || entry.targetType ? (
           <div className="min-w-0 leading-tight">

@@ -22,12 +22,15 @@ import { DailySummaryCard } from "@/components/nutrition/ai-summary-card";
 import { WeeklyReviewCard } from "@/components/nutrition/weekly-review-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
+import { getViewerToday } from "@/lib/utils/viewer-day.server";
 
-function getTodayLabel(): string {
-  return new Date().toLocaleDateString("en-US", {
+/** `today` is the viewer's local day as a UTC-anchored date, so it's formatted in UTC. */
+function getTodayLabel(today: Date): string {
+  return today.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -68,14 +71,16 @@ async function ClientNutritionView({
   clientId: string;
   rangeParams: { range?: string; start?: string; end?: string };
 }) {
-  const today = new Date();
-  const { preset, start, end } = nutritionService.parseNutritionRangeParams(rangeParams);
+  // The client's local calendar day — meals logged at 00:24 belong to the
+  // day on their clock, and the trend charts must end on it.
+  const today = await getViewerToday();
+  const { preset, start, end } = nutritionService.parseNutritionRangeParams(rangeParams, today);
   const isSingleDay = start.getTime() === end.getTime();
 
   const [summary, history7, history30, weekly, mealsLogs, mealsComments] = await Promise.all([
     nutritionService.getDailySummary(clientId, today),
-    nutritionService.getNutritionHistory(clientId, 7),
-    nutritionService.getNutritionHistory(clientId, 30),
+    nutritionService.getNutritionHistory(clientId, 7, today),
+    nutritionService.getNutritionHistory(clientId, 30, today),
     accountabilityService.computeWeeklyAccountabilityScore(clientId, today),
     nutritionService.getNutritionLogsForRange(clientId, start, end),
     nutritionService.getNutritionCommentsForRange(clientId, start, end),
@@ -89,7 +94,7 @@ async function ClientNutritionView({
       <Tabs defaultValue="today" className="gap-6">
         <PageHeader
           title="Nutrition"
-          description={getTodayLabel()}
+          description={getTodayLabel(today)}
           // Streak and adherence used to be their own row of stat cards, with a
           // water card that repeated the Water tracker right below it. They're
           // glanceable facts, so they live in the header meta line now.
@@ -193,13 +198,14 @@ async function ClientNutritionView({
 // ─── Trainer View ───────────────────────────────────────────────────────────
 
 async function TrainerNutritionView({ trainerId }: { trainerId: string }) {
-  const clients = await nutritionService.getRosterAdherenceSnapshot(trainerId);
+  const today = await getViewerToday();
+  const clients = await nutritionService.getRosterAdherenceSnapshot(trainerId, today);
 
   return (
     <PageShell>
       <PageHeader
         title="Client Nutrition"
-        description={`${getTodayLabel()} — today's adherence at a glance`}
+        description={`${getTodayLabel(today)} — today's adherence at a glance`}
       />
 
       <ClientRosterAdherence clients={clients} />

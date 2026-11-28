@@ -10,6 +10,7 @@ import {
 } from "@/components/programs/client-programs-view";
 import { PageShell } from "@/components/shared/page-shell";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
+import { clientProgramName } from "@/lib/utils/program-name";
 
 interface Props {
   searchParams: Promise<{
@@ -133,7 +134,7 @@ async function ClientProgramsPage({
   const now = new Date();
   const programs = assignedPrograms.map((program) => ({
     id: program.id,
-    name: program.name,
+    name: clientProgramName(program.name),
     description: program.description,
     status: program.status as string,
     schedulingType: program.schedulingType as string | null,

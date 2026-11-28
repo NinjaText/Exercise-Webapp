@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { FormField } from "@/components/shared/form-section";
 import { SectionCard } from "@/components/shared/section-card";
+import { parseDollarsToCents } from "@/lib/utils/money";
 import { createClubAction, updateClubAction } from "@/actions/admin-club-actions";
 
 export type ClubFormValues = {
@@ -60,6 +61,73 @@ export function clubFormPayload(values: ClubFormValues, notes: ClubPriceNotes) {
     keepCoachingPrice: Boolean(notes.coaching) && !values.coachingAmount.trim(),
   };
 }
+
+export type ClubFormErrors = Partial<Record<keyof ClubFormValues, string>>;
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const CODE_RE = /^[A-Z0-9-]{4,32}$/;
+const MIN_CENTS = 100;
+const MAX_CENTS = 1_000_000;
+
+function amountError(raw: string, label: string): string | undefined {
+  const cents = parseDollarsToCents(raw);
+  if (cents === null) return `${label} must be a dollar amount like 14.99.`;
+  if (cents < MIN_CENTS || cents > MAX_CENTS) return `${label} must be between $1 and $10,000.`;
+  return undefined;
+}
+
+/**
+ * The same rules lib/services/club.service.ts enforces, checked before submit
+ * so each problem shows under its own field instead of as one toast. The
+ * server still validates; this only decides what the admin sees first.
+ */
+export function validateClubForm(values: ClubFormValues, notes: ClubPriceNotes = {}): ClubFormErrors {
+  const errors: ClubFormErrors = {};
+  const name = values.name.trim();
+  if (!name) errors.name = "Name is required.";
+  else if (name.length > 120) errors.name = "Name can be at most 120 characters.";
+
+  const slug = values.joinSlug.trim().toLowerCase();
+  if (!slug) errors.joinSlug = "Join link is required.";
+  else if (!SLUG_RE.test(slug) || slug.length > 60)
+    errors.joinSlug = "Use lowercase letters, numbers and single dashes (max 60).";
+
+  const code = values.joinCode.trim().toUpperCase();
+  if (!code) errors.joinCode = "Access code is required.";
+  else if (!CODE_RE.test(code)) errors.joinCode = "Access code must be 4–32 letters, numbers or dashes.";
+
+  const membership = values.membershipAmount.trim();
+  const free = /^\$?0+(\.0{1,2})?$/.test(membership);
+  if (!membership) {
+    if (!notes.membership) errors.membershipAmount = "Membership price is required (enter 0 for a free club).";
+  } else if (!free) {
+    const err = amountError(membership, "Membership price");
+    if (err) errors.membershipAmount = err;
+  }
+
+  const coaching = values.coachingAmount.trim();
+  if (coaching) {
+    const err = amountError(coaching, "Coaching price");
+    if (err) errors.coachingAmount = err;
+  }
+
+  if (!free && (!Number.isInteger(values.trialDays) || values.trialDays < 1 || values.trialDays > 365))
+    errors.trialDays = "Trial must be 1–365 days.";
+
+  if (values.starterProgramIds.length === 0) errors.starterProgramIds = "Pick at least one starter program.";
+
+  return errors;
+}
+
+/** Input ids per field, so the first invalid one can take focus on submit. */
+const FIELD_IDS: Partial<Record<keyof ClubFormValues, string>> = {
+  name: "club-name",
+  joinSlug: "club-slug",
+  joinCode: "club-code",
+  membershipAmount: "club-membership-amount",
+  coachingAmount: "club-coaching-amount",
+  trialDays: "club-trial",
+};
 
 const EMPTY: ClubFormValues = {
   name: "",
@@ -120,12 +188,15 @@ function AffixInput({
 function ProgramPicker({
   label,
   placeholder,
+  emptyLabel,
   programs,
   selected,
   onChange,
 }: {
   label: string;
   placeholder: string;
+  /** Shown (disabled) when there is nothing to pick from; says what to create first. */
+  emptyLabel: string;
   programs: { id: string; name: string }[];
   selected: string[];
   onChange: (ids: string[]) => void;
@@ -148,7 +219,7 @@ function ProgramPicker({
           />
         }
       >
-        <span className="truncate">{programs.length === 0 ? "No programs available" : placeholder}</span>
+        <span className="truncate">{programs.length === 0 ? emptyLabel : placeholder}</span>
         <ChevronDown className="size-4 shrink-0 opacity-50" />
       </PopoverTrigger>
       <PopoverContent className="w-(--anchor-width) min-w-72 p-0" align="start">
@@ -180,13 +251,18 @@ export function ClubForm(props: Props) {
   const [pending, startTransition] = useTransition();
   const initial = props.mode === "edit" ? props.initial : EMPTY;
   const [values, setValues] = useState<ClubFormValues>(initial);
+  const [errors, setErrors] = useState<ClubFormErrors>({});
   const { globalPrograms, resourcePrograms } = props;
   const notes: ClubPriceNotes = props.mode === "edit" ? (props.priceNotes ?? {}) : {};
   const dirty = props.mode === "edit" && JSON.stringify(values) !== JSON.stringify(initial);
   const isFree = /^\$?0+(\.0{1,2})?$/.test(values.membershipAmount.trim());
 
-  const set = <K extends keyof ClubFormValues>(key: K, v: ClubFormValues[K]) =>
+  // Editing a field clears its error; the next submit re-checks everything.
+  const set = <K extends keyof ClubFormValues>(key: K, v: ClubFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: v }));
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  };
+  const invalid = (key: keyof ClubFormValues) => (errors[key] ? { "aria-invalid": true as const } : {});
 
   const nameOf = (id: string) => globalPrograms.find((p) => p.id === id)?.name ?? id;
   const resourceNameOf = (id: string) => resourcePrograms.find((p) => p.id === id)?.name ?? id;
@@ -201,6 +277,13 @@ export function ClubForm(props: Props) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const found = validateClubForm(values, notes);
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      const first = Object.keys(found)[0];
+      document.getElementById(FIELD_IDS[first as keyof ClubFormValues] ?? "")?.focus();
+      return;
+    }
     startTransition(async () => {
       const payload = clubFormPayload(values, notes);
       const res =
@@ -221,16 +304,29 @@ export function ClubForm(props: Props) {
     <form onSubmit={submit} className="flex flex-col gap-6">
       <SectionCard title="Club details" description="How members find and join the club.">
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField label="Name" htmlFor="club-name" className="sm:col-span-2" required>
-            <Input id="club-name" value={values.name} onChange={(e) => set("name", e.target.value)} maxLength={120} />
+          <FormField label="Name" htmlFor="club-name" className="sm:col-span-2" required error={errors.name}>
+            <Input
+              id="club-name"
+              value={values.name}
+              onChange={(e) => set("name", e.target.value)}
+              maxLength={120}
+              {...invalid("name")}
+            />
           </FormField>
-          <FormField label="Join link" htmlFor="club-slug" hint="Lowercase letters, numbers and dashes." required>
+          <FormField
+            label="Join link"
+            htmlFor="club-slug"
+            hint="Lowercase letters, numbers and dashes."
+            required
+            error={errors.joinSlug}
+          >
             <AffixInput
               id="club-slug"
               prefix="/join/"
               value={values.joinSlug}
               onChange={(e) => set("joinSlug", e.target.value)}
               maxLength={60}
+              {...invalid("joinSlug")}
             />
           </FormField>
           <ToggleRow
@@ -240,13 +336,20 @@ export function ClubForm(props: Props) {
             checked={values.openJoin}
             onChange={(v) => set("openJoin", v)}
           />
-          <FormField label="Access code" htmlFor="club-code" hint="Members type this on the join page." required>
+          <FormField
+            label="Access code"
+            htmlFor="club-code"
+            hint="Members type this on the join page."
+            required
+            error={errors.joinCode}
+          >
             <Input
               id="club-code"
               value={values.joinCode}
               onChange={(e) => set("joinCode", e.target.value)}
               maxLength={32}
               className="tracking-wide"
+              {...invalid("joinCode")}
             />
           </FormField>
         </div>
@@ -259,6 +362,7 @@ export function ClubForm(props: Props) {
             htmlFor="club-membership-amount"
             hint={notes.membership ?? (isFree ? "Free club: members join with no trial and no billing." : "Charged monthly after the trial. $1 to $10,000, or 0 for a free club.")}
             required={!notes.membership}
+            error={errors.membershipAmount}
           >
             <AffixInput
               id="club-membership-amount"
@@ -268,12 +372,14 @@ export function ClubForm(props: Props) {
               placeholder="14.99"
               value={values.membershipAmount}
               onChange={(e) => set("membershipAmount", e.target.value)}
+              {...invalid("membershipAmount")}
             />
           </FormField>
           <FormField
             label="Coaching price"
             htmlFor="club-coaching-amount"
             hint={notes.coaching ?? "Optional paid add-on. Leave empty to not offer coaching."}
+            error={errors.coachingAmount}
           >
             <AffixInput
               id="club-coaching-amount"
@@ -283,6 +389,7 @@ export function ClubForm(props: Props) {
               placeholder="30.00"
               value={values.coachingAmount}
               onChange={(e) => set("coachingAmount", e.target.value)}
+              {...invalid("coachingAmount")}
             />
           </FormField>
           <FormField
@@ -290,6 +397,7 @@ export function ClubForm(props: Props) {
             htmlFor="club-trial"
             hint={isFree ? "Not used while membership is free." : "Days before the first charge."}
             required={!isFree}
+            error={errors.trialDays}
           >
             <AffixInput
               id="club-trial"
@@ -300,6 +408,7 @@ export function ClubForm(props: Props) {
               disabled={isFree}
               value={values.trialDays}
               onChange={(e) => set("trialDays", Number(e.target.value))}
+              {...invalid("trialDays")}
             />
           </FormField>
           <ToggleRow
@@ -320,9 +429,14 @@ export function ClubForm(props: Props) {
       <SectionCard
         title="Starter programs"
         count={values.starterProgramIds.length}
-        description="Members receive these in order, one after another. Scheduled programs only."
+        description="Members receive these in order, one after another. Scheduled programs only. At least one is required."
       >
         <div className="flex flex-col gap-3">
+          {errors.starterProgramIds && (
+            <p id="club-starters-error" role="alert" className="text-caption text-danger-foreground">
+              {errors.starterProgramIds}
+            </p>
+          )}
           {values.starterProgramIds.length > 0 ? (
             <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border">
               {values.starterProgramIds.map((id, i) => (
@@ -378,6 +492,7 @@ export function ClubForm(props: Props) {
           <ProgramPicker
             label="Add starter programs"
             placeholder="Add programs…"
+            emptyLabel="No scheduled Global Programs yet — publish one first"
             programs={globalPrograms}
             selected={values.starterProgramIds}
             onChange={(ids) => set("starterProgramIds", ids)}
@@ -419,6 +534,7 @@ export function ClubForm(props: Props) {
           <ProgramPicker
             label="Add resources"
             placeholder="Add resources…"
+            emptyLabel="No on-demand Global Programs yet — publish one first"
             programs={resourcePrograms}
             selected={values.resourceProgramIds}
             onChange={(ids) => set("resourceProgramIds", ids)}

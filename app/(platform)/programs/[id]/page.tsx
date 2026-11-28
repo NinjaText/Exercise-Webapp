@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import * as programService from "@/lib/services/program.service";
+import { markPastDueSessionsMissed } from "@/lib/services/session.service";
 import { getClientsForTrainer } from "@/lib/services/client.service";
 import { PageShell } from "@/components/shared/page-shell";
 import { ProgramDetailView } from "@/components/programs/program-detail-view";
@@ -42,6 +43,8 @@ export default async function ProgramDetailPage({
   const workoutIds = (program.workouts ?? []).map((w) => w.id);
   let sessions: Record<string, unknown>[] = [];
   if (workoutIds.length > 0) {
+    // Overdue days read as Missed on the schedule, not "Scheduled" forever.
+    if (program.clientId) await markPastDueSessionsMissed(new Date(), { clientId: program.clientId });
     sessions = (await prisma.workoutSessionV2.findMany({
       where: { workoutId: { in: workoutIds } },
       include: {

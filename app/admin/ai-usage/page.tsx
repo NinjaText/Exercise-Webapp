@@ -19,7 +19,7 @@ import { formatTokens, usagePercent } from "@/lib/ai/usage/format";
 import { TierAllowanceForm } from "./tier-allowance-form";
 import { TrainerUsageDialog } from "./trainer-usage-dialog";
 
-export const metadata = { title: "AI Usage — Super Admin" };
+export const metadata = { title: "AI Usage" };
 
 type EventRow = Awaited<ReturnType<typeof listRecentUsageEvents>>[number];
 

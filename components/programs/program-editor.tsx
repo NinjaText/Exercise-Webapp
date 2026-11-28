@@ -47,6 +47,7 @@ import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { type ExerciseSourcePreference } from "@/lib/utils/exercise-picker";
+import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
 import {
   getProgramSchedulingType,
   type ProgramSchedulingTypeValue,
@@ -171,6 +172,9 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
   const [saving, setSaving] = useState(false);
   const [syncingToMaster, setSyncingToMaster] = useState(false);
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  // Form data parked while the "N empty days" dialog asks whether to save anyway.
+  const [emptyDaysPrompt, setEmptyDaysPrompt] = useState<CreateProgramInput | null>(null);
   const isAssignedCopyOfTemplate = !!program?.sourceTemplateId && !!program?.clientId;
 
   async function handleSyncToMaster() {
@@ -282,6 +286,10 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [isDirty, saving]);
 
+  // Explicit destination: router.back() is a no-op when the editor was the
+  // first entry in this tab's history.
+  const leaveEditor = () => router.push(backHref ?? (program?.id ? `/programs/${String(program.id)}` : "/programs"));
+
   const totalExercises = workouts.reduce(
     (sum, w) => sum + w.blocks.reduce((n, b) => n + b.exercises.length, 0),
     0,
@@ -301,12 +309,29 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
       })
       .filter((eq) => eq && eq.toLowerCase() !== "none");
 
-    const merged = [...new Set([...equipment, ...detected])].sort();
+    // Canonical labels, so "mat" and "Yoga Mat" from two exercises don't both
+    // land on the program.
+    const merged = canonicalEquipmentList([...equipment, ...detected]);
     setEquipment(merged);
     toast.success(`Equipment updated — ${merged.length} item${merged.length !== 1 ? "s" : ""} listed`);
   }
 
+  // Days with no exercises (and no follow-along video) are legal — a rest day
+  // or a placeholder — but easy to leave behind by accident, so saving one
+  // asks first instead of silently writing an empty workout.
+  const emptyDayCount = workouts.filter(
+    (w) => !w.videoUrl && w.blocks.every((b) => b.exercises.length === 0)
+  ).length;
+
   async function onSubmit(data: CreateProgramInput) {
+    if (emptyDayCount > 0) {
+      setEmptyDaysPrompt(data);
+      return;
+    }
+    await saveProgram(data);
+  }
+
+  async function saveProgram(data: CreateProgramInput) {
     if (needsStartDate && !startDate) {
       toast.error("Pick a start date for this scheduled program");
       return;
@@ -461,7 +486,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
                 type="button"
                 variant="ghost"
                 className="hidden sm:inline-flex"
-                onClick={() => router.back()}
+                onClick={() => (isDirty ? setDiscardConfirmOpen(true) : leaveEditor())}
               >
                 Cancel
               </Button>
@@ -610,6 +635,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
               {clinics && (
                 <SettingsSection title="Visibility">
                   <ClinicVisibilitySelector
+                    showLabel={false}
                     clinics={clinics}
                     value={selectedOrganizationIds}
                     onChange={setSelectedOrganizationIds}
@@ -719,6 +745,36 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
         onConfirm={() => {
           setSyncConfirmOpen(false);
           handleSyncToMaster();
+        }}
+      />
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        onOpenChange={setDiscardConfirmOpen}
+        title="Discard unsaved changes?"
+        description="Your edits to this program haven't been saved and will be lost."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        variant="destructive"
+        onConfirm={() => {
+          setDiscardConfirmOpen(false);
+          leaveEditor();
+        }}
+      />
+      <ConfirmDialog
+        open={!!emptyDaysPrompt}
+        onOpenChange={(open) => !open && setEmptyDaysPrompt(null)}
+        title={`${emptyDayCount} ${emptyDayCount === 1 ? "day has" : "days have"} no exercises`}
+        description={
+          emptyDayCount === 1
+            ? "One day in this program has no exercises. Save it as an empty day, or go back and add exercises or remove it."
+            : `${emptyDayCount} days in this program have no exercises. Save them as empty days, or go back and add exercises or remove them.`
+        }
+        confirmLabel="Save anyway"
+        cancelLabel="Go back"
+        onConfirm={() => {
+          const data = emptyDaysPrompt;
+          setEmptyDaysPrompt(null);
+          if (data) void saveProgram(data);
         }}
       />
     </Form>

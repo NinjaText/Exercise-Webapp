@@ -37,6 +37,24 @@ interface YouTubeNamespace {
   ) => YouTubePlayer;
 }
 
+/**
+ * What a YT onError code means to the person watching. 101/150 are the
+ * owner's "no embedding" setting: nothing on our side can fix those.
+ */
+export function describeYouTubeError(code: number): string {
+  switch (code) {
+    case 2:
+      return "This YouTube link isn't a valid video.";
+    case 100:
+      return "This YouTube video was removed or is private.";
+    case 101:
+    case 150:
+      return "The owner of this YouTube video doesn't allow it to be played outside YouTube.";
+    default:
+      return "This YouTube video can't be played here.";
+  }
+}
+
 /** YT.PlayerState values. */
 export const YOUTUBE_PLAYER_STATE = {
   ENDED: 0,
@@ -77,7 +95,10 @@ export function loadYouTubeIframeApi(): Promise<YouTubeNamespace> {
       else reject(new Error("YouTube API loaded without a Player"));
     };
 
-    if (!document.querySelector(`script[src="${API_SRC}"]`)) {
+    // A tag left by an earlier attempt that failed or timed out never fires
+    // onYouTubeIframeAPIReady again, so a retry would wait on it forever.
+    document.querySelector(`script[src="${API_SRC}"]`)?.remove();
+    {
       const script = document.createElement("script");
       script.src = API_SRC;
       script.async = true;
@@ -133,7 +154,7 @@ export async function readYouTubeDuration(videoId: string, timeoutMs = 10_000): 
     player = new YT.Player(target, {
       videoId,
       host: "https://www.youtube-nocookie.com",
-      playerVars: { autoplay: 0, controls: 0 },
+      playerVars: { autoplay: 0, controls: 0, origin: window.location.origin },
       events: {
         onReady: ({ target: ready }) => {
           const duration = ready.getDuration();

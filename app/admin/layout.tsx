@@ -1,4 +1,5 @@
 import { requireSuperAdmin } from "@/lib/current-user";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 import { AdminTopBar } from "@/components/admin/admin-top-bar";
@@ -7,7 +8,9 @@ import { ensureClubAlertSubscriber, getTotalClubAttention } from "@/lib/services
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ActivityHeartbeat } from "@/components/activity/activity-heartbeat";
 
-export const metadata = { title: "Super Admin — MIA Performance" };
+export const metadata = {
+  title: { default: "Super Admin", template: `%s — Super Admin | ${PRODUCT_NAME}` },
+};
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireSuperAdmin();

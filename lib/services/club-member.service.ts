@@ -139,7 +139,7 @@ async function assignMissingClubResources(userId: string, club: Organization): P
   for (const id of missing) {
     let copyId: string | null = null;
     try {
-      const copy = await duplicateProgram(id, trainer.id, false);
+      const copy = await duplicateProgram(id, trainer.id, false, { keepName: true });
       copyId = copy.id;
       await assignOnDemandProgram(copy.id, userId);
     } catch (err) {
@@ -214,7 +214,7 @@ export async function assignNextStarterProgram(userId: string): Promise<StarterO
 
     // Copies belong to the club's house coach (D6).
     const trainer = await requireHouseCoach(club.clerkOrgId);
-    const copy = await duplicateProgram(next, trainer.id, false);
+    const copy = await duplicateProgram(next, trainer.id, false, { keepName: true });
     try {
       await assignProgram(copy.id, userId, new Date());
     } catch (err) {

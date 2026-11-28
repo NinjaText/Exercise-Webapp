@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { toUtcCalendarDate } from "@/lib/utils/calendar-date";
 
 interface DayLog {
   date: Date | string;
@@ -9,11 +10,17 @@ interface DayLog {
 
 interface HabitWeekGridProps {
   logs: DayLog[];
+  /**
+   * The viewer's local "today" as a UTC-anchored day. Pages pass it from the
+   * server (getViewerToday) so server and client render the same week; when
+   * omitted the browser's own calendar day is used.
+   */
+  today?: Date | string;
 }
 
 const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** Returns midnight UTC for a given date-like value. */
+/** Returns midnight UTC for a given UTC-anchored date-like value. */
 function toDateOnly(d: Date | string): Date {
   const src = typeof d === "string" ? new Date(d) : d;
   return new Date(Date.UTC(src.getUTCFullYear(), src.getUTCMonth(), src.getUTCDate()));
@@ -32,9 +39,13 @@ function getWeekMonday(d: Date): Date {
  * - Filled primary-colored dot = completed
  * - Outlined dot = past day, not completed
  * - Muted grey dot = future day (no data yet)
+ *
+ * Habit days are UTC-anchored calendar days; "today" is the client's LOCAL
+ * day in that convention (never the raw UTC clock, which highlighted
+ * yesterday for anyone east of UTC after midnight).
  */
-export function HabitWeekGrid({ logs }: HabitWeekGridProps) {
-  const today = toDateOnly(new Date());
+export function HabitWeekGrid({ logs, today: todayProp }: HabitWeekGridProps) {
+  const today = todayProp ? toDateOnly(todayProp) : toUtcCalendarDate(new Date());
   const monday = getWeekMonday(today);
 
   // Build a set of completed timestamps for O(1) lookup

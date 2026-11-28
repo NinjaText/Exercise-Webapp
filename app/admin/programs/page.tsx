@@ -18,6 +18,17 @@ import { PaginationBar } from "@/components/shared/pagination-bar";
 import { DataList, type Column } from "@/components/shared/data-list";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
+import { pluralize } from "@/lib/utils/formatting";
+
+const STATUS_ITEMS = {
+  ALL: "All statuses",
+  DRAFT: "Draft",
+  ACTIVE: "Active",
+  PAUSED: "Paused",
+  COMPLETED: "Completed",
+  ARCHIVED: "Archived",
+};
+const VISIBILITY_ITEMS = { ALL: "All programs", UNIVERSAL: "Universal only" };
 
 interface PageProps {
   searchParams: Promise<{ search?: string; status?: string; visibility?: string; page?: string }>;
@@ -132,13 +143,18 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
   const page = parseInt(params.page ?? "1", 10);
 
   const { items: programs, total, totalPages } = await getAllPrograms({ page, pageSize: 25, search, status, visibility });
+  const filtered = Boolean(search) || status !== "ALL" || visibility !== "ALL";
 
   return (
     <PageShell>
       <PageHeader
         breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Programs" }]}
         title="Programs"
-        description={`${total.toLocaleString()} programs created across the platform.`}
+        description={
+          filtered
+            ? `${pluralize(total, "program")} ${total === 1 ? "matches" : "match"} the current filters.`
+            : `${pluralize(total, "program")} created across the platform.`
+        }
       />
 
       <PageToolbar>
@@ -147,8 +163,9 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input name="search" defaultValue={search} placeholder="Search programs…" className="h-10 w-full pl-9 sm:h-9 sm:w-64" />
           </div>
-          <Select name="status" defaultValue={status}>
-            <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-36 sm:flex-none">
+          {/* `items` gives SelectValue the label for the selected key (otherwise Base UI prints "ALL"). */}
+          <Select name="status" defaultValue={status} items={STATUS_ITEMS}>
+            <SelectTrigger className="h-10 w-full sm:h-9 sm:w-36">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -160,8 +177,8 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
               <SelectItem value="ARCHIVED">Archived</SelectItem>
             </SelectContent>
           </Select>
-          <Select name="visibility" defaultValue={visibility}>
-            <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-40 sm:flex-none">
+          <Select name="visibility" defaultValue={visibility} items={VISIBILITY_ITEMS}>
+            <SelectTrigger className="h-10 w-full sm:h-9 sm:w-40">
               <SelectValue placeholder="All programs" />
             </SelectTrigger>
             <SelectContent>
@@ -169,7 +186,7 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
               <SelectItem value="UNIVERSAL">Universal only</SelectItem>
             </SelectContent>
           </Select>
-          <Button type="submit" variant="outline" className="h-10 sm:h-9">
+          <Button type="submit" variant="outline" className="h-10 w-full sm:h-9 sm:w-auto">
             Filter
           </Button>
         </form>

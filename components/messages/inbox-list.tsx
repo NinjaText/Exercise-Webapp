@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatRelativeTime } from "@/lib/utils/formatting";
 import { getPusherClient } from "@/lib/pusher-client";
-import { inboxChannel } from "@/lib/pusher-channels";
+import { inboxChannel, presenceChannel } from "@/lib/pusher-channels";
 import {
   getMessageCategory,
   MESSAGE_CATEGORY_LABEL,
@@ -95,9 +95,12 @@ export function InboxList({
       },
     );
 
+    // Presence is a separate channel from message payloads: joining our own
+    // marks us online, and each contact's is watched for the online dot.
+    pusher.subscribe(presenceChannel(currentUserId));
     const contactIds = initialThreads.map((t) => t.otherUser.id);
     contactIds.forEach((contactId) => {
-      const ch = pusher.subscribe(inboxChannel(contactId)) as unknown as PusherChannel;
+      const ch = pusher.subscribe(presenceChannel(contactId)) as unknown as PusherChannel;
       ch.bind<PresenceMembers>("pusher:subscription_succeeded", (members) => {
         const ids: string[] = [];
         members.each((m) => ids.push(m.id));
@@ -117,7 +120,8 @@ export function InboxList({
 
     return () => {
       pusher.unsubscribe(inboxChannel(currentUserId));
-      contactIds.forEach((id) => pusher.unsubscribe(inboxChannel(id)));
+      pusher.unsubscribe(presenceChannel(currentUserId));
+      contactIds.forEach((id) => pusher.unsubscribe(presenceChannel(id)));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUserId]);

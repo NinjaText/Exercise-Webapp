@@ -23,6 +23,7 @@ vi.mock("@clerk/nextjs", () => ({
   },
 }));
 vi.mock("@/lib/services/club.service", () => ({ getClubBySlug: vi.fn() }));
+vi.mock("@/lib/clubs/existing-member", () => ({ getExistingClubMember: vi.fn(async () => null) }));
 vi.mock("@/lib/services/branding.service", () => ({
   getOrgBranding: vi.fn(async () => ({ displayName: "Pine Valley" })),
 }));
