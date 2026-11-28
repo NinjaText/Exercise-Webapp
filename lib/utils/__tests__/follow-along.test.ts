@@ -163,8 +163,8 @@ describe('formatDayLabel with a video workout', () => {
     ).toBe('Day 12: Mobility')
     // A lone duplicated video day (ad-hoc wrapper, not follow-along) keeps the normal label.
     expect(formatDayLabel({ weekIndex: 0, dayIndex: 0, name: 'Copy', videoUrl: 'https://youtu.be/abc' })).toBe(
-      'Week 1, Day 1: Copy'
+      'Week 1: Copy'
     )
-    expect(formatDayLabel({ weekIndex: 1, dayIndex: 4, name: 'Upper' })).toBe('Week 2, Day 5: Upper')
+    expect(formatDayLabel({ weekIndex: 1, dayIndex: 4, name: 'Upper' })).toBe('Week 2: Upper')
   })
 })

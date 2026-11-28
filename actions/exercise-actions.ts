@@ -72,16 +72,43 @@ export async function createExerciseAction(input: {
     }
 }
 
+/**
+ * Who may change an exercise (edit, media): the same gate as
+ * deleteExerciseAction. A super admin may change any exercise; a trainer only
+ * their own organization's, and never a UNIVERSAL one. Returns the exercise
+ * row (for the audit diff) or the error to return.
+ */
+async function authorizeExerciseChange(
+  exerciseId: string,
+  dbUser: { id: string; role: "TRAINER" | "CLIENT"; clerkOrgId: string | null },
+  sessionOrgId: string | null | undefined
+) {
+  const exercise = await prisma.exercise.findUnique({ where: { id: exerciseId } });
+  if (!exercise) return { error: "Exercise not found" as const };
+
+  const superAdmin = await isSuperAdmin();
+  if (!superAdmin) {
+    if (dbUser.role !== "TRAINER") return { error: "Forbidden" as const };
+    const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+    if (exercise.source === "UNIVERSAL") {
+      return { error: "Universal exercises can only be edited by admins" as const };
+    }
+    if (exercise.source === "ORGANIZATION" && exercise.organizationId !== organizationOrgId) {
+      return { error: "You can only edit your organization's exercises" as const };
+    }
+  }
+  return { exercise, superAdmin };
+}
+
 export async function updateExerciseAction(
   exerciseId: string,
   input: Record<string, unknown>
 ) {
-  const { userId } = await auth();
+  const { userId, orgId: sessionOrgId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
-  if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
 
   const parsed = updateExerciseSchema.safeParse(input);
   if (!parsed.success) {
@@ -89,32 +116,26 @@ export async function updateExerciseAction(
   }
 
   try {
-    // Fetching the "before" snapshot is purely informational, used only to enrich the
-    // audit log's diff — it is not an authorization gate (the role check already
-    // happened above). A failure here must never abort the update or turn a
-    // successful save into a reported failure, so it degrades to "no diff" instead.
-    const existing = await prisma.exercise.findUnique({ where: { id: exerciseId } }).catch((err) => {
-      console.error("Failed to fetch existing exercise for audit diff:", err);
-      return null;
-    });
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    if ("error" in authorized) return { success: false as const, error: authorized.error };
+    // The "before" snapshot from the ownership check also enriches the audit diff.
+    const { exercise: existing, superAdmin } = authorized;
 
     const exercise = await exerciseService.updateExercise(exerciseId, parsed.data as Parameters<typeof exerciseService.updateExercise>[1]);
-    const diff = existing
-      ? diffFields(
-          existing as unknown as Record<string, unknown>,
-          parsed.data as unknown as Record<string, unknown>,
-          ["name", "bodyRegion", "difficultyLevel"]
-        )
-      : undefined;
+    const diff = diffFields(
+      existing as unknown as Record<string, unknown>,
+      parsed.data as unknown as Record<string, unknown>,
+      ["name", "bodyRegion", "difficultyLevel"]
+    );
     await logAudit({
       actorId: dbUser.id,
-      actorType: deriveActorType(dbUser),
+      actorType: superAdmin ? "SUPER_ADMIN" : deriveActorType(dbUser),
       actorName: `${dbUser.firstName} ${dbUser.lastName}`,
       action: AUDIT_ACTIONS.EXERCISE_UPDATED,
       targetType: "Exercise",
       targetId: exerciseId,
       targetLabel: exercise.name,
-      orgId: existing?.organizationId ?? null,
+      orgId: existing.organizationId ?? null,
       metadata: diff,
     });
     revalidatePath("/exercises");
@@ -131,14 +152,16 @@ export async function addExerciseMediaAction(
   exerciseId: string,
   media: { mediaType: "image" | "video"; url: string; altText?: string }
 ) {
-  const { userId } = await auth();
+  const { userId, orgId: sessionOrgId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
-  if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
 
   try {
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    if ("error" in authorized) return { success: false as const, error: authorized.error };
+
     const item = await prisma.exerciseMedia.create({
       data: {
         exerciseId,
@@ -160,15 +183,19 @@ export async function deleteExerciseMediaAction(
   exerciseId: string,
   mediaId: string
 ) {
-  const { userId } = await auth();
+  const { userId, orgId: sessionOrgId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
-  if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
 
   try {
-    await prisma.exerciseMedia.delete({ where: { id: mediaId } });
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    if ("error" in authorized) return { success: false as const, error: authorized.error };
+
+    // The media row must belong to the exercise that was just authorized.
+    const { count } = await prisma.exerciseMedia.deleteMany({ where: { id: mediaId, exerciseId } });
+    if (count === 0) return { success: false as const, error: "Media not found" };
     revalidatePath(`/exercises/${exerciseId}`);
     revalidatePath(`/exercises/${exerciseId}/edit`);
     return { success: true as const };

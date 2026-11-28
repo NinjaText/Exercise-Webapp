@@ -3,7 +3,7 @@
 import { getCurrentUser, requireRole } from "@/lib/current-user";
 import { revalidatePath } from "next/cache";
 import * as checkinService from "@/lib/services/checkin.service";
-import type { CreateTemplateInput } from "@/lib/services/checkin.service";
+import type { CreateTemplateInput, UpdateTemplateInput } from "@/lib/services/checkin.service";
 import { getClientIdsForTrainer } from "@/lib/services/client.service";
 import { prisma } from "@/lib/prisma";
 import { notifyUser, NOTIFICATION_TYPES } from "@/lib/services/notification.service";
@@ -30,6 +30,13 @@ export async function createCheckInTemplateAction(data: CreateTemplateInput) {
 
   try {
     const template = await checkinService.createTemplate(user.id, data);
+    await logUserAudit(user, () => ({
+      action: AUDIT_ACTIONS.CHECK_IN_TEMPLATE_CREATED,
+      targetType: "CheckInTemplate",
+      targetId: template.id,
+      targetLabel: template.name,
+      metadata: { questionCount: data.questions.length },
+    }));
     revalidatePath("/check-ins");
     return { success: true as const, data: template };
   } catch (error) {
@@ -37,6 +44,56 @@ export async function createCheckInTemplateAction(data: CreateTemplateInput) {
     return {
       success: false as const,
       error: "Failed to create check-in template",
+    };
+  }
+}
+
+export async function updateCheckInTemplateAction(templateId: string, data: UpdateTemplateInput) {
+  const user = await requireRole("TRAINER");
+
+  if (!templateId) {
+    return { success: false as const, error: "Template is required" };
+  }
+  if (!data.name?.trim()) {
+    return { success: false as const, error: "Template name is required" };
+  }
+  if (!data.questions || data.questions.length === 0) {
+    return {
+      success: false as const,
+      error: "At least one question is required",
+    };
+  }
+
+  try {
+    const template = await checkinService.updateTemplate(templateId, user.id, data);
+    revalidatePath("/check-ins");
+    revalidatePath(`/check-ins/templates/${templateId}/edit`);
+    return { success: true as const, data: template };
+  } catch (error) {
+    console.error("Failed to update check-in template:", error);
+    return {
+      success: false as const,
+      error: "Failed to update check-in template",
+    };
+  }
+}
+
+export async function deleteCheckInTemplateAction(templateId: string) {
+  const user = await requireRole("TRAINER");
+
+  if (!templateId) {
+    return { success: false as const, error: "Template is required" };
+  }
+
+  try {
+    await checkinService.deleteTemplate(templateId, user.id);
+    revalidatePath("/check-ins");
+    return { success: true as const };
+  } catch (error) {
+    console.error("Failed to delete check-in template:", error);
+    return {
+      success: false as const,
+      error: "Failed to delete check-in template",
     };
   }
 }

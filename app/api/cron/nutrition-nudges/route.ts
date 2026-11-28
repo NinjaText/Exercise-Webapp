@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireCronSecret } from "@/lib/auth/cron-secret";
 import { prisma } from "@/lib/prisma";
 import * as nutritionService from "@/lib/services/nutrition.service";
 import { notifyUser, NOTIFICATION_TYPES } from "@/lib/services/notification.service";
@@ -39,13 +40,9 @@ const CLIENT_BATCH_SIZE = 10;
  * Secured with the same shared-secret convention as the other cron routes.
  */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  // Fails closed when CRON_SECRET is unset (lib/auth/cron-secret.ts).
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   try {
     const now = new Date();

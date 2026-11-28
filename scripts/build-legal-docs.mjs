@@ -91,6 +91,8 @@ emit(
   build(privacy.slice(0, at), "Privacy Policy", [
     ["see also the Consumer Health Data Privacy Policy", `see also the ${chdLink}`],
     ["see our separate Consumer Health Data Privacy Policy", `see our separate ${chdLink}`],
+    // Counsel's publishing instruction, not policy text: drop it from the page.
+    [" It should also be published as a separate, accessible notice where required by law.", ""],
   ]),
 );
 

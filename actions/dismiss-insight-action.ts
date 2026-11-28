@@ -118,3 +118,39 @@ export async function dismissPrioritiesAction(items: { clientId: string; kind: s
     return { success: false as const, error: "Failed to clear priorities" };
   }
 }
+
+/**
+ * Undo for dismissPrioritiesAction: drops the dismissal rows so the alerts
+ * come straight back on the next dashboard render. Same ownership checks.
+ */
+export async function restorePrioritiesAction(items: { clientId: string; kind: string }[]) {
+  const user = await getTrainerUser();
+  if (!user) return { success: false as const, error: "Unauthorized" };
+
+  const parsed = dismissPrioritiesSchema.safeParse(items);
+  if (!parsed.success) {
+    return { success: false as const, error: parsed.error.issues[0].message };
+  }
+
+  const clientIds = new Set(await getClientIdsForTrainer(user.id));
+  if (parsed.data.some((item) => !clientIds.has(item.clientId))) {
+    return { success: false as const, error: "Forbidden" };
+  }
+
+  try {
+    await prisma.dismissedInsight.deleteMany({
+      where: {
+        trainerId: user.id,
+        OR: parsed.data.map((item) => ({
+          clientId: item.clientId,
+          kind: `${PRIORITY_DISMISS_PREFIX}${item.kind}`,
+        })),
+      },
+    });
+    revalidatePath("/dashboard");
+    return { success: true as const };
+  } catch (error) {
+    console.error("Failed to restore priorities:", error);
+    return { success: false as const, error: "Failed to restore priorities" };
+  }
+}

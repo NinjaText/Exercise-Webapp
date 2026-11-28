@@ -95,7 +95,7 @@ export async function applyPendingAssignmentsForNewClient(
         throw new Error(`Program ${row.programId} is no longer assignable by trainer ${trainerId}`);
       }
 
-      const copy = await programService.duplicateProgram(row.programId, trainerId, false);
+      const copy = await programService.duplicateProgram(row.programId, trainerId, false, { keepName: true });
 
       if (getProgramSchedulingType(source) === "ON_DEMAND") {
         await programService.assignOnDemandProgram(copy.id, newClientId);

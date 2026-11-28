@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireCronSecret } from "@/lib/auth/cron-secret";
 import { markPastDueSessionsMissed } from "@/lib/services/session.service";
 
 /**
@@ -17,13 +18,9 @@ import { markPastDueSessionsMissed } from "@/lib/services/session.service";
  */
 export async function GET(request: Request) {
   // Validate the cron secret to prevent unauthorized triggers.
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  // Fails closed when CRON_SECRET is unset (lib/auth/cron-secret.ts).
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   try {
     const { markedMissed } = await markPastDueSessionsMissed();

@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { FormField } from "@/components/shared/form-section";
 import { ASSESSMENT_TYPES } from "@/lib/utils/constants";
+import { assessmentValueError, assessmentValueRange } from "@/lib/validators/assessment";
+import { callAction } from "@/lib/utils/call-action";
 import { NATIVE_SELECT_CLASS } from "@/lib/ui/native-select";
 import { Loader2 } from "lucide-react";
 
@@ -28,6 +30,11 @@ export function NewAssessmentForm({ role, selfClientId, clients }: Props) {
   const [notes, setNotes] = useState("");
 
   const selectedType = ASSESSMENT_TYPES.find((t) => t.value === assessmentType);
+  const range = assessmentValueRange(assessmentType);
+  const parsedValue = value === "" ? null : Number(value);
+  // Shown under the field as soon as the number leaves the scale; the server
+  // enforces the same bounds (lib/validators/assessment.ts).
+  const valueError = parsedValue === null ? null : assessmentValueError(assessmentType, parsedValue);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,15 +51,21 @@ export function NewAssessmentForm({ role, selfClientId, clients }: Props) {
       toast.error("Please enter a value");
       return;
     }
+    if (valueError) {
+      toast.error(valueError);
+      return;
+    }
 
     setLoading(true);
-    const result = await createAssessmentAction({
-      clientId: role === "CLIENT" ? undefined : clientId,
-      assessmentType,
-      value: parseFloat(value),
-      unit: selectedType?.unit ?? "",
-      notes: notes || undefined,
-    });
+    const result = await callAction(() =>
+      createAssessmentAction({
+        clientId: role === "CLIENT" ? undefined : clientId,
+        assessmentType,
+        value: parseFloat(value),
+        unit: selectedType?.unit ?? "",
+        notes: notes || undefined,
+      })
+    );
     setLoading(false);
 
     if (result.success) {
@@ -111,14 +124,23 @@ export function NewAssessmentForm({ role, selfClientId, clients }: Props) {
           </FormField>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Value" htmlFor="assessment-value" required>
+            <FormField
+              label="Value"
+              htmlFor="assessment-value"
+              required
+              error={valueError ?? undefined}
+              hint={range.max !== null ? `${range.min} to ${range.max}` : undefined}
+            >
               <Input
                 id="assessment-value"
                 type="number"
                 step="0.01"
+                min={range.min}
+                max={range.max ?? undefined}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder="Enter measurement"
+                placeholder={range.max !== null ? `${range.min}–${range.max}` : "Enter measurement"}
+                aria-invalid={valueError ? true : undefined}
                 required
               />
             </FormField>

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Archive, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { archiveClientAction, restoreClientAction } from "@/actions/client-actions";
+import { callAction } from "@/lib/utils/call-action";
 
 interface ClientActionsMenuProps {
   clientId: string;
@@ -22,7 +23,7 @@ export function ClientActionsMenu({ clientId, isActive }: ClientActionsMenuProps
 
   function handleArchive() {
     startTransition(async () => {
-      const result = await archiveClientAction(clientId);
+      const result = await callAction(() => archiveClientAction(clientId));
       if (result.success) toast.success("Client archived.");
       else toast.error(result.error ?? "Failed to archive client.");
     });
@@ -30,7 +31,7 @@ export function ClientActionsMenu({ clientId, isActive }: ClientActionsMenuProps
 
   function handleRestore() {
     startTransition(async () => {
-      const result = await restoreClientAction(clientId);
+      const result = await callAction(() => restoreClientAction(clientId));
       if (result.success) toast.success("Client restored.");
       else toast.error(result.error ?? "Failed to restore client.");
     });

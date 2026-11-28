@@ -235,12 +235,19 @@ export async function POST(req: Request) {
   }
 
   if (evt.type === "organizationMembership.deleted") {
-    const { public_user_data } = evt.data as {
+    const { public_user_data, organization } = evt.data as {
       public_user_data: { user_id: string };
+      organization?: { id?: string };
     };
     if (await isHouseCoachClerkUser(public_user_data.user_id)) return new NextResponse("OK", { status: 200 });
+    // Only detach the user when it was THIS org's membership that ended — a
+    // user who belongs to several Clerk orgs must keep the DB org they are
+    // actually on when a membership elsewhere is removed.
     await prisma.user.updateMany({
-      where: { clerkId: public_user_data.user_id },
+      where: {
+        clerkId: public_user_data.user_id,
+        ...(organization?.id ? { clerkOrgId: organization.id } : {}),
+      },
       data: { clerkOrgId: null },
     });
   }

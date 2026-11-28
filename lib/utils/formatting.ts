@@ -118,3 +118,11 @@ export function formatAssessmentType(type: string): string {
     .replace(/_/g, " ")
     .replace(/\b\w/g, (l) => l.toUpperCase());
 }
+
+/**
+ * "1 workout" / "3 workouts" (or an irregular plural when given). Counts in
+ * UI copy go through this so "1 workouts" can't slip back in.
+ */
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+}

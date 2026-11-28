@@ -121,3 +121,19 @@ export function canonicalEquipment(raw: string): string[] {
 export function canonicalEquipmentList(rawValues: string[]): string[] {
   return [...new Set(rawValues.flatMap(canonicalEquipment))].sort((a, b) => a.localeCompare(b))
 }
+
+/**
+ * The raw stored spellings a set of canonical labels stands for, so a filter
+ * built from canonical options can still query the free-text column. A label
+ * that matches no raw value (a legacy URL carrying a raw value, say) is kept
+ * as-is so it filters exactly as before.
+ */
+export function rawEquipmentValuesFor(labels: string[], rawValues: string[]): string[] {
+  const wanted = new Set(labels)
+  const matched = new Set<string>()
+  for (const raw of rawValues) {
+    if (wanted.has(raw) || canonicalEquipment(raw).some((label) => wanted.has(label))) matched.add(raw)
+  }
+  for (const label of labels) if (!matched.has(label) && !rawValues.includes(label)) matched.add(label)
+  return [...matched]
+}

@@ -154,9 +154,10 @@
   --shadow-sm: 0 1px 3px 0 oklch(0.263 0.013 52 / 0.07), 0 1px 2px -1px oklch(0.263 0.013 52 / 0.05);
   --shadow-md: 0 4px 12px -2px oklch(0.263 0.013 52 / 0.08), 0 2px 4px -2px oklch(0.263 0.013 52 / 0.05);
   --shadow-lg: 0 16px 40px -8px oklch(0.263 0.013 52 / 0.14), 0 4px 12px -4px oklch(0.263 0.013 52 / 0.06);
-  /* Charts - bronze / sage / sand / slate */
+  /* Charts - bronze / espresso / sage / sand / slate. 1 and 2 pair up in the
+     role donut, so 2 is the dark espresso of the sidebar, not bronze again. */
   --chart-1: oklch(0.514 0.082 56);
-  --chart-2: oklch(0.514 0.082 56);
+  --chart-2: oklch(0.334 0.03 52);
   --chart-3: oklch(0.614 0.06 149);
   --chart-4: oklch(0.739 0.067 64);
   --chart-5: oklch(0.562 0.058 250);
@@ -224,7 +225,7 @@
   --shadow-md: 0 4px 12px -2px oklch(0 0 0 / 0.45), 0 2px 4px -2px oklch(0 0 0 / 0.3);
   --shadow-lg: 0 16px 40px -8px oklch(0 0 0 / 0.6), 0 4px 12px -4px oklch(0 0 0 / 0.35);
   --chart-1: oklch(0.709 0.083 57);
-  --chart-2: oklch(0.709 0.083 57);
+  --chart-2: oklch(0.86 0.045 72);
   --chart-3: oklch(0.7 0.07 149);
   --chart-4: oklch(0.8 0.06 64);
   --chart-5: oklch(0.68 0.06 250);

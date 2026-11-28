@@ -67,11 +67,12 @@ function sameOrg(a: { clerkOrgId: string | null }, b: { clerkOrgId: string | nul
 }
 
 /**
- * Pair rule for trainer → recipient messaging and check-in assignment (see
- * canPairInteract; filterCoachableClientIds is the batch form). A house coach
- * may only reach coached members of their own club; trainer-org trainers keep
- * today's rules. Fails closed: an unknown id or any lookup error (e.g. a
- * malformed ObjectId, P2023) returns false. Never throws.
+ * Pair rule for messaging and check-in assignment in either direction (see
+ * canPairInteract; filterCoachableClientIds is the batch form). The pair must
+ * be a coach and a client of the same org — a trainer and one of their own
+ * org's clients, or a house coach and a coached member of their club. Fails
+ * closed: an unknown id or any lookup error (e.g. a malformed ObjectId,
+ * P2023) returns false. Never throws.
  */
 export async function canCoachInteract(
   sender: CapabilityUser,
@@ -87,6 +88,8 @@ export async function canCoachInteract(
           })
         : recipient;
     if (!target) return false;
+    // Coach ↔ client only: trainer → trainer and client → client never pair.
+    if (sender.role === target.role) return false;
     const [senderCaps, recipientCaps] = await Promise.all([
       getCapabilitiesForUser(sender),
       getCapabilitiesForUser(target),

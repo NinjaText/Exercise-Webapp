@@ -202,7 +202,8 @@ function TrainersPanel() {
               <Price amount={p.price} />
               <p className="mt-4 text-base font-medium text-ink">{p.clients}</p>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">{p.blurb}</p>
-              <div className="mt-6 mb-7 border-t border-sand-line pt-5">
+              {/* sand-line vanishes on the featured card's cream-deep surface. */}
+              <div className={cn("mt-6 mb-7 border-t pt-5", featured ? "border-ink/10" : "border-sand-line")}>
                 <CheckList items={TRAINER_INCLUDES} />
               </div>
               <PillLink

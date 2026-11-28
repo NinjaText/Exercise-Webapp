@@ -46,9 +46,37 @@ import {
 import { cn } from "@/lib/utils";
 import { ROLE_CLASSES } from "@/lib/ui/status";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
+import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
+import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { VoiceMemoRecorder } from "@/components/voice-memo/VoiceMemoRecorder";
 import { getWorkoutVoiceMemos } from "@/actions/voice-memo-actions";
 import type { VoiceMemoData } from "@/actions/voice-memo-actions";
+
+/** Where the guided timer keeps its elapsed seconds between visits to a session. */
+export function workoutTimerStorageKey(sessionId: string): string {
+  return `mia:workout-timer:${sessionId}`;
+}
+
+function readStoredTimer(sessionId: string): number {
+  try {
+    const raw = window.localStorage.getItem(workoutTimerStorageKey(sessionId));
+    const n = raw ? Number(raw) : 0;
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeStoredTimer(sessionId: string, seconds: number | null) {
+  try {
+    const key = workoutTimerStorageKey(sessionId);
+    if (seconds === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, String(seconds));
+  } catch {
+    // Storage can be unavailable (private mode); the timer just won't persist.
+  }
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type MediaItem = { id: string; url: string; type: string };
@@ -179,6 +207,8 @@ interface WorkoutSessionTrackerProps {
   session: WorkoutSessionV2;
   onSwitchMode?: () => void;
   additionalCompleted?: Set<string>;
+  /** Exercises the client skipped (from the other mode or a previous visit) — resolved, never "done". */
+  additionalSkipped?: Set<string>;
   onExerciseToggle?: (blockExerciseId: string, done: boolean) => void;
   setLogCache?: SetLogCache;
   onSetLogged?: (blockExerciseId: string, setIndex: number, data: SetLogEntry) => void;
@@ -188,6 +218,7 @@ export function WorkoutSessionTracker({
   session,
   onSwitchMode,
   additionalCompleted,
+  additionalSkipped,
   onExerciseToggle,
   setLogCache,
   onSetLogged,
@@ -201,7 +232,10 @@ export function WorkoutSessionTracker({
     const keys = new Set<string>();
     for (const log of session.exerciseLogs) {
       if (log.status === "COMPLETED") keys.add(log.blockExerciseId);
-      for (const sl of log.setLogs) keys.add(`${log.blockExerciseId}_r${sl.setIndex}`);
+      // A skipped round (0 reps) resolves the item but never ticks it done.
+      for (const sl of log.setLogs) {
+        if (!isSkippedSetLog(sl)) keys.add(`${log.blockExerciseId}_r${sl.setIndex}`);
+      }
     }
     // From cross-mode completions
     if (additionalCompleted) {
@@ -215,7 +249,16 @@ export function WorkoutSessionTracker({
   const [skippedKeys, setSkippedKeys] = useState<Set<string>>(() => {
     const keys = new Set<string>();
     for (const log of session.exerciseLogs) {
+      if (log.status === "COMPLETED") continue;
       if (log.status === "SKIPPED") keys.add(log.blockExerciseId);
+      for (const sl of log.setLogs) {
+        if (isSkippedSetLog(sl)) keys.add(`${log.blockExerciseId}_r${sl.setIndex}`);
+      }
+    }
+    if (additionalSkipped) {
+      for (const id of additionalSkipped) {
+        if (!additionalCompleted?.has(id)) keys.add(id);
+      }
     }
     return keys;
   });
@@ -245,6 +288,7 @@ export function WorkoutSessionTracker({
 
   const [sessionActive, setSessionActive] = useState(!isSessionStartable(session.status));
   const [showEndDialog, setShowEndDialog] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [rpe, setRpe] = useState(5);
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -252,6 +296,19 @@ export function WorkoutSessionTracker({
   const [memosLoaded, setMemosLoaded] = useState(false);
   const [timer, setTimer] = useState(0);
   const [timerActive, setTimerActive] = useState(session.status === "IN_PROGRESS");
+
+  // The elapsed time survives leaving and coming back (localStorage, after
+  // mount so the server-rendered 00:00 hydrates cleanly). A session that
+  // isn't in progress starts from zero.
+  useEffect(() => {
+    if (session.status !== "IN_PROGRESS") return;
+    const stored = readStoredTimer(session.id);
+    if (stored > 0) setTimer(stored);
+  }, [session.id, session.status]);
+  useEffect(() => {
+    if (!sessionActive || timer === 0) return;
+    writeStoredTimer(session.id, timer);
+  }, [session.id, sessionActive, timer]);
   const [restCountdown, setRestCountdown] = useState<number | null>(null);
   const [activeSetLogs, setActiveSetLogs] = useState<Record<number, SetLogState>>({});
   const [loggingSet, setLoggingSet] = useState<number | null>(null);
@@ -282,23 +339,37 @@ export function WorkoutSessionTracker({
   }
 
   const totalItems = flatItems.length;
+  // Guided mode walks "steps": one per exercise per round, rests excluded.
   const totalExerciseItems = exerciseItems.length;
+  const distinctExerciseCount = session.workout.blocks.reduce((n, b) => n + b.exercises.length, 0);
   const equipment = useMemo(
-    () => aggregateProgramEquipment([session.workout]),
+    () => canonicalEquipmentList(aggregateProgramEquipment([session.workout])),
     [session.workout]
   );
 
-  const doneCount = useMemo(() => {
-    return exerciseItems.filter(
-      (item) =>
-        completedKeys.has(item.key) ||
-        skippedKeys.has(item.key) ||
-        (additionalCompleted?.has(item.blockExercise.id) ?? false)
-    ).length;
-  }, [exerciseItems, completedKeys, skippedKeys, additionalCompleted]);
+  const isItemDone = useCallback(
+    (item: ExerciseFlatItem) =>
+      completedKeys.has(item.key) || (additionalCompleted?.has(item.blockExercise.id) ?? false),
+    [completedKeys, additionalCompleted]
+  );
+  const isItemSkipped = useCallback(
+    (item: ExerciseFlatItem) =>
+      !isItemDone(item) &&
+      (skippedKeys.has(item.key) || (additionalSkipped?.has(item.blockExercise.id) ?? false)),
+    [isItemDone, skippedKeys, additionalSkipped]
+  );
 
-  const progress = totalExerciseItems > 0 ? (doneCount / totalExerciseItems) * 100 : 0;
+  // Skipped steps are resolved (the walk moves on) but never counted as done.
+  const doneCount = useMemo(() => exerciseItems.filter(isItemDone).length, [exerciseItems, isItemDone]);
+  const skippedCount = useMemo(() => exerciseItems.filter(isItemSkipped).length, [exerciseItems, isItemSkipped]);
+
+  const progress = totalExerciseItems > 0 ? ((doneCount + skippedCount) / totalExerciseItems) * 100 : 0;
   const currentItem = flatItems[currentIndex];
+  // 1-based position among exercise steps (rest steps don't count).
+  const currentStepNumber =
+    currentItem?.kind === "exercise"
+      ? flatItems.slice(0, currentIndex + 1).filter((i) => i.kind === "exercise").length
+      : null;
 
   const advanceToNext = useCallback(() => {
     const idx = currentIndexRef.current;
@@ -396,9 +467,20 @@ export function WorkoutSessionTracker({
   const handleStart = async () => {
     setIsLoading(true);
     const result = await startSessionV2Action(session.id);
-    if (result.success) { setSessionActive(true); setTimerActive(true); }
+    if (result.success) {
+      // A fresh start (including restarting a Missed session) begins at zero.
+      writeStoredTimer(session.id, null);
+      setTimer(0);
+      setSessionActive(true);
+      setTimerActive(true);
+    }
     else toast.error(result.error ?? "Failed to start session");
     setIsLoading(false);
+  };
+
+  const leaveSession = () => {
+    toast.info("Session saved — pick up where you left off any time");
+    router.push("/dashboard");
   };
 
   const handleSetInputChange = (index: number, field: string, value: string) => {
@@ -530,7 +612,7 @@ export function WorkoutSessionTracker({
       for (const i of setIndexes) {
         const result = await updateSetLogV2Action(session.id, blockExercise.id, i, { actualReps: 0, notes: reason });
         if (!result.success) throw new Error(result.error);
-        onSetLogged?.(blockExercise.id, i, { actualReps: 0, completed: true });
+        onSetLogged?.(blockExercise.id, i, { actualReps: 0, completed: true, skipped: true });
       }
       setSkippedKeys((prev) => new Set(prev).add(key));
       setSkipDialogOpen(false);
@@ -545,8 +627,14 @@ export function WorkoutSessionTracker({
 
   const handleEndSession = async () => {
     setIsLoading(true);
-    const result = await completeSessionV2Action(session.id, rpe, notes);
-    if (result.success) { toast.success("Workout completed! Great work!"); router.push("/dashboard"); }
+    // The timer is the session's duration — what the finish dialog showed and
+    // what the dashboard's "Minutes exercised" should add up.
+    const result = await completeSessionV2Action(session.id, rpe, notes, timer / 60);
+    if (result.success) {
+      writeStoredTimer(session.id, null);
+      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed! Great work!");
+      router.push("/dashboard");
+    }
     else toast.error(result.error ?? "Failed to complete session");
     setIsLoading(false);
   };
@@ -565,7 +653,9 @@ export function WorkoutSessionTracker({
             <div>
               <h2 className="text-title text-foreground">Guided workout</h2>
               <p className="mt-1 text-body text-muted-foreground">
-                {session.workout.blocks.reduce((n, b) => n + b.exercises.length, 0)} exercises · Let&apos;s go!
+                {distinctExerciseCount} {distinctExerciseCount === 1 ? "exercise" : "exercises"}
+                {totalExerciseItems !== distinctExerciseCount && ` · ${totalExerciseItems} steps`}
+                {" · Let's go!"}
               </p>
             </div>
             {equipment.length > 0 && (
@@ -598,11 +688,9 @@ export function WorkoutSessionTracker({
   }
 
   // ── Active workout ────────────────────────────────────────────────────────
+  // Resolved either way (done or skipped): the forward button becomes Next.
   const currentDone =
-    currentItem?.kind === "exercise" &&
-    (completedKeys.has(currentItem.key) ||
-      skippedKeys.has(currentItem.key) ||
-      (additionalCompleted?.has(currentItem.blockExercise.id) ?? false));
+    currentItem?.kind === "exercise" && (isItemDone(currentItem) || isItemSkipped(currentItem));
   // Complete stays locked until the client has ticked off every set themselves
   // (a circuit item shows a single round, held at index 0).
   const currentSetCount =
@@ -628,7 +716,7 @@ export function WorkoutSessionTracker({
         <span className="hidden sm:inline">Prev</span>
       </Button>
       <span className="min-w-0 flex-1 truncate text-center text-label tabular-nums text-muted-foreground">
-        {currentItem?.kind === "rest" ? "Rest" : `${currentIndex + 1} of ${totalItems}`}
+        {currentItem?.kind === "rest" ? "Rest" : `Step ${currentStepNumber} of ${totalExerciseItems}`}
       </span>
       {currentItem?.kind === "rest" ? (
         <Button
@@ -684,7 +772,8 @@ export function WorkoutSessionTracker({
           </div>
           <Progress value={progress} className="hidden h-1.5 flex-1 rounded-full sm:block" />
           <span className="ml-auto shrink-0 text-caption tabular-nums sm:ml-0">
-            {doneCount}/{totalExerciseItems} done
+            {doneCount}/{totalExerciseItems} steps
+            {skippedCount > 0 && <span className="text-muted-foreground"> · {skippedCount} skipped</span>}
           </span>
           <div className="flex shrink-0 items-center gap-1">
             {onSwitchMode && (
@@ -700,7 +789,7 @@ export function WorkoutSessionTracker({
             <Button
               variant="ghost"
               className={cn(WORKOUT_TOUCH, "gap-1.5 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive")}
-              onClick={() => { toast.info("Session preserved"); router.push("/dashboard"); }}
+              onClick={() => { setTimerActive(false); setShowExitConfirm(true); }}
             >
               <X className="size-4" /> End
             </Button>
@@ -738,9 +827,9 @@ export function WorkoutSessionTracker({
       {/* Exercise card — media beside the log on wide screens so the whole
           exercise fits on one screen; stacked on phones. */}
       {currentItem?.kind === "exercise" && (() => {
-        const { blockExercise, round, totalRounds, isCircuit, blockName, key } = currentItem;
-        const isCompleted = completedKeys.has(key) || (additionalCompleted?.has(blockExercise.id) ?? false);
-        const isSkipped = skippedKeys.has(key);
+        const { blockExercise, round, totalRounds, isCircuit, blockName } = currentItem;
+        const isCompleted = isItemDone(currentItem);
+        const isSkipped = isItemSkipped(currentItem);
         const targetSet = blockExercise.sets[0];
         const activityType = blockExercise.activityType || "STRENGTH";
         const isRunType = activityType !== "STRENGTH";
@@ -752,7 +841,7 @@ export function WorkoutSessionTracker({
 
         return (
           <Card className="gap-0 overflow-hidden py-0">
-            <div className={`h-1 w-full ${isCompleted ? WORKOUT_STATE.completed.dot : isSkipped ? "bg-muted" : "bg-primary"}`} />
+            <div className={`h-1 w-full ${isCompleted ? WORKOUT_STATE.completed.dot : isSkipped ? WORKOUT_STATE.partial.dot : "bg-primary"}`} />
             <CardContent className="grid gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
               {/* Header */}
               <div className="flex items-start justify-between gap-2 lg:col-span-2">
@@ -779,7 +868,9 @@ export function WorkoutSessionTracker({
                   </Badge>
                 )}
                 {isSkipped && (
-                  <Badge variant="secondary" className="shrink-0">Skipped</Badge>
+                  <Badge className={`${WORKOUT_STATE.partial.soft} ${WORKOUT_STATE.partial.text} ${WORKOUT_STATE.partial.border} border shrink-0`}>
+                    <SkipForward className="mr-1 h-3 w-3" /> Skipped
+                  </Badge>
                 )}
               </div>
 
@@ -1057,6 +1148,18 @@ export function WorkoutSessionTracker({
         </DialogContent>
       </Dialog>
 
+      {/* Leaving mid-workout — easy to hit by accident next to Checklist, so
+          it asks first. Progress is already saved set by set. */}
+      <ConfirmDialog
+        open={showExitConfirm}
+        onOpenChange={(open) => { setShowExitConfirm(open); if (!open) setTimerActive(true); }}
+        title="Leave this workout?"
+        description="Your progress and timer are saved — you can pick up where you left off from your dashboard."
+        confirmLabel="Leave workout"
+        cancelLabel="Keep going"
+        onConfirm={leaveSession}
+      />
+
       {/* End session dialog */}
       <Dialog open={showEndDialog} onOpenChange={setShowEndDialog}>
         <DialogContent className="sm:max-w-md">
@@ -1066,7 +1169,8 @@ export function WorkoutSessionTracker({
             </div>
             <DialogTitle className="text-center text-xl">Great work!</DialogTitle>
             <p className="text-center text-sm text-muted-foreground">
-              You completed {doneCount} of {totalExerciseItems} exercises in {formatTime(timer)}.
+              You completed {doneCount} of {totalExerciseItems} {totalExerciseItems === 1 ? "step" : "steps"}
+              {skippedCount > 0 && ` (${skippedCount} skipped)`} in {formatTime(timer)}.
             </p>
           </DialogHeader>
           <div className="space-y-5 py-2">
@@ -1106,7 +1210,7 @@ export function WorkoutSessionTracker({
             )}
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => { toast.info("Session preserved"); router.push("/dashboard"); }}>
+            <Button variant="outline" className="h-11" onClick={leaveSession}>
               Skip &amp; Exit
             </Button>
             <Button

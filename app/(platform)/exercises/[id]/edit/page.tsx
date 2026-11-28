@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/current-user";
+import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser, isSuperAdmin } from "@/lib/current-user";
+import { canEditExercise } from "@/components/exercises/exercise-grid";
 import { getExerciseById } from "@/lib/services/exercise.service";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
@@ -11,13 +13,20 @@ interface Props {
 
 export default async function EditExercisePage({ params }: Props) {
   const { id } = await params;
-  const user = await getCurrentUser();
-
-  const { isSuperAdmin } = await import("@/lib/current-user");
-  if (!(await isSuperAdmin())) redirect("/exercises");
-
-  const exercise = await getExerciseById(id);
+  const [user, { orgId: sessionOrgId }, admin, exercise] = await Promise.all([
+    getCurrentUser(),
+    auth(),
+    isSuperAdmin(),
+    getExerciseById(id),
+  ]);
   if (!exercise) notFound();
+
+  // Admins edit anything; a trainer only their own organization's exercises
+  // (Universal is admin-curated). The library hides Edit on the same rule.
+  const canEdit =
+    user.role === "TRAINER" &&
+    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: sessionOrgId ?? user.clerkOrgId });
+  if (!canEdit) redirect(`/exercises/${id}`);
 
   return (
     <PageShell width="narrow">

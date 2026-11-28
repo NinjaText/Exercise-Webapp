@@ -199,7 +199,15 @@ export async function POST(req: Request) {
       case "charge.refunded": {
         const charge = event.data.object as Stripe.Charge;
         const piId = charge.payment_intent as string | null;
-        if (piId) {
+        // Stripe sends charge.refunded for partial refunds too. Access is only
+        // revoked once the charge is fully refunded; a partial refund (a
+        // goodwill credit, one package of a bundle) leaves the programs alone
+        // for the trainer to handle.
+        const fullyRefunded = charge.refunded === true || (charge.amount_refunded ?? 0) >= charge.amount;
+        if (piId && !fullyRefunded) {
+          console.log(`charge.refunded: partial refund on ${piId} (${charge.amount_refunded}/${charge.amount}); access kept`);
+        }
+        if (piId && fullyRefunded) {
           // Find the checkout session for this payment intent
           const sessions = await stripe.checkout.sessions.list({ payment_intent: piId, limit: 1 });
           const sessionId = sessions.data[0]?.id;
@@ -207,14 +215,19 @@ export async function POST(req: Request) {
             const purchase = await prisma.programPurchase.findUnique({
               where: { stripeCheckoutSessionId: sessionId },
             });
-            if (purchase && purchase.assignedProgramIds.length > 0) {
+            // Idempotent: the status flip below only succeeds once, so a
+            // redelivered event never re-pauses programs or re-notifies.
+            const claimed =
+              purchase && purchase.assignedProgramIds.length > 0 && purchase.status !== "REFUNDED"
+                ? await prisma.programPurchase.updateMany({
+                    where: { id: purchase.id, status: { not: "REFUNDED" } },
+                    data: { status: "REFUNDED" },
+                  })
+                : { count: 0 };
+            if (purchase && claimed.count > 0) {
               await prisma.program.updateMany({
                 where: { id: { in: purchase.assignedProgramIds } },
                 data: { status: "PAUSED" },
-              });
-              await prisma.programPurchase.update({
-                where: { id: purchase.id },
-                data: { status: "REFUNDED" },
               });
 
               const rawAmountRefunded = charge.amount_refunded ?? 0;

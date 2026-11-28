@@ -25,6 +25,38 @@ import {
   getFeelingLabel,
   watchedSecondsToMinutes,
 } from "@/lib/utils/follow-along";
+import {
+  clampSetCount,
+  deriveExerciseLogStatus,
+  prescribedSetCount,
+} from "@/lib/utils/exercise-log-status";
+
+/** Longest session a client can report, in minutes (a day). */
+const MAX_SESSION_DURATION_MINUTES = 24 * 60;
+
+/**
+ * Re-derives a SessionExerciseLog's status from its set logs — COMPLETED once
+ * every prescribed set has real work, SKIPPED when the client skipped it,
+ * IN_PROGRESS in between. Set logging is the only way guided mode records
+ * work, so without this the dashboard's "Exercises completed" (which counts
+ * COMPLETED logs) never moved for guided sessions.
+ */
+async function syncExerciseLogStatus(
+  exerciseLogId: string,
+  blockEx: { sets: unknown[]; activityType: string | null; block: { type: string; rounds: number | null } } | null
+) {
+  const setLogs = await prisma.setLog.findMany({
+    where: { sessionExerciseLogId: exerciseLogId },
+    select: { setIndex: true, actualReps: true, actualDuration: true, actualDistance: true },
+  });
+  // Without the prescription (orphaned block exercise) treat each logged set as its own target.
+  const setCount = blockEx ? prescribedSetCount(blockEx.block, blockEx) : setLogs.length;
+  const status = deriveExerciseLogStatus(setCount, setLogs);
+  await prisma.sessionExerciseLog.update({
+    where: { id: exerciseLogId },
+    data: { status, completedAt: status === "COMPLETED" ? new Date() : null },
+  });
+}
 
 type NotifyingClient = { id: string; firstName: string; lastName: string };
 
@@ -286,15 +318,22 @@ export async function updateSetLogV2Action(
       });
     }
 
+    // The prescription decides when the exercise counts as complete.
+    const blockEx = await prisma.blockExerciseV2.findUnique({
+      where: { id: blockExerciseId },
+      select: {
+        orderIndex: true,
+        activityType: true,
+        sets: { select: { id: true } },
+        block: { select: { type: true, rounds: true } },
+      },
+    });
+
     let exerciseLog = await prisma.sessionExerciseLog.findFirst({
       where: { sessionId, blockExerciseId }
     });
 
     if (!exerciseLog) {
-      // Need to find the block exercise order index just in case, or default to 0
-      const blockEx = await prisma.blockExerciseV2.findUnique({
-        where: { id: blockExerciseId }
-      });
       exerciseLog = await prisma.sessionExerciseLog.create({
         data: {
           sessionId,
@@ -325,6 +364,9 @@ export async function updateSetLogV2Action(
       });
     }
 
+    await syncExerciseLogStatus(exerciseLog.id, blockEx);
+
+    revalidatePath("/dashboard");
     revalidatePath("/sessions/" + sessionId);
     return { success: true, data: setLog };
   } catch (error) {
@@ -510,10 +552,20 @@ async function finalizeSessionCompletion(
   return { completed: true };
 }
 
+/**
+ * Finishes a logged (checklist / guided) session. Idempotent: a session that
+ * is already COMPLETED is left exactly as it was — re-finishing used to
+ * overwrite `completedAt` while keeping the original `startedAt`, inflating
+ * "minutes exercised" by days and re-sending the trainer notifications.
+ *
+ * `durationMinutes` is the tracker's own elapsed time (guided mode's timer);
+ * when absent the dashboard falls back to completedAt − startedAt.
+ */
 export async function completeSessionV2Action(
   sessionId: string,
   overallRPE?: number,
-  overallNotes?: string
+  overallNotes?: string,
+  durationMinutes?: number
 ) {
   const { userId } = await auth();
   if (!userId) return { success: false, error: "Unauthorized" };
@@ -524,11 +576,17 @@ export async function completeSessionV2Action(
 
     const session = await prisma.workoutSessionV2.findUnique({
       where: { id: sessionId, clientId: dbUser.id },
-      select: { scheduledDate: true, startedAt: true, workout: { select: { name: true } } },
+      select: { status: true, scheduledDate: true, startedAt: true, workout: { select: { name: true } } },
     });
     if (!session) return { success: false, error: "Session not found" };
+    if (session.status === "COMPLETED") return { success: true, alreadyCompleted: true };
 
-    await finalizeSessionCompletion(
+    const reportedMinutes =
+      typeof durationMinutes === "number" && Number.isFinite(durationMinutes) && durationMinutes >= 0
+        ? Math.min(Math.round(durationMinutes), MAX_SESSION_DURATION_MINUTES)
+        : undefined;
+
+    const { completed } = await finalizeSessionCompletion(
       dbUser,
       {
         id: sessionId,
@@ -536,9 +594,10 @@ export async function completeSessionV2Action(
         startedAt: session.startedAt,
         workoutName: session.workout?.name,
       },
-      { overallRPE, overallNotes }
+      { overallRPE, overallNotes, durationMinutes: reportedMinutes },
+      { onlyIfNotCompleted: true }
     );
-    return { success: true };
+    return { success: true, alreadyCompleted: !completed };
   } catch (error) {
     console.error(error);
     return { success: false, error: "Failed to complete session" };
@@ -739,7 +798,15 @@ export async function markExerciseDoneAction(
     }
 
     if (done) {
-      const blockEx = await prisma.blockExerciseV2.findUnique({ where: { id: blockExerciseId } });
+      const blockEx = await prisma.blockExerciseV2.findUnique({
+        where: { id: blockExerciseId },
+        select: {
+          orderIndex: true,
+          activityType: true,
+          sets: { select: { id: true } },
+          block: { select: { type: true, rounds: true } },
+        },
+      });
       let exerciseLog = await prisma.sessionExerciseLog.findFirst({
         where: { sessionId, blockExerciseId },
       });
@@ -753,7 +820,10 @@ export async function markExerciseDoneAction(
           data: { status: "COMPLETED", completedAt: new Date() },
         });
       }
-      for (let i = 0; i < Math.max(1, setCount); i++) {
+      // The prescription bounds how many sets get written — never a raw
+      // client-supplied count.
+      const setsToWrite = clampSetCount(blockEx ? prescribedSetCount(blockEx.block, blockEx) : setCount);
+      for (let i = 0; i < setsToWrite; i++) {
         const existing = await prisma.setLog.findFirst({
           where: { sessionExerciseLogId: exerciseLog.id, setIndex: i },
         });

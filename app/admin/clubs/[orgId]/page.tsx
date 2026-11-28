@@ -100,18 +100,23 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
       },
     },
     { key: "status", header: "Status", render: (m) => <StatusBadge status={m.status} size="sm" /> },
-    {
-      key: "trialEnds",
-      header: "Trial ends",
-      className: "hidden md:table-cell",
-      render: (m) => (
-        <span className="text-caption">
-          {awaitingFirstCheckout({ ...m, trialEndsAt: new Date(m.trialEndsAt), stripeSubscriptionId: m.stripeSubscriptionId ?? null })
-            ? "Awaiting checkout"
-            : format(new Date(m.trialEndsAt), "MMM d, yyyy")}
-        </span>
-      ),
-    },
+    // A free club has no trial, so its members get no trial column or extension.
+    ...(free
+      ? []
+      : [
+          {
+            key: "trialEnds",
+            header: "Trial ends",
+            className: "hidden md:table-cell",
+            render: (m: Member) => (
+              <span className="text-caption">
+                {awaitingFirstCheckout({ ...m, trialEndsAt: new Date(m.trialEndsAt), stripeSubscriptionId: m.stripeSubscriptionId ?? null })
+                  ? "Awaiting checkout"
+                  : format(new Date(m.trialEndsAt), "MMM d, yyyy")}
+              </span>
+            ),
+          } satisfies Column<Member>,
+        ]),
     {
       key: "starter",
       header: "Starter",
@@ -132,19 +137,23 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
         );
       },
     },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      render: (m) => (
-        <div className="flex justify-end">
-          <ExtendTrialButton
-            userId={m.userId}
-            disabled={!(m.status === "TRIALING" || (m.status === "CANCELED" && !m.stripeSubscriptionId))}
-          />
-        </div>
-      ),
-    },
+    ...(free
+      ? []
+      : [
+          {
+            key: "actions",
+            header: "",
+            align: "right",
+            render: (m: Member) => (
+              <div className="flex justify-end">
+                <ExtendTrialButton
+                  userId={m.userId}
+                  disabled={!(m.status === "TRIALING" || (m.status === "CANCELED" && !m.stripeSubscriptionId))}
+                />
+              </div>
+            ),
+          } satisfies Column<Member>,
+        ]),
   ];
 
   const houseCoachName = houseCoach

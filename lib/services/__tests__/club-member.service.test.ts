@@ -161,7 +161,7 @@ describe("assignNextStarterProgram", () => {
   it("copies then assigns the first template for a new member", async () => {
     vi.mocked(prisma.program.findMany).mockResolvedValue([]);
     expect(await assignNextStarterProgram("u1")).toBe("assigned");
-    expect(duplicateProgram).toHaveBeenCalledWith("t1", "staff1", false);
+    expect(duplicateProgram).toHaveBeenCalledWith("t1", "staff1", false, { keepName: true });
     expect(assignProgram).toHaveBeenCalledWith("copy1", "u1", expect.any(Date));
     expect(prisma.memberSubscription.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { starterStatus: "ASSIGNED" } });
   });
@@ -193,7 +193,7 @@ describe("assignNextStarterProgram", () => {
     vi.mocked(prisma.program.findMany).mockResolvedValue([{ id: "c1", sourceTemplateId: "t1" }] as any);
     vi.mocked(prisma.workoutSessionV2.count).mockResolvedValue(0);
     expect(await assignNextStarterProgram("u1")).toBe("assigned");
-    expect(duplicateProgram).toHaveBeenCalledWith("t2", "staff1", false);
+    expect(duplicateProgram).toHaveBeenCalledWith("t2", "staff1", false, { keepName: true });
   });
 
   it("reports done when the list is exhausted", async () => {
@@ -235,11 +235,11 @@ describe("assignNextStarterProgram", () => {
     it("gives a new member every resource at once, then their first starter", async () => {
       vi.mocked(prisma.program.findMany).mockResolvedValue([]);
       expect(await assignNextStarterProgram("u1")).toBe("assigned");
-      expect(duplicateProgram).toHaveBeenCalledWith("r1", "staff1", false);
-      expect(duplicateProgram).toHaveBeenCalledWith("r2", "staff1", false);
+      expect(duplicateProgram).toHaveBeenCalledWith("r1", "staff1", false, { keepName: true });
+      expect(duplicateProgram).toHaveBeenCalledWith("r2", "staff1", false, { keepName: true });
       expect(assignOnDemandProgram).toHaveBeenCalledTimes(2);
       expect(assignOnDemandProgram).toHaveBeenCalledWith("copy1", "u1");
-      expect(duplicateProgram).toHaveBeenCalledWith("t1", "staff1", false);
+      expect(duplicateProgram).toHaveBeenCalledWith("t1", "staff1", false, { keepName: true });
     });
 
     it("only copies resources the member doesn't have yet", async () => {
@@ -249,7 +249,7 @@ describe("assignNextStarterProgram", () => {
       vi.mocked(prisma.workoutSessionV2.count).mockResolvedValue(2);
       expect(await assignNextStarterProgram("u1")).toBe("in_progress");
       expect(duplicateProgram).toHaveBeenCalledTimes(1);
-      expect(duplicateProgram).toHaveBeenCalledWith("r2", "staff1", false);
+      expect(duplicateProgram).toHaveBeenCalledWith("r2", "staff1", false, { keepName: true });
     });
 
     it("a failing resource doesn't block the starter and its copy is cleaned up", async () => {

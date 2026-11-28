@@ -260,12 +260,16 @@ describe('pair rule (trainer → client recipient)', () => {
     expect(notifyUser).not.toHaveBeenCalled()
   })
 
-  it('trainer-org client → trainer skips the pair rule (regression)', async () => {
+  it('trainer-org client → trainer goes through the pair rule too (cross-org fix)', async () => {
     mockUserFind.mockResolvedValue({ id: 'c1', firstName: 'C', lastName: 'One', role: 'CLIENT', clerkOrgId: 'org_t' } as never)
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(getOrgCapabilities(null))
     const res = await sendMessageAction({ recipientId: 't2', content: 'hi coach' })
     expect(res.success).toBe(true)
-    expect(canCoachInteract).not.toHaveBeenCalled()
+    expect(canCoachInteract).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), 't2')
+
+    vi.mocked(canCoachInteract).mockResolvedValueOnce(false)
+    expect(await sendMessageAction({ recipientId: 't_other_org', content: 'hi' })).toEqual(blocked)
+    expect(notifyUser).toHaveBeenCalledTimes(1)
   })
 
   it('trainer-org trainer → client is unchanged (regression)', async () => {

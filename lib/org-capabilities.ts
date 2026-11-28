@@ -76,8 +76,9 @@ export function needsCoachingLookup(orgType: OrgType, role: "TRAINER" | "CLIENT"
 /**
  * The pair rule — the single predicate behind canCoachInteract and
  * filterCoachableClientIds (lib/org-capabilities.server.ts). Both sides need
- * the capability. A member-billed (club) sender may only reach users in their
- * own org; a trainer-org sender keeps today's rules.
+ * the capability, and every sender — trainer-billed or member-billed — may
+ * only reach users in their own org. (Trainer-org senders used to skip the
+ * org check, which let any account message any user id on the platform.)
  */
 export function canPairInteract(input: {
   sender: OrgCapabilities;
@@ -87,7 +88,7 @@ export function canPairInteract(input: {
 }): boolean {
   const { sender, recipient, sameOrg, cap } = input;
   if (!sender[cap] || !recipient[cap]) return false;
-  return sender.billing !== "member" || sameOrg;
+  return sameOrg;
 }
 
 /**

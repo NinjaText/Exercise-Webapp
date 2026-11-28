@@ -68,7 +68,7 @@ describe("ClientDashboard static render", () => {
       <ClientDashboard {...baseProps} upcomingSessions={[makeSession()]} />
     );
 
-    expect(html).toContain("Week 1, Day 1: Upper Body Strength");
+    expect(html).toContain("Week 1: Upper Body Strength");
     expect(html).toContain("Start workout");
     expect(html).toContain("Today");
     expect(html).toContain('aria-label="Up next"');
@@ -92,7 +92,7 @@ describe("ClientDashboard static render", () => {
       />
     );
 
-    expect(html).toContain("Week 1, Day 1: Upper Body Strength");
+    expect(html).toContain("Week 1: Upper Body Strength");
     expect(html).toContain("Preview");
     expect(html).toContain('aria-label="Up next"');
     expect((html.match(/data-slot="section-card"/g) ?? []).length).toBe(3);

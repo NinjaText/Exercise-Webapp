@@ -122,10 +122,20 @@ describe('canCoachInteract', () => {
     expect(await canCoachInteract(clubTrainer, { id: 'c2', role: 'CLIENT', clerkOrgId: null })).toBe(false)
   })
 
-  it('allows a trainer-org trainer → own client, including legacy org-less clients (regression)', async () => {
+  it('allows a trainer-org trainer ↔ own client in either direction, without a coaching query', async () => {
     expect(await canCoachInteract(orgTrainer, { id: 'c1', role: 'CLIENT', clerkOrgId: 'org_t' })).toBe(true)
-    expect(await canCoachInteract(orgTrainer, { id: 'c2', role: 'CLIENT', clerkOrgId: null })).toBe(true)
+    expect(await canCoachInteract({ id: 'c1', role: 'CLIENT', clerkOrgId: 'org_t' }, orgTrainer)).toBe(true)
     expect(prisma.memberCoaching.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('refuses a trainer-org trainer → client of another org, or an org-less user (cross-org fix)', async () => {
+    expect(await canCoachInteract(orgTrainer, { id: 'c3', role: 'CLIENT', clerkOrgId: 'org_c' })).toBe(false)
+    expect(await canCoachInteract(orgTrainer, { id: 'c2', role: 'CLIENT', clerkOrgId: null })).toBe(false)
+    expect(await canCoachInteract({ id: 't9', role: 'TRAINER', clerkOrgId: null }, { id: 'c2', role: 'CLIENT', clerkOrgId: null })).toBe(false)
+  })
+
+  it('refuses a trainer-org client → a trainer of another org', async () => {
+    expect(await canCoachInteract({ id: 'c1', role: 'CLIENT', clerkOrgId: 'org_t' }, clubTrainer)).toBe(false)
   })
 
   it('loads the recipient by id', async () => {
@@ -158,9 +168,10 @@ describe('canCoachInteract', () => {
     expect(await canCoachInteract(clubTrainer, member('org_c'), 'checkIns')).toBe(false)
   })
 
-  it('lets a club trainer reach another trainer in their own club only', async () => {
-    expect(await canCoachInteract(clubTrainer, { id: 't3', role: 'TRAINER', clerkOrgId: 'org_c' })).toBe(true)
-    expect(await canCoachInteract(clubTrainer, { id: 't4', role: 'TRAINER', clerkOrgId: 'org_t' })).toBe(false)
+  it('never pairs two users of the same role (coach ↔ client only)', async () => {
+    expect(await canCoachInteract(clubTrainer, { id: 't3', role: 'TRAINER', clerkOrgId: 'org_c' })).toBe(false)
+    expect(await canCoachInteract(orgTrainer, { id: 't4', role: 'TRAINER', clerkOrgId: 'org_t' })).toBe(false)
+    expect(await canCoachInteract({ id: 'c1', role: 'CLIENT', clerkOrgId: 'org_t' }, { id: 'c5', role: 'CLIENT', clerkOrgId: 'org_t' })).toBe(false)
   })
 })
 

@@ -39,6 +39,7 @@ import {
 } from "./workout-tokens";
 import { ROLE_CLASSES } from "@/lib/ui/status";
 import { formatBodyRegion } from "@/lib/utils/formatting";
+import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
 import { VoiceMemoRecorder } from "@/components/voice-memo/VoiceMemoRecorder";
 import { getWorkoutVoiceMemos } from "@/actions/voice-memo-actions";
 import type { VoiceMemoData } from "@/actions/voice-memo-actions";
@@ -108,18 +109,36 @@ function getSetCount(ex: BlockExercise, block: WorkoutBlock): number {
   return isCircuitBlock(block.type) ? Math.max(1, block.rounds ?? 1) : ex.sets.length;
 }
 
+type ExerciseStatus = "pending" | "partial" | "complete" | "skipped";
+
+/**
+ * Mirrors lib/utils/exercise-log-status.ts: only prescribed sets count, a
+ * skipped set resolves the exercise but never makes it "complete".
+ */
 function getExerciseStatus(
   blockExerciseId: string,
   setCount: number,
   logs: SetLogCache
-): "pending" | "partial" | "complete" {
+): ExerciseStatus {
   if (setCount === 0) return "complete";
   const exLogs = logs[blockExerciseId];
   if (!exLogs) return "pending";
-  const completedCount = Object.values(exLogs).filter((l) => l.completed).length;
-  if (completedCount === 0) return "pending";
+  let completedCount = 0;
+  let skippedCount = 0;
+  for (const [index, entry] of Object.entries(exLogs)) {
+    if (Number(index) >= setCount || !entry.completed) continue;
+    if (entry.skipped) skippedCount += 1;
+    else completedCount += 1;
+  }
+  if (completedCount + skippedCount === 0) return "pending";
   if (completedCount >= setCount) return "complete";
+  if (completedCount + skippedCount >= setCount) return "skipped";
   return "partial";
+}
+
+/** Done or skipped — nothing left to do here, so "up next" moves past it. */
+function isResolved(status: ExerciseStatus): boolean {
+  return status === "complete" || status === "skipped";
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -127,6 +146,8 @@ interface Props {
   session: WorkoutSessionV2;
   onSwitchMode: () => void;
   additionalCompleted?: Set<string>;
+  /** Exercises skipped in the other mode or a previous visit — resolved, never "done". */
+  additionalSkipped?: Set<string>;
   setLogCache?: SetLogCache;
   onSetLogged?: (blockExerciseId: string, setIndex: number, data: SetLogEntry) => void;
 }
@@ -135,6 +156,7 @@ export function WorkoutChecklistTracker({
   session,
   onSwitchMode,
   additionalCompleted,
+  additionalSkipped,
   setLogCache: externalCache,
   onSetLogged,
 }: Props) {
@@ -153,6 +175,7 @@ export function WorkoutChecklistTracker({
           actualDistance: sl.actualDistance ?? undefined,
           actualRPE: sl.actualRPE ?? undefined,
           completed: true,
+          skipped: isSkippedSetLog(sl),
         };
       }
     }
@@ -238,7 +261,7 @@ export function WorkoutChecklistTracker({
     for (const log of session.exerciseLogs) {
       for (const sl of log.setLogs) {
         if (!initialLogs[log.blockExerciseId]) initialLogs[log.blockExerciseId] = {};
-        initialLogs[log.blockExerciseId][sl.setIndex] = { completed: true };
+        initialLogs[log.blockExerciseId][sl.setIndex] = { completed: true, skipped: isSkippedSetLog(sl) };
       }
     }
     if (externalCache) {
@@ -246,12 +269,12 @@ export function WorkoutChecklistTracker({
         initialLogs[id] = { ...(initialLogs[id] ?? {}), ...sets };
       }
     }
-    // Auto-open the first incomplete exercise
+    // Auto-open the first exercise that's neither done nor skipped
     for (const block of session.workout.blocks) {
       for (const ex of block.exercises) {
         const setCount = getSetCount(ex, block);
         const status = getExerciseStatus(ex.id, setCount, initialLogs);
-        if (status !== "complete" && !additionalCompleted?.has(ex.id)) {
+        if (!isResolved(status) && !additionalCompleted?.has(ex.id) && !additionalSkipped?.has(ex.id)) {
           return new Set([ex.id]);
         }
       }
@@ -287,22 +310,29 @@ export function WorkoutChecklistTracker({
     b.exercises.map((ex) => ({ ex, block: b }))
   );
   const totalCount = allExercises.length;
-  const doneCount = allExercises.filter(({ ex, block }) => {
-    if (additionalCompleted?.has(ex.id)) return true;
-    const setCount = getSetCount(ex, block);
-    return getExerciseStatus(ex.id, setCount, exerciseSetLogs) === "complete";
-  }).length;
-  const progress = totalCount > 0 ? (doneCount / totalCount) * 100 : 0;
 
-  // First not-yet-finished exercise — highlighted so the client knows where they are.
+  /** The exercise's state with cross-mode completions/skips folded in. */
+  function statusOf(ex: BlockExercise, block: WorkoutBlock): ExerciseStatus {
+    if (additionalCompleted?.has(ex.id)) return "complete";
+    const status = getExerciseStatus(ex.id, getSetCount(ex, block), exerciseSetLogs);
+    if (status === "pending" && additionalSkipped?.has(ex.id)) return "skipped";
+    return status;
+  }
+
+  // Skipped exercises are resolved but never counted as done.
+  const doneCount = allExercises.filter(({ ex, block }) => statusOf(ex, block) === "complete").length;
+  const skippedCount = allExercises.filter(({ ex, block }) => statusOf(ex, block) === "skipped").length;
+  const progress = totalCount > 0 ? ((doneCount + skippedCount) / totalCount) * 100 : 0;
+
+  // First not-yet-resolved exercise — highlighted so the client knows where they are.
   const firstUnfinishedId = useMemo(() => {
     for (const { ex, block } of allExercises) {
-      if (additionalCompleted?.has(ex.id)) continue;
+      if (additionalCompleted?.has(ex.id) || additionalSkipped?.has(ex.id)) continue;
       const setCount = getSetCount(ex, block);
-      if (getExerciseStatus(ex.id, setCount, exerciseSetLogs) !== "complete") return ex.id;
+      if (!isResolved(getExerciseStatus(ex.id, setCount, exerciseSetLogs))) return ex.id;
     }
     return null;
-  }, [allExercises, additionalCompleted, exerciseSetLogs]);
+  }, [allExercises, additionalCompleted, additionalSkipped, exerciseSetLogs]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   function inputKey(exerciseId: string, setIndex: number) {
@@ -358,7 +388,7 @@ export function WorkoutChecklistTracker({
         });
       }
 
-      const entry: SetLogEntry = { ...data, completed: true };
+      const entry: SetLogEntry = { ...data, completed: true, skipped: skipSet || undefined };
 
       // loggingKey prevents concurrent logging, so exerciseSetLogs is current
       // for all previously-logged sets. Build the updated state synchronously.
@@ -367,6 +397,7 @@ export function WorkoutChecklistTracker({
         [setIndex]: entry,
       };
       const setCount = getSetCount(ex, block);
+      // Every set resolved (done or skipped) → move focus to the next exercise.
       const allDone = Array.from({ length: setCount }, (_, i) => i).every(
         (i) => updatedExLogs[i]?.completed
       );
@@ -391,7 +422,12 @@ export function WorkoutChecklistTracker({
     let found = false;
     for (const b of session.workout.blocks) {
       for (const e of b.exercises) {
-        if (found && !additionalCompleted?.has(e.id) && getExerciseStatus(e.id, getSetCount(e, b), cache) !== "complete") {
+        if (
+          found &&
+          !additionalCompleted?.has(e.id) &&
+          !additionalSkipped?.has(e.id) &&
+          !isResolved(getExerciseStatus(e.id, getSetCount(e, b), cache))
+        ) {
           return { exId: e.id, blockId: b.id };
         }
         if (e.id === exerciseId) found = true;
@@ -438,9 +474,7 @@ export function WorkoutChecklistTracker({
   // Click-the-circle toggle: checks off every set at once, or unchecks them all.
   async function toggleExerciseDone(block: WorkoutBlock, ex: BlockExercise) {
     const setCount = getSetCount(ex, block);
-    const isDone =
-      additionalCompleted?.has(ex.id) ||
-      getExerciseStatus(ex.id, setCount, exerciseSetLogs) === "complete";
+    const isDone = statusOf(ex, block) === "complete";
     const nextDone = !isDone;
 
     setTogglingExerciseId(ex.id);
@@ -463,7 +497,7 @@ export function WorkoutChecklistTracker({
     setIsCompleting(true);
     const result = await completeSessionV2Action(session.id, rpe, notes || undefined);
     if (result.success) {
-      toast.success("Workout completed! Great work!");
+      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed! Great work!");
       router.push("/dashboard");
     } else {
       toast.error(result.error ?? "Failed to complete session");
@@ -485,6 +519,7 @@ export function WorkoutChecklistTracker({
           <span className="shrink-0 text-heading">Checklist</span>
           <span className="shrink-0 text-caption tabular-nums">
             {doneCount}/{totalCount}
+            {skippedCount > 0 && <span className="text-muted-foreground"> · {skippedCount} skipped</span>}
           </span>
           <div className="flex-1" />
           <label className={cn(WORKOUT_TOUCH, "flex shrink-0 cursor-pointer items-center gap-2 text-label text-muted-foreground")}>
@@ -507,11 +542,7 @@ export function WorkoutChecklistTracker({
       {/* Blocks */}
       {session.workout.blocks.map((block) => {
         const isBlockExpanded = expandedBlocks.has(block.id);
-        const blockDone = block.exercises.filter((ex) => {
-          if (additionalCompleted?.has(ex.id)) return true;
-          const sc = getSetCount(ex, block);
-          return getExerciseStatus(ex.id, sc, exerciseSetLogs) === "complete";
-        }).length;
+        const blockDone = block.exercises.filter((ex) => statusOf(ex, block) === "complete").length;
         const blockTotal = block.exercises.length;
         const blockName = block.name || block.type;
         const isCircuit = isCircuitBlock(block.type);
@@ -561,11 +592,10 @@ export function WorkoutChecklistTracker({
             {isBlockExpanded && (
               <CardContent className="divide-y divide-border border-t border-border p-0">
                 {block.exercises.map((ex) => {
-                  const isFullyDone =
-                    additionalCompleted?.has(ex.id) ||
-                    getExerciseStatus(ex.id, getSetCount(ex, block), exerciseSetLogs) === "complete";
-                  const isPartial =
-                    getExerciseStatus(ex.id, getSetCount(ex, block), exerciseSetLogs) === "partial";
+                  const exStatus = statusOf(ex, block);
+                  const isFullyDone = exStatus === "complete";
+                  const isPartial = exStatus === "partial";
+                  const isSkippedEx = exStatus === "skipped";
                   const isExOpen = expandedExercises.has(ex.id);
                   const setCount = getSetCount(ex, block);
                   const activityType = ex.activityType || "STRENGTH";
@@ -591,7 +621,7 @@ export function WorkoutChecklistTracker({
                           "flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left sm:px-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
                           isFullyDone
                             ? WORKOUT_STATE.completed.soft
-                            : isPartial
+                            : isPartial || isSkippedEx
                             ? WORKOUT_STATE.partial.soft
                             : isUpNext
                             ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
@@ -605,7 +635,9 @@ export function WorkoutChecklistTracker({
                           }
                         }}
                       >
-                        {/* Status indicator — click to check/uncheck without opening the row */}
+                        {/* Status indicator — click to check/uncheck without opening the row.
+                            A skipped exercise gets its own mark (not the green check) so it
+                            never reads as done; tapping it marks the exercise done after all. */}
                         <button
                           type="button"
                           aria-label={isFullyDone ? "Mark exercise incomplete" : "Mark exercise done"}
@@ -618,6 +650,8 @@ export function WorkoutChecklistTracker({
                             "relative flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors after:absolute after:-inset-2 after:content-[''] motion-reduce:transition-none",
                             isFullyDone
                               ? "border-success bg-success"
+                              : isSkippedEx
+                              ? "border-warning bg-warning-soft"
                               : isPartial
                               ? "border-warning bg-warning"
                               : "border-muted-foreground/30 bg-background hover:border-primary"
@@ -627,6 +661,8 @@ export function WorkoutChecklistTracker({
                             <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
                           ) : isFullyDone ? (
                             <Check className="h-3 w-3 text-white" />
+                          ) : isSkippedEx ? (
+                            <X className="h-3 w-3 text-warning-foreground" />
                           ) : isPartial ? (
                             <span className="h-1.5 w-1.5 rounded-full bg-white" />
                           ) : null}
@@ -662,6 +698,9 @@ export function WorkoutChecklistTracker({
                             {getPrescriptionText(ex, block)}
                             {isPartial && (
                               <span className={`ml-1.5 ${WORKOUT_STATE.partial.text} font-medium`}>· partial</span>
+                            )}
+                            {isSkippedEx && (
+                              <span className={`ml-1.5 ${WORKOUT_STATE.partial.text} font-medium`}>· skipped</span>
                             )}
                             {isUpNext && !isPartial && (
                               <span className="ml-1.5 text-primary font-semibold">· up next</span>
@@ -840,7 +879,7 @@ export function WorkoutChecklistTracker({
                                 // showing 3+ full editable cards for already-completed sets
                                 // is the main source of clutter once a client is mid-workout.
                                 if (isDone) {
-                                  const skipped = logEntry?.actualReps === 0 && !logEntry?.actualDuration && !logEntry?.actualDistance;
+                                  const skipped = logEntry?.skipped ?? isSkippedSetLog(logEntry ?? {});
                                   const summary = skipped
                                     ? "Skipped"
                                     : [
@@ -867,7 +906,7 @@ export function WorkoutChecklistTracker({
                                           skipped ? WORKOUT_STATE.partial.dot : WORKOUT_STATE.completed.dot
                                         )}
                                       >
-                                        <Check className="h-3 w-3 text-white" />
+                                        {skipped ? <X className="h-3 w-3 text-white" /> : <Check className="h-3 w-3 text-white" />}
                                       </div>
                                       <span className="text-body text-foreground">
                                         {label ?? `Set ${i + 1}`}
@@ -1202,7 +1241,8 @@ export function WorkoutChecklistTracker({
             </div>
             <DialogTitle className="text-center text-xl">Great work!</DialogTitle>
             <p className="text-center text-sm text-muted-foreground">
-              You completed {doneCount} of {totalCount} exercises.
+              You completed {doneCount} of {totalCount} {totalCount === 1 ? "exercise" : "exercises"}
+              {skippedCount > 0 && ` (${skippedCount} skipped)`}.
             </p>
           </DialogHeader>
           <div className="space-y-5 py-2">

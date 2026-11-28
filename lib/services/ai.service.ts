@@ -72,6 +72,11 @@ interface CircuitConfig {
 
 interface GenerateWorkoutParams {
   clientId?: string | null;
+  /**
+   * The caller's org. When present, `clientId`'s profile (PHI) is only
+   * loaded if the client belongs to this org — see loadPromptClient.
+   */
+  callerOrgId?: string | null;
   programGoals?: string[];         // replaces focusAreas at the form level
   focusAreas?: string[];           // keep for backward compat (brief upload flow still uses it)
   availableEquipment?: string[];   // filters exercise pool to matching gear + bodyweight
@@ -689,18 +694,36 @@ function sortAndReindex(exercises: GeneratedExercise[]): GeneratedExercise[] {
   return sorted
 }
 
+/**
+ * The client whose profile (PHI) seeds the prompt. Callers that resolve the
+ * client from untrusted input pass `callerOrgId`: the profile then loads only
+ * for a client of that org, and never for an org-less caller.
+ */
+async function loadPromptClient(
+  clientId: string | null | undefined,
+  callerOrgId: string | null | undefined
+) {
+  if (!clientId) return null
+  if (callerOrgId !== undefined) {
+    if (!callerOrgId) return null
+    return prisma.user.findFirst({
+      where: { id: clientId, clerkOrgId: callerOrgId },
+      include: { clientProfile: true },
+    })
+  }
+  return prisma.user.findUnique({
+    where: { id: clientId },
+    include: { clientProfile: true },
+  })
+}
+
 export async function generateWorkoutPlan(
   params: GenerateWorkoutParams
 ): Promise<GeneratedPlan> {
   const uniqueWeekdayIndices = resolveTrainingDayIndices(params.preferredWeekdays, params.daysPerWeek)
   const scheduleLabel = uniqueWeekdayIndices.map(i => INDEX_TO_WEEKDAY[i]).join(', ')
 
-  const client = params.clientId
-    ? await prisma.user.findUnique({
-        where: { id: params.clientId },
-        include: { clientProfile: true },
-      })
-    : null
+  const client = await loadPromptClient(params.clientId, params.callerOrgId)
   const profile = client?.clientProfile ?? null
 
   const clientLimitations = profile?.limitations
@@ -1746,12 +1769,7 @@ Respond with valid JSON only. No markdown, no explanation.`
 export async function generateClinicalPlan(
   params: ClinicalPlanParams
 ): Promise<ClinicalPlan> {
-  const client = params.clientId
-    ? await prisma.user.findUnique({
-        where: { id: params.clientId },
-        include: { clientProfile: true },
-      })
-    : null
+  const client = await loadPromptClient(params.clientId, params.callerOrgId)
 
   const profile = client?.clientProfile ?? null
   const programMode = params.programMode ?? determineProgramMode(profile)

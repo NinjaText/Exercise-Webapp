@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { escapeRegExp } from "@/lib/utils/regex";
 import type { PlanStatus, Prisma } from "@prisma/client";
 
 // Canonical implementation lives in lib/utils so client components can use it
@@ -144,7 +145,12 @@ function setFields(s: SetInput) {
   };
 }
 
-async function insertWorkoutTree(programId: string, workouts: CreateProgramInput["workouts"]) {
+// `db` lets createProgram run the shell + tree inside one transaction.
+async function insertWorkoutTree(
+  programId: string,
+  workouts: CreateProgramInput["workouts"],
+  db: Prisma.TransactionClient | typeof prisma = prisma
+) {
   const workoutRows: Prisma.WorkoutCreateManyInput[] = [];
   const blockRows: Prisma.WorkoutBlockV2CreateManyInput[] = [];
   const exerciseRows: Prisma.BlockExerciseV2CreateManyInput[] = [];
@@ -166,10 +172,10 @@ async function insertWorkoutTree(programId: string, workouts: CreateProgramInput
     }
   }
 
-  if (workoutRows.length) await prisma.workout.createMany({ data: workoutRows });
-  if (blockRows.length) await prisma.workoutBlockV2.createMany({ data: blockRows });
-  if (exerciseRows.length) await prisma.blockExerciseV2.createMany({ data: exerciseRows });
-  if (setRows.length) await prisma.exerciseSet.createMany({ data: setRows });
+  if (workoutRows.length) await db.workout.createMany({ data: workoutRows });
+  if (blockRows.length) await db.workoutBlockV2.createMany({ data: blockRows });
+  if (exerciseRows.length) await db.blockExerciseV2.createMany({ data: exerciseRows });
+  if (setRows.length) await db.exerciseSet.createMany({ data: setRows });
 }
 
 /**
@@ -347,21 +353,27 @@ export async function createProgram(
   const { workouts, startDate, organizationIds, ...rest } = data;
   void organizationIds;
 
-  const program = await prisma.program.create({
-    data: {
-      ...rest,
-      trainerId,
-      // Must be written explicitly (not omitted) — Prisma's MongoDB filters
-      // for `clientId: null` only match documents where the field is
-      // present and null, not documents where it's absent. Omitting it here
-      // makes the program invisible to both the "Assigned" and "Library"
-      // tab queries in getPrograms.
-      clientId: null,
-      startDate: startDate ? new Date(startDate) : undefined,
-    },
+  // Shell + workout tree in one transaction, so a failed bulk insert can't
+  // leave an empty program behind. Mongo transactions need a replica set —
+  // Atlas and the local dev DB (rs0) both are, and the calendar/workout
+  // editor actions already rely on $transaction.
+  const program = await prisma.$transaction(async (tx) => {
+    const created = await tx.program.create({
+      data: {
+        ...rest,
+        trainerId,
+        // Must be written explicitly (not omitted) — Prisma's MongoDB filters
+        // for `clientId: null` only match documents where the field is
+        // present and null, not documents where it's absent. Omitting it here
+        // makes the program invisible to both the "Assigned" and "Library"
+        // tab queries in getPrograms.
+        clientId: null,
+        startDate: startDate ? new Date(startDate) : undefined,
+      },
+    });
+    await insertWorkoutTree(created.id, workouts, tx);
+    return created;
   });
-
-  await insertWorkoutTree(program.id, workouts);
 
   const full = await prisma.program.findUnique({
     where: { id: program.id },
@@ -408,10 +420,10 @@ export async function getPrograms(
     }),
     ...(filters.search && {
       OR: [
-        { name: { contains: filters.search, mode: "insensitive" as const } },
+        { name: { contains: escapeRegExp(filters.search), mode: "insensitive" as const } },
         {
           workouts: {
-            some: { name: { contains: filters.search, mode: "insensitive" as const } },
+            some: { name: { contains: escapeRegExp(filters.search), mode: "insensitive" as const } },
           },
         },
       ],
@@ -666,10 +678,20 @@ function mapWorkoutsForCopy(workouts: ProgramWithDetails["workouts"]) {
   }));
 }
 
+export interface DuplicateProgramOptions {
+  /**
+   * Keep the source's name instead of "<name> (Copy)". Every assignment path
+   * clones the template and must pass this — the "(Copy)" suffix is trainer
+   * bookkeeping for an explicit Duplicate and should never reach a client.
+   */
+  keepName?: boolean;
+}
+
 export async function duplicateProgram(
   id: string,
   trainerId: string,
-  asTemplate = false
+  asTemplate = false,
+  options: DuplicateProgramOptions = {}
 ) {
   const source = await getProgramById(id);
   if (!source) throw new Error("Program not found");
@@ -679,7 +701,7 @@ export async function duplicateProgram(
   }
 
   return createProgram(trainerId, {
-    name: `${source.name} (Copy)`,
+    name: options.keepName ? source.name : `${source.name} (Copy)`,
     description: source.description,
     isTemplate: asTemplate,
     sourceTemplateId: source.id,
@@ -739,27 +761,32 @@ export async function assignProgram(
   clientId: string,
   startDate: Date
 ) {
-  // Narrow select: only pull the workout fields needed to compute session dates
-  const program = await prisma.program.update({
-    where: { id: programId },
-    data: { clientId, startDate, status: "ACTIVE" },
-    select: {
-      id: true,
-      workouts: { select: { id: true, dayIndex: true, weekIndex: true } },
-    },
-  });
-
-  if (program.workouts.length > 0) {
-    await prisma.workoutSessionV2.createMany({
-      data: program.workouts.map((w) => {
-        const d = new Date(startDate);
-        d.setDate(d.getDate() + w.weekIndex * 7 + w.dayIndex);
-        return { workoutId: w.id, clientId, scheduledDate: d, status: "SCHEDULED" as const };
-      }),
+  // One transaction: a program attached to a client with no sessions (or
+  // sessions for a program that never attached) would show as assigned with
+  // nothing on the calendar.
+  return prisma.$transaction(async (tx) => {
+    // Narrow select: only pull the workout fields needed to compute session dates
+    const program = await tx.program.update({
+      where: { id: programId },
+      data: { clientId, startDate, status: "ACTIVE" },
+      select: {
+        id: true,
+        workouts: { select: { id: true, dayIndex: true, weekIndex: true } },
+      },
     });
-  }
 
-  return program;
+    if (program.workouts.length > 0) {
+      await tx.workoutSessionV2.createMany({
+        data: program.workouts.map((w) => {
+          const d = new Date(startDate);
+          d.setDate(d.getDate() + w.weekIndex * 7 + w.dayIndex);
+          return { workoutId: w.id, clientId, scheduledDate: d, status: "SCHEDULED" as const };
+        }),
+      });
+    }
+
+    return program;
+  });
 }
 
 /**
@@ -930,10 +957,12 @@ export async function getGlobalPrograms(clerkOrgId?: string) {
 
   // Trainer-shared programs are ownerless Universal copies (see
   // shareProgramToUniversal), so the sharing trainer sees theirs here too.
+  // The clientId guard keeps legacy in-place public programs that were later
+  // assigned (and client copies that inherited the flag) out of Universal.
   return prisma.program.findMany({
     where: {
       status: { not: "ARCHIVED" },
-      OR: [adminCuratedBranch, { isPublic: true }],
+      OR: [adminCuratedBranch, { isPublic: true, ...nullOrUnset("clientId") }],
     },
     include: programListInclude,
     orderBy: { updatedAt: "desc" },

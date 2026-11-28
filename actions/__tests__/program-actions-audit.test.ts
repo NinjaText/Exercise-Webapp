@@ -5,7 +5,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     organization: { findFirst: vi.fn() },
     user: { findUnique: vi.fn() },
-    program: { findUnique: vi.fn() },
+    program: { findUnique: vi.fn(), findMany: vi.fn() },
     exercise: { findMany: vi.fn() },
   },
 }))
@@ -36,6 +36,7 @@ vi.mock('@/lib/services/program.service', () => ({
 vi.mock('@/lib/services/client.service', () => ({ getClientIdsForTrainer: vi.fn() }))
 vi.mock('@/lib/services/audit-log.service', () => ({
   logAudit: vi.fn(),
+  logUserAudit: vi.fn(),
   diffFields: (before: any, after: any, keys: string[]) => {
     const b: any = {}, a: any = {}
     let changed = false
@@ -49,6 +50,10 @@ vi.mock('@/lib/services/audit-log.service', () => ({
     PROGRAM_DELETED: 'PROGRAM_DELETED',
     PROGRAM_HARD_DELETED: 'PROGRAM_HARD_DELETED',
     PROGRAM_SHARED_TO_UNIVERSAL: 'PROGRAM_SHARED_TO_UNIVERSAL',
+    PROGRAM_ASSIGNED: 'PROGRAM_ASSIGNED',
+    PROGRAM_DUPLICATED: 'PROGRAM_DUPLICATED',
+    PROGRAM_RESTORED: 'PROGRAM_RESTORED',
+    PROGRAM_AI_GENERATED: 'PROGRAM_AI_GENERATED',
   },
 }))
 
@@ -67,6 +72,7 @@ import {
   shareProgramToUniversalAction,
   generateProgramAction,
   saveGeneratedProgramAction,
+  getAssignableProgramsAction,
 } from '../program-actions'
 
 const mockUserFindUnique = vi.mocked(prisma.user.findUnique)
@@ -179,7 +185,7 @@ describe('assignProgramAction', () => {
       startDate: '2026-08-01T00:00:00.000Z',
     })
 
-    expect(mockDuplicateProgram).toHaveBeenCalledWith('template_1', 'trainer_1', false)
+    expect(mockDuplicateProgram).toHaveBeenCalledWith('template_1', 'trainer_1', false, { keepName: true })
     expect(mockAssignProgram).toHaveBeenCalledWith(
       'copy_1',
       'client_1',
@@ -369,5 +375,27 @@ describe('saveGeneratedProgramAction', () => {
     })
 
     expect(result).toEqual({ success: false, error: 'Forbidden' })
+  })
+})
+
+describe('getAssignableProgramsAction', () => {
+  it('lists only the trainer\'s non-archived templates (no client copies, no archived programs)', async () => {
+    const mockFindMany = vi.mocked(prisma.program.findMany)
+    mockFindMany.mockResolvedValue([
+      { id: 'p1', name: 'Knee Rehab', schedulingType: null, tags: [], durationWeeks: 4, daysPerWeek: 3, bodyAreas: [], goals: [], activities: [], level: null, updatedAt: new Date() },
+      { id: 'p2', name: 'Ad hoc', schedulingType: null, tags: ['ad-hoc'], durationWeeks: null, daysPerWeek: null, bodyAreas: [], goals: [], activities: [], level: null, updatedAt: new Date() },
+    ] as never)
+
+    const result = await getAssignableProgramsAction()
+
+    expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        trainerId: 'trainer_1',
+        status: { not: 'ARCHIVED' },
+        OR: [{ clientId: null }, { clientId: { isSet: false } }],
+      }),
+    }))
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.map((p) => p.id)).toEqual(['p1'])
   })
 })

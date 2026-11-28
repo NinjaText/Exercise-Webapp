@@ -38,6 +38,8 @@ interface Props {
   response: ResponseData;
   questions: Question[];
   answers: Record<string, unknown>;
+  /** The trainer edits coach notes; the client reads their own submission. */
+  viewer?: "trainer" | "client";
 }
 
 // ─── Answer renderer ──────────────────────────────────────────────────────────
@@ -113,7 +115,8 @@ function frequencyLabel(frequency: string): string {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function ReviewClient({ response, questions, answers }: Props) {
+export function ReviewClient({ response, questions, answers, viewer = "trainer" }: Props) {
+  const isClient = viewer === "client";
   const router = useRouter();
   const [notes, setNotes] = useState(response.coachNotes);
   const [savingNotes, setSavingNotes] = useState(false);
@@ -161,19 +164,26 @@ export function ReviewClient({ response, questions, answers }: Props) {
       <PageHeader
         title={response.templateName}
         back={{ label: "Back to check-ins", href: "/check-ins" }}
-        breadcrumb={[{ label: "Check-ins", href: "/check-ins" }, { label: response.clientName }]}
+        breadcrumb={[
+          { label: "Check-ins", href: "/check-ins" },
+          { label: isClient ? "Your response" : response.clientName },
+        ]}
         meta={
           <>
             <StatusBadge status={response.frequency} label={frequencyLabel(response.frequency)} role="info" dot={false} />
             {isReviewed ? (
-              <StatusBadge status="reviewed" label="Reviewed" role="success" />
+              <StatusBadge status="reviewed" label={isClient ? "Reviewed by your trainer" : "Reviewed"} role="success" />
+            ) : isClient ? (
+              <StatusBadge status="awaiting-review" label="Awaiting review" role="neutral" />
             ) : (
               <StatusBadge status="needs-review" label="Needs Review" role="warning" />
             )}
-            <span className="flex items-center gap-1.5">
-              <User className="size-3.5" aria-hidden />
-              {response.clientName}
-            </span>
+            {!isClient && (
+              <span className="flex items-center gap-1.5">
+                <User className="size-3.5" aria-hidden />
+                {response.clientName}
+              </span>
+            )}
             <span>Submitted {formatDateTime(response.submittedAt)}</span>
           </>
         }
@@ -198,7 +208,14 @@ export function ReviewClient({ response, questions, answers }: Props) {
         </ol>
       </SectionCard>
 
-      {/* Coach notes */}
+      {/* Coach notes: read-only for the client, who only sees them once written. */}
+      {isClient ? (
+        response.coachNotes.trim() && (
+          <SectionCard title="Notes from your trainer">
+            <p className="whitespace-pre-wrap text-body text-foreground">{response.coachNotes}</p>
+          </SectionCard>
+        )
+      ) : (
       <SectionCard title="Coach Notes">
         <div className="flex flex-col gap-4">
           <Textarea
@@ -222,6 +239,7 @@ export function ReviewClient({ response, questions, answers }: Props) {
           </div>
         </div>
       </SectionCard>
+      )}
     </PageShell>
   );
 }

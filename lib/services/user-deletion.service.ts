@@ -158,6 +158,13 @@ export async function deleteUserData(userId: string): Promise<void> {
     await prisma.sessionFeedback.deleteMany({ where: { sessionId: { in: v2SessionIds } } });
   }
   await prisma.workoutSessionV2.deleteMany({ where: { clientId: userId } });
+  // The client's assigned program copies (every assignment clones the
+  // template, see duplicateProgram). `Program.client` is an optional relation,
+  // so without this the user delete would just null `clientId` and each copy
+  // would resurface in the trainer's library as a template. Their workout
+  // tree cascades (Workout → blocks → exercises → sets); the sessions were
+  // removed just above.
+  await prisma.program.deleteMany({ where: { clientId: userId } });
   if (v1SessionIds.length) await prisma.sessionExercise.deleteMany({ where: { sessionId: { in: v1SessionIds } } });
   await prisma.workoutSession.deleteMany({ where: { clientId: userId } });
   await prisma.exerciseFeedback.deleteMany({ where: { clientId: userId } });

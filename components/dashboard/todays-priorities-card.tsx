@@ -17,7 +17,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ROLE_CLASSES, statusRole } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
-import { dismissPrioritiesAction } from "@/actions/dismiss-insight-action";
+import { dismissPrioritiesAction, restorePrioritiesAction } from "@/actions/dismiss-insight-action";
+import { callAction } from "@/lib/utils/call-action";
 import type { AlertKind, AlertSeverity, PriorityAlert } from "@/lib/services/dashboard-insights.service";
 
 const severityLabel: Record<AlertSeverity, string> = {
@@ -74,21 +75,41 @@ export function TodaysPrioritiesCard({ priorities: allPriorities, expandSignal =
     [allPriorities, clearedKeys]
   );
 
+  function unhide(keys: string[]) {
+    setClearedKeys((prev) => {
+      const next = new Set(prev);
+      keys.forEach((key) => next.delete(key));
+      return next;
+    });
+  }
+
   function clearAlerts(alerts: PriorityAlert[]) {
     const keys = alerts.map(alertKey);
+    const items = alerts.map(({ clientId, kind }) => ({ clientId, kind }));
     setClearedKeys((prev) => new Set([...prev, ...keys]));
     startClearing(async () => {
-      const result = await dismissPrioritiesAction(
-        alerts.map(({ clientId, kind }) => ({ clientId, kind }))
-      );
+      const result = await callAction(() => dismissPrioritiesAction(items));
       if (result.success) {
         router.refresh();
-      } else {
-        setClearedKeys((prev) => {
-          const next = new Set(prev);
-          keys.forEach((key) => next.delete(key));
-          return next;
+        // Clearing is one click, so it gets one click back.
+        toast.success(alerts.length === 1 ? "Priority cleared" : `${alerts.length} priorities cleared`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              startClearing(async () => {
+                const restored = await callAction(() => restorePrioritiesAction(items));
+                if (restored.success) {
+                  unhide(keys);
+                  router.refresh();
+                } else {
+                  toast.error(restored.error);
+                }
+              });
+            },
+          },
         });
+      } else {
+        unhide(keys);
         toast.error(result.error);
       }
     });
@@ -177,22 +198,14 @@ export function TodaysPrioritiesCard({ priorities: allPriorities, expandSignal =
                           )}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-label text-foreground">{alert.clientName}</p>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
-                              aria-label={`Clear: ${alert.message}`}
-                              title="Clear"
-                              onClick={() => clearAlerts([alert])}
-                            >
-                              <X />
-                            </Button>
-                          </div>
+                          <p className="truncate text-label text-foreground">{alert.clientName}</p>
                           <p className="mt-0.5 text-body text-muted-foreground">{alert.message}</p>
                           <p className="mt-0.5 text-caption">{alert.reason}</p>
-                          <div className="mt-3 flex flex-wrap gap-2">
+                          {/* Clear lives with the other actions, not in the top-right
+                              corner: there it landed exactly where the next group's
+                              chevron had been before this group expanded, so the
+                              second click of "expand" dismissed an item instead. */}
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
                             {ACTIONS_BY_KIND[alert.kind].map((actionKey) => {
                               const action = ACTION_CONFIG[actionKey];
                               return (
@@ -206,6 +219,16 @@ export function TodaysPrioritiesCard({ priorities: allPriorities, expandSignal =
                                 </Button>
                               );
                             })}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-muted-foreground"
+                              aria-label={`Clear: ${alert.message}`}
+                              onClick={() => clearAlerts([alert])}
+                            >
+                              <X />
+                              Clear
+                            </Button>
                           </div>
                         </div>
                       </div>

@@ -72,7 +72,7 @@ export default async function AdminExercisesPage({ searchParams }: PageProps) {
         secondaryActions={
           <>
             <Button asChild variant="outline">
-              <Link href="/exercises/bulk-import">
+              <Link href="/admin/exercises/bulk-import">
                 <UploadCloud className="mr-2 h-4 w-4" />
                 Bulk Import
               </Link>

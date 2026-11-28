@@ -159,7 +159,7 @@ export async function assignAdminProgramAction(input: {
   clientId: string;
   startDate?: string | null;
 }) {
-  await requireSuperAdmin();
+  const admin = await requireSuperAdmin();
 
   const parsed = assignProgramSchema.safeParse(input);
   if (!parsed.success) {
@@ -168,7 +168,7 @@ export async function assignAdminProgramAction(input: {
 
   const existing = await prisma.program.findUnique({
     where: { id: parsed.data.programId },
-    select: { isGlobal: true, trainerId: true, schedulingType: true },
+    select: { isGlobal: true, trainerId: true, schedulingType: true, name: true },
   });
   if (!existing) {
     return { success: false as const, error: "Program not found" };
@@ -183,6 +183,22 @@ export async function assignAdminProgramAction(input: {
     return { success: false as const, error: "Program has no owning trainer" };
   }
 
+  // The client must be a real CLIENT in the owning trainer's org — the id is
+  // caller input, and assignProgram would otherwise attach a copy to any user.
+  const [client, owner] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: parsed.data.clientId },
+      select: { role: true, clerkOrgId: true, isActive: true },
+    }),
+    prisma.user.findUnique({ where: { id: existing.trainerId }, select: { clerkOrgId: true } }),
+  ]);
+  if (!client || client.role !== "CLIENT" || client.isActive === false) {
+    return { success: false as const, error: "Client not found" };
+  }
+  if (!owner?.clerkOrgId || client.clerkOrgId !== owner.clerkOrgId) {
+    return { success: false as const, error: "Client is not in this program's organization" };
+  }
+
   // assignProgramSchema can't know the program's type, so the "is a start date
   // required" rule lives here: Scheduled programs need one, on-demand
   // Resources have no schedule at all.
@@ -194,18 +210,45 @@ export async function assignAdminProgramAction(input: {
   try {
     // Never mutate the source program in place — clone it so the original
     // (which may be a reusable template) stays assignable to other clients.
+    // keepName: the client sees the program's real name, not "<name> (Copy)".
     const copy = await programService.duplicateProgram(
       parsed.data.programId,
       existing.trainerId,
-      false
+      false,
+      { keepName: true }
     );
-    const result = isOnDemand
-      ? await programService.assignOnDemandProgram(copy.id, parsed.data.clientId)
-      : await programService.assignProgram(
-          copy.id,
-          parsed.data.clientId,
-          new Date(parsed.data.startDate!)
-        );
+    let result;
+    try {
+      result = isOnDemand
+        ? await programService.assignOnDemandProgram(copy.id, parsed.data.clientId)
+        : await programService.assignProgram(
+            copy.id,
+            parsed.data.clientId,
+            new Date(parsed.data.startDate!)
+          );
+    } catch (error) {
+      // Don't leave an unassigned clone in the trainer's library when the attach fails.
+      await prisma.program.delete({ where: { id: copy.id } }).catch((cleanupError) => {
+        console.error("Failed to delete orphaned program copy", copy.id, cleanupError);
+      });
+      throw error;
+    }
+    await logAudit({
+      actorId: admin.id,
+      actorType: "SUPER_ADMIN",
+      actorName: `${admin.firstName} ${admin.lastName}`,
+      action: AUDIT_ACTIONS.PROGRAM_ASSIGNED,
+      targetType: "Program",
+      targetId: copy.id,
+      targetLabel: existing.name,
+      orgId: null,
+      metadata: {
+        clientId: parsed.data.clientId,
+        sourceProgramId: parsed.data.programId,
+        trainerId: existing.trainerId,
+        startDate: isOnDemand ? null : parsed.data.startDate,
+      },
+    });
     revalidatePath("/admin/programs");
     revalidatePath(`/admin/programs/${parsed.data.programId}`);
     revalidatePath(`/clients/${parsed.data.clientId}`);

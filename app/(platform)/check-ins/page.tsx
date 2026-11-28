@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { formatDate, formatDateTime } from "@/lib/utils/formatting";
 import { AssignCheckInDialog } from "@/components/check-ins/assign-checkin-dialog";
+import { TemplateCardMenu } from "@/components/check-ins/template-card-menu";
 import { getClientsForTrainer } from "@/lib/services/client.service";
 
 // ─── Frequency label helper ──────────────────────────────────────────────────
@@ -84,13 +85,21 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
                         </p>
                       )}
                     </div>
-                    <StatusBadge
-                      status={t.frequency}
-                      label={frequencyLabel(t.frequency)}
-                      role="neutral"
-                      dot={false}
-                      size="sm"
-                    />
+                    <div className="flex shrink-0 items-center gap-1">
+                      <StatusBadge
+                        status={t.frequency}
+                        label={frequencyLabel(t.frequency)}
+                        role="neutral"
+                        dot={false}
+                        size="sm"
+                      />
+                      <TemplateCardMenu
+                        templateId={t.id}
+                        templateName={t.name}
+                        assignmentCount={t.assignmentCount}
+                        responseCount={t.responseCount}
+                      />
+                    </div>
                   </div>
 
                   <dl className="mt-auto grid grid-cols-3 gap-2 rounded-lg bg-surface-muted px-3 py-2.5">
@@ -106,12 +115,15 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
                     ))}
                   </dl>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <AssignCheckInDialog
                       templateId={t.id}
                       templateName={t.name}
                       clients={clientList}
                     />
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/check-ins/templates/${t.id}/edit`}>Edit</Link>
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -192,9 +204,10 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
 // ─── Client view ────────────────────────────────────────────────────────────
 
 async function ClientView({ clientId }: { clientId: string }) {
-  const [pending, allAssignments] = await Promise.all([
+  const [pending, allAssignments, history] = await Promise.all([
     checkinService.getPendingCheckInsForClient(clientId),
     checkinService.getCheckInAssignmentsForClient(clientId),
+    checkinService.getResponsesForClient(clientId),
   ]);
 
   const pendingIds = new Set(pending.map((p) => p.id));
@@ -250,7 +263,12 @@ async function ClientView({ clientId }: { clientId: string }) {
 
       {/* ── All assignments (upcoming) ── */}
       {allAssignments.length > 0 && (
-        <SectionCard title="All Check-ins" icon={ClipboardList} contentClassName="px-0 pb-0">
+        <SectionCard
+          title="All Check-ins"
+          icon={ClipboardList}
+          description="You can send an update any time — you don't have to wait for the due date."
+          contentClassName="px-0 pb-0"
+        >
           {upcoming.length === 0 ? (
             <p className="border-t border-border px-5 py-4 text-body text-muted-foreground">
               Every check-in you have is due now.
@@ -260,7 +278,7 @@ async function ClientView({ clientId }: { clientId: string }) {
               {upcoming.map((assignment) => {
                 const lastResponse = assignment.responses[0];
                 return (
-                  <li key={assignment.id} className={LIST_ROW}>
+                  <li key={assignment.id} className={`${LIST_ROW} flex-wrap sm:flex-nowrap`}>
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground">
                       <ClipboardList className="size-4" aria-hidden />
                     </div>
@@ -272,11 +290,51 @@ async function ClientView({ clientId }: { clientId: string }) {
                         {" "}&middot; Next due {formatDate(assignment.nextDueDate)}
                       </p>
                     </div>
+                    <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" asChild>
+                      <Link href={`/check-ins/${assignment.id}/respond`}>Respond early</Link>
+                    </Button>
                   </li>
                 );
               })}
             </ul>
           )}
+        </SectionCard>
+      )}
+
+      {/* ── Past responses ── */}
+      {history.length > 0 && (
+        <SectionCard
+          title="Your Responses"
+          icon={MessageSquare}
+          count={history.length}
+          contentClassName="px-0 pb-0"
+        >
+          <ul className="divide-y divide-border border-t border-border">
+            {history.map((r) => (
+              <li key={r.id} className={LIST_ROW}>
+                <div
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
+                    r.isReviewed ? "bg-success-soft text-success-foreground" : "bg-surface-muted text-muted-foreground"
+                  }`}
+                >
+                  <CheckCircle2 className="size-4" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-label text-foreground">{r.assignment.template.name}</p>
+                  <p className="mt-0.5 truncate text-caption">
+                    Submitted {formatDateTime(r.submittedAt)}
+                    {r.isReviewed && <> &middot; Reviewed by your trainer</>}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" className="shrink-0" asChild>
+                  <Link href={`/check-ins/${r.id}`}>
+                    <Eye />
+                    View
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
         </SectionCard>
       )}
     </>

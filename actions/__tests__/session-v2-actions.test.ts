@@ -4,9 +4,9 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findUnique: vi.fn() },
-    workoutSessionV2: { findUnique: vi.fn(), update: vi.fn() },
+    workoutSessionV2: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     sessionExerciseLog: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-    setLog: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    setLog: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     blockExerciseV2: { findUnique: vi.fn() },
   },
 }))
@@ -36,18 +36,30 @@ const mockAuth = vi.mocked(auth)
 const mockUserFind = vi.mocked(prisma.user.findUnique)
 const mockSessionFind = vi.mocked(prisma.workoutSessionV2.findUnique)
 const mockSessionUpdate = vi.mocked(prisma.workoutSessionV2.update)
+const mockSessionUpdateMany = vi.mocked(prisma.workoutSessionV2.updateMany)
 const mockExerciseLogFind = vi.mocked(prisma.sessionExerciseLog.findFirst)
 const mockExerciseLogCreate = vi.mocked(prisma.sessionExerciseLog.create)
 const mockExerciseLogUpdate = vi.mocked(prisma.sessionExerciseLog.update)
 const mockSetLogFind = vi.mocked(prisma.setLog.findFirst)
+const mockSetLogFindMany = vi.mocked(prisma.setLog.findMany)
 const mockSetLogCreate = vi.mocked(prisma.setLog.create)
 const mockBlockExerciseFind = vi.mocked(prisma.blockExerciseV2.findUnique)
 
 const dbClient = { id: 'client_1', clerkId: 'clerk_1', firstName: 'Jane', lastName: 'Doe', role: 'CLIENT' }
 
+/** A normal block with three prescribed sets. */
+const threeSetBlockExercise = {
+  orderIndex: 0,
+  activityType: 'STRENGTH',
+  sets: [{ id: 's1' }, { id: 's2' }, { id: 's3' }],
+  block: { type: 'NORMAL', rounds: 1 },
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
+  mockSessionUpdateMany.mockResolvedValue({ count: 1 } as never)
+  mockSetLogFindMany.mockResolvedValue([] as never)
 })
 
 afterEach(() => {
@@ -60,15 +72,15 @@ describe('completeSessionV2Action', () => {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue(dbClient as never)
     mockSessionFind
-      .mockResolvedValueOnce({ scheduledDate: new Date('2026-08-20T00:00:00.000Z') } as never)
+      .mockResolvedValueOnce({ status: 'IN_PROGRESS', scheduledDate: new Date('2026-08-20T00:00:00.000Z') } as never)
       .mockResolvedValue(null as never)
-    mockSessionUpdate.mockResolvedValue({} as never)
 
     const result = await completeSessionV2Action('session_1', 7, 'felt good')
 
     expect(result.success).toBe(true)
-    expect(mockSessionUpdate).toHaveBeenCalledWith({
-      where: { id: 'session_1', clientId: 'client_1' },
+    // Atomic claim: only a not-yet-completed row is flipped.
+    expect(mockSessionUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'session_1', clientId: 'client_1', status: { not: 'COMPLETED' } },
       data: {
         status: 'COMPLETED',
         completedAt: new Date('2026-08-20T15:00:00.000Z'),
@@ -84,14 +96,13 @@ describe('completeSessionV2Action', () => {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue(dbClient as never)
     mockSessionFind
-      .mockResolvedValueOnce({ scheduledDate: new Date('2026-08-20T00:00:00.000Z') } as never)
+      .mockResolvedValueOnce({ status: 'IN_PROGRESS', scheduledDate: new Date('2026-08-20T00:00:00.000Z') } as never)
       .mockResolvedValue(null as never)
-    mockSessionUpdate.mockResolvedValue({} as never)
 
     await completeSessionV2Action('session_1')
 
-    expect(mockSessionUpdate).toHaveBeenCalledWith({
-      where: { id: 'session_1', clientId: 'client_1' },
+    expect(mockSessionUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'session_1', clientId: 'client_1', status: { not: 'COMPLETED' } },
       data: expect.objectContaining({ scheduleVariance: 'EARLY' }),
     })
   })
@@ -104,7 +115,48 @@ describe('completeSessionV2Action', () => {
     const result = await completeSessionV2Action('missing_session')
 
     expect(result.success).toBe(false)
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled()
+  })
+
+  it('is idempotent: an already-completed session is left untouched and reported as such', async () => {
+    // Regression: re-finishing used to overwrite completedAt (keeping the old
+    // startedAt), inflating "minutes exercised" by days, and re-notified the trainer.
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue(dbClient as never)
+    mockSessionFind.mockResolvedValue({
+      status: 'COMPLETED',
+      scheduledDate: new Date('2026-08-20T00:00:00.000Z'),
+      startedAt: new Date('2026-08-20T10:00:00.000Z'),
+    } as never)
+
+    const result = await completeSessionV2Action('session_1', 5)
+
+    expect(result).toEqual({ success: true, alreadyCompleted: true })
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled()
     expect(mockSessionUpdate).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('stores the tracker-reported duration, rounded and capped at a day', async () => {
+    vi.setSystemTime(new Date('2026-08-20T15:00:00.000Z'))
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue(dbClient as never)
+    mockSessionFind
+      .mockResolvedValue({ status: 'IN_PROGRESS', scheduledDate: new Date('2026-08-20T00:00:00.000Z') } as never)
+
+    await completeSessionV2Action('session_1', 5, undefined, 4.4)
+    expect(mockSessionUpdateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ durationMinutes: 4 }) })
+    )
+
+    await completeSessionV2Action('session_1', 5, undefined, 99_999)
+    expect(mockSessionUpdateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ durationMinutes: 24 * 60 }) })
+    )
+
+    await completeSessionV2Action('session_1', 5, undefined, Number.NaN)
+    const last = mockSessionUpdateMany.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> }
+    expect('durationMinutes' in last.data).toBe(false)
   })
 
   it('stamps ON_TIME against a rescheduled session\'s CURRENT scheduledDate, not its original', async () => {
@@ -119,14 +171,13 @@ describe('completeSessionV2Action', () => {
     mockSessionFind
       // scheduledDate reflects the NEW date after a reschedule away from an
       // original of 2026-08-20 (originalScheduledDate is irrelevant here).
-      .mockResolvedValueOnce({ scheduledDate: new Date('2026-08-24T00:00:00.000Z') } as never)
+      .mockResolvedValueOnce({ status: 'IN_PROGRESS', scheduledDate: new Date('2026-08-24T00:00:00.000Z') } as never)
       .mockResolvedValue(null as never)
-    mockSessionUpdate.mockResolvedValue({} as never)
 
     await completeSessionV2Action('session_1')
 
-    expect(mockSessionUpdate).toHaveBeenCalledWith({
-      where: { id: 'session_1', clientId: 'client_1' },
+    expect(mockSessionUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'session_1', clientId: 'client_1', status: { not: 'COMPLETED' } },
       data: expect.objectContaining({ scheduleVariance: 'ON_TIME' }),
     })
   })
@@ -144,9 +195,8 @@ describe('completeSessionV2Action coach notifications', () => {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue({ ...dbClient, clerkOrgId: 'org_1' } as never)
     mockSessionFind
-      .mockResolvedValueOnce({ scheduledDate: new Date('2026-08-20T00:00:00.000Z'), workout: { name: 'Leg Day' } } as never)
+      .mockResolvedValueOnce({ status: 'IN_PROGRESS', scheduledDate: new Date('2026-08-20T00:00:00.000Z'), workout: { name: 'Leg Day' } } as never)
       .mockResolvedValue(fullSession as never)
-    mockSessionUpdate.mockResolvedValue({} as never)
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(getOrgCapabilities({ type: orgType }))
   }
 
@@ -191,16 +241,23 @@ describe('completeSessionV2Action coach notifications', () => {
 })
 
 describe('updateSetLogV2Action', () => {
-  it('transitions a MISSED session to IN_PROGRESS with startedAt on first interaction', async () => {
+  function arrangeSetLog() {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue(dbClient as never)
-    mockSessionFind.mockResolvedValue({ id: 'session_1', status: 'MISSED' } as never)
+    mockSessionFind.mockResolvedValue({ id: 'session_1', status: 'IN_PROGRESS' } as never)
     mockSessionUpdate.mockResolvedValue({} as never)
-    mockExerciseLogFind.mockResolvedValue(null as never)
-    mockBlockExerciseFind.mockResolvedValue({ id: 'be_1', orderIndex: 0 } as never)
-    mockExerciseLogCreate.mockResolvedValue({ id: 'log_1' } as never)
+    mockBlockExerciseFind.mockResolvedValue(threeSetBlockExercise as never)
+    mockExerciseLogFind.mockResolvedValue({ id: 'log_1' } as never)
+    mockExerciseLogUpdate.mockResolvedValue({} as never)
     mockSetLogFind.mockResolvedValue(null as never)
     mockSetLogCreate.mockResolvedValue({ id: 'setlog_1' } as never)
+  }
+
+  it('transitions a MISSED session to IN_PROGRESS with startedAt on first interaction', async () => {
+    arrangeSetLog()
+    mockSessionFind.mockResolvedValue({ id: 'session_1', status: 'MISSED' } as never)
+    mockExerciseLogFind.mockResolvedValue(null as never)
+    mockExerciseLogCreate.mockResolvedValue({ id: 'log_1' } as never)
 
     const result = await updateSetLogV2Action('session_1', 'be_1', 0, { actualReps: 10 })
 
@@ -210,19 +267,70 @@ describe('updateSetLogV2Action', () => {
       data: { status: 'IN_PROGRESS', startedAt: expect.any(Date) },
     })
   })
+
+  it('keeps the exercise IN_PROGRESS while prescribed sets remain', async () => {
+    arrangeSetLog()
+    mockSetLogFindMany.mockResolvedValue([{ setIndex: 0, actualReps: 10 }] as never)
+
+    await updateSetLogV2Action('session_1', 'be_1', 0, { actualReps: 10 })
+
+    expect(mockExerciseLogUpdate).toHaveBeenCalledWith({
+      where: { id: 'log_1' },
+      data: { status: 'IN_PROGRESS', completedAt: null },
+    })
+  })
+
+  it('promotes the exercise to COMPLETED once every prescribed set is logged (guided mode)', async () => {
+    // Regression: guided mode only ever wrote set logs, so the exercise log
+    // stayed IN_PROGRESS and the dashboard's COMPLETED count never moved.
+    arrangeSetLog()
+    mockSetLogFindMany.mockResolvedValue([
+      { setIndex: 0, actualReps: 10 },
+      { setIndex: 1, actualReps: 10 },
+      { setIndex: 2, actualReps: 8 },
+    ] as never)
+
+    await updateSetLogV2Action('session_1', 'be_1', 2, { actualReps: 8 })
+
+    expect(mockExerciseLogUpdate).toHaveBeenCalledWith({
+      where: { id: 'log_1' },
+      data: { status: 'COMPLETED', completedAt: expect.any(Date) },
+    })
+  })
+
+  it('marks a skipped exercise SKIPPED, never COMPLETED', async () => {
+    arrangeSetLog()
+    mockSetLogFindMany.mockResolvedValue([
+      { setIndex: 0, actualReps: 0 },
+      { setIndex: 1, actualReps: 0 },
+      { setIndex: 2, actualReps: 0 },
+    ] as never)
+
+    await updateSetLogV2Action('session_1', 'be_1', 2, { actualReps: 0, notes: 'No equipment' })
+
+    expect(mockExerciseLogUpdate).toHaveBeenCalledWith({
+      where: { id: 'log_1' },
+      data: { status: 'SKIPPED', completedAt: null },
+    })
+  })
 })
 
 describe('markExerciseDoneAction', () => {
-  it('transitions a MISSED session to IN_PROGRESS with startedAt on first interaction', async () => {
+  function arrangeDone() {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue(dbClient as never)
-    mockSessionFind.mockResolvedValue({ status: 'MISSED' } as never)
+    mockSessionFind.mockResolvedValue({ status: 'IN_PROGRESS' } as never)
     mockSessionUpdate.mockResolvedValue({} as never)
-    mockBlockExerciseFind.mockResolvedValue({ id: 'be_1', orderIndex: 0 } as never)
     mockExerciseLogFind.mockResolvedValue(null as never)
     mockExerciseLogCreate.mockResolvedValue({ id: 'log_1' } as never)
     mockSetLogFind.mockResolvedValue(null as never)
     mockSetLogCreate.mockResolvedValue({ id: 'setlog_1' } as never)
+  }
+
+  it('transitions a MISSED session to IN_PROGRESS with startedAt on first interaction', async () => {
+    arrangeDone()
+    mockSessionFind.mockResolvedValue({ status: 'MISSED' } as never)
+    mockBlockExerciseFind.mockResolvedValue(threeSetBlockExercise as never)
 
     const result = await markExerciseDoneAction('session_1', 'be_1', 1, true)
 
@@ -231,6 +339,24 @@ describe('markExerciseDoneAction', () => {
       where: { id: 'session_1' },
       data: { status: 'IN_PROGRESS', startedAt: expect.any(Date) },
     })
+  })
+
+  it('writes one set log per prescribed set, ignoring the client-supplied count', async () => {
+    arrangeDone()
+    mockBlockExerciseFind.mockResolvedValue(threeSetBlockExercise as never)
+
+    await markExerciseDoneAction('session_1', 'be_1', 10_000, true)
+
+    expect(mockSetLogCreate).toHaveBeenCalledTimes(3)
+  })
+
+  it('clamps an unbounded count when the prescription is missing', async () => {
+    arrangeDone()
+    mockBlockExerciseFind.mockResolvedValue(null as never)
+
+    await markExerciseDoneAction('session_1', 'be_1', 10_000, true)
+
+    expect(mockSetLogCreate).toHaveBeenCalledTimes(50)
   })
 })
 

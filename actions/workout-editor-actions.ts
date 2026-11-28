@@ -4,6 +4,7 @@ import { activeCallerOnly } from "@/lib/auth/active-user";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { visibleExercisesWhere } from "@/lib/services/exercise.service";
 
 // ---------------------------------------------------------------------------
 // Internal: authorization helpers
@@ -232,13 +233,20 @@ export async function moveWorkoutAction(
 // ---------------------------------------------------------------------------
 
 export async function getExercisesForPickerAction() {
-  const { userId } = await auth();
+  const { userId, orgId: sessionOrgId } = await auth();
   if (!userId) {
     return { success: false as const, error: "Unauthorized", data: [] };
   }
 
+  const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
+  if (!dbUser) {
+    return { success: false as const, error: "Unauthorized", data: [] };
+  }
+
+  // UNIVERSAL plus the caller's own org — never another org's library.
+  const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
   const exercises = await prisma.exercise.findMany({
-    where: { isActive: true, isAssessment: false },
+    where: { isActive: true, isAssessment: false, ...visibleExercisesWhere(organizationOrgId) },
     select: {
       id: true,
       name: true,

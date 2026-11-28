@@ -29,6 +29,12 @@ export interface ClinicalPlan {
 
 export interface ClinicalPlanParams {
   clientId?: string | null
+  /**
+   * The caller's org. When present, `clientId`'s profile (PHI) is only
+   * loaded if the client belongs to this org — see loadPromptClient in
+   * ai.service.
+   */
+  callerOrgId?: string | null
   /** Explicit trainer override — when present, always wins over the automatic
    *  clinical-signal inference (determineProgramMode). */
   programMode?: ProgramMode

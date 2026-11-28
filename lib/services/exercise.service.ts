@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { escapeRegExp } from "@/lib/utils/regex";
 import type { Prisma } from "@prisma/client";
 import type { BodyRegion, DifficultyLevel, ExercisePhase, ExerciseSource } from "@prisma/client";
 import { extractYouTubeId, getYouTubeThumbnail } from "@/lib/utils/video";
@@ -15,6 +16,22 @@ export interface ExerciseFilters {
   source?: ExerciseSource;
   organizationId?: string;
   isAssessment?: boolean;
+  /**
+   * Library visible to one org's trainer: UNIVERSAL plus that org's own
+   * exercises (null = no org → UNIVERSAL only). Use instead of `source` when
+   * both tabs are needed at once (program editor, exercise picker).
+   */
+  visibleToOrganizationId?: string | null;
+}
+
+/** Prisma `where` for the exercises an org's trainer may see (see visibleToOrganizationId). */
+export function visibleExercisesWhere(organizationId: string | null | undefined): Prisma.ExerciseWhereInput {
+  return {
+    OR: [
+      { source: "UNIVERSAL" },
+      ...(organizationId ? [{ source: "ORGANIZATION" as const, organizationId }] : []),
+    ],
+  };
 }
 
 export async function getExercises(filters: ExerciseFilters = {}) {
@@ -22,12 +39,13 @@ export async function getExercises(filters: ExerciseFilters = {}) {
     where: {
       isActive: true,
       isAssessment: filters.isAssessment ?? false,
+      ...(filters.visibleToOrganizationId !== undefined && visibleExercisesWhere(filters.visibleToOrganizationId)),
       ...(filters.bodyRegions?.length && { bodyRegion: { hasSome: filters.bodyRegions } }),
       ...(filters.difficultyLevels?.length && { difficultyLevel: { in: filters.difficultyLevels } }),
       ...(filters.exercisePhases?.length && { exercisePhases: { hasSome: filters.exercisePhases } }),
       ...(filters.muscleGroups?.length && { musclesTargeted: { hasSome: filters.muscleGroups } }),
       ...(filters.search && {
-        name: { contains: filters.search, mode: "insensitive" as const },
+        name: { contains: escapeRegExp(filters.search), mode: "insensitive" as const },
       }),
       ...(filters.equipment?.length && {
         equipmentRequired: { hasSome: filters.equipment },
@@ -89,7 +107,7 @@ export async function getExercisesPage(
     ...(filters.exercisePhases?.length && { exercisePhases: { hasSome: filters.exercisePhases } }),
     ...(filters.muscleGroups?.length && { musclesTargeted: { hasSome: filters.muscleGroups } }),
     ...(filters.search && {
-      name: { contains: filters.search, mode: "insensitive" as const },
+      name: { contains: escapeRegExp(filters.search), mode: "insensitive" as const },
     }),
     ...(filters.equipment?.length && {
       equipmentRequired: { hasSome: filters.equipment },

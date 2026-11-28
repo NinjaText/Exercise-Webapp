@@ -2,6 +2,7 @@
 
 import { getCurrentUser } from "@/lib/current-user"
 import { prisma } from "@/lib/prisma"
+import { escapeRegExp } from "@/lib/utils/regex"
 import { auth } from "@clerk/nextjs/server"
 
 export type SearchResults = {
@@ -16,7 +17,7 @@ export async function globalSearch(query: string): Promise<SearchResults> {
   }
 
   const [user, { orgId }] = await Promise.all([getCurrentUser(), auth()])
-  const q = query.trim()
+  const q = escapeRegExp(query.trim())
   const clerkOrgId = orgId ?? user.clerkOrgId ?? undefined
 
   const [clients, programs, exercises] = await Promise.all([

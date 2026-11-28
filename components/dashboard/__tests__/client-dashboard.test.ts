@@ -4,10 +4,13 @@ vi.mock("@/actions/journal-actions", () => ({ saveTodaysReflectionEntryAction: v
 import { formatDayLabel, formatWorkoutMetaLine, countExercises } from '../client-dashboard'
 
 describe('formatDayLabel', () => {
-  it('composes "Day N: name" from a 0-indexed dayIndex', () => {
+  // dayIndex is a weekday offset, not an ordinal — "Day 5" for a Friday workout
+  // contradicted the program page's "Day 3" — so it never appears in the label.
+  it('never numbers the day from a weekday-offset dayIndex', () => {
     expect(formatDayLabel({ dayIndex: 1, name: 'Upper Body + Shoulder Stability' })).toBe(
-      'Day 2: Upper Body + Shoulder Stability'
+      'Upper Body + Shoulder Stability'
     )
+    expect(formatDayLabel({ dayIndex: 2, name: 'Lower Body' })).toBe('Lower Body')
   })
 
   it('falls back to "Workout Session" when there is no workout', () => {
@@ -16,21 +19,18 @@ describe('formatDayLabel', () => {
   })
 
   it('falls back to "Workout Session" when the workout has no name', () => {
-    expect(formatDayLabel({ dayIndex: 0, name: null })).toBe('Day 1: Workout Session')
+    expect(formatDayLabel({ dayIndex: 0, name: null })).toBe('Workout Session')
   })
 
-  it('omits the "Day N:" prefix when dayIndex is missing', () => {
+  it('returns just the name when there is no week index', () => {
     expect(formatDayLabel({ name: 'Mobility Flow' })).toBe('Mobility Flow')
   })
 
-  it('composes "Week M, Day N: name" when both weekIndex and dayIndex are present', () => {
+  it('composes "Week M: name" from a 0-indexed weekIndex', () => {
     expect(
       formatDayLabel({ weekIndex: 0, dayIndex: 1, name: 'Upper Body + Shoulder Stability' })
-    ).toBe('Week 1, Day 2: Upper Body + Shoulder Stability')
-  })
-
-  it('omits the week prefix when weekIndex is missing but dayIndex is present', () => {
-    expect(formatDayLabel({ dayIndex: 2, name: 'Lower Body' })).toBe('Day 3: Lower Body')
+    ).toBe('Week 1: Upper Body + Shoulder Stability')
+    expect(formatDayLabel({ weekIndex: 2, name: null })).toBe('Week 3: Workout Session')
   })
 })
 

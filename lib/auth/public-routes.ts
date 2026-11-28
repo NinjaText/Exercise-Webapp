@@ -15,6 +15,8 @@ export const PUBLIC_ROUTES = [
   "/pricing",
   // Audience selection behind every "Start your free trial" CTA.
   "/get-started",
+  // Crawler rules (app/robots.ts).
+  "/robots.txt",
   // Trial entry points (app/start/*): signed-out visitors are sent to sign-up
   // by the route itself, carrying the chosen plan along.
   "/start/(.*)",

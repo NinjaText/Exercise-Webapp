@@ -70,7 +70,11 @@ const columns: Column<ClubRow>[] = [
       <div className="flex flex-col">
         <span className="text-body text-foreground tabular-nums">{r.membershipPrice.status === "none" ? "Free" : priceSummary(r.membershipPrice)}</span>
         <span className="text-caption">
-          {r.coachingPrice.status === "none" ? "No coaching" : `Coaching ${priceSummary(r.coachingPrice)}`}
+          {r.coachingPrice.status === "none"
+            ? "No coaching"
+            : r.coachingPrice.status === "unavailable"
+              ? "Coaching price unavailable"
+              : `Coaching ${priceSummary(r.coachingPrice)}`}
         </span>
       </div>
     ),

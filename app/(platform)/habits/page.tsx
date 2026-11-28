@@ -10,20 +10,24 @@ import { SectionCard } from "@/components/shared/section-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card } from "@/components/ui/card";
 import { CalendarDays, Sparkles, Target } from "lucide-react";
+import { getViewerToday } from "@/lib/utils/viewer-day.server";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+//
+// "Today" is the viewer's LOCAL calendar day as a UTC-anchored Date
+// (getViewerToday), so every date below reads UTC components on purpose.
 
-function getTodayLabel(): string {
-  return new Date().toLocaleDateString("en-US", {
+function getTodayLabel(today: Date): string {
+  return today.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
-/** Returns the Monday of the current week (UTC midnight). */
-function getWeekMonday(): Date {
-  const today = new Date();
+/** Returns the Monday of the week containing `today` (UTC midnight). */
+function getWeekMonday(today: Date): Date {
   const day = today.getUTCDay();
   const diff = (day + 6) % 7;
   return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - diff));
@@ -33,21 +37,22 @@ function getWeekMonday(): Date {
 
 export default async function HabitsPage() {
   const user = await getCurrentUser();
+  const today = await getViewerToday();
 
   if (user.role === "TRAINER") {
-    return <TrainerHabitsView trainerId={user.id} />;
+    return <TrainerHabitsView trainerId={user.id} today={today} />;
   }
 
-  return <ClientHabitsView clientId={user.id} />;
+  return <ClientHabitsView clientId={user.id} today={today} />;
 }
 
 // ─── Client View ─────────────────────────────────────────────────────────────
 
-async function ClientHabitsView({ clientId }: { clientId: string }) {
-  const weekMonday = getWeekMonday();
+async function ClientHabitsView({ clientId, today }: { clientId: string; today: Date }) {
+  const weekMonday = getWeekMonday(today);
 
   // Fetch all active habits with today's log and this week's logs together
-  const habits = await habitService.getHabitsOverview(clientId);
+  const habits = await habitService.getHabitsOverview(clientId, today);
 
   // Fetch this week's logs for the week-grid — one query for all habit ids
   const habitIds = habits.map((h) => h.id);
@@ -72,7 +77,7 @@ async function ClientHabitsView({ clientId }: { clientId: string }) {
 
   return (
     <PageShell>
-      <PageHeader title="My Habits" description={getTodayLabel()} primaryAction={<AddHabitDialog />} />
+      <PageHeader title="My Habits" description={getTodayLabel(today)} primaryAction={<AddHabitDialog />} />
 
       {/* ── Daily progress summary ────────────────────────────────────── */}
       {totalHabits > 0 && (
@@ -119,6 +124,7 @@ async function ClientHabitsView({ clientId }: { clientId: string }) {
                   ...habit,
                   weekLogs: weekLogsByHabit.get(habit.id) ?? [],
                 }}
+                today={today}
                 showDelete
               />
             ))}
@@ -149,7 +155,7 @@ async function ClientHabitsView({ clientId }: { clientId: string }) {
                   <div className="shrink-0">
                     {/* Reuse the HabitWeekGrid but it's already imported client-side
                         We render it server-side via data — it's a purely visual component */}
-                    <WeekDots logs={wl} />
+                    <WeekDots logs={wl} today={today} />
                   </div>
                 </li>
               );
@@ -163,9 +169,9 @@ async function ClientHabitsView({ clientId }: { clientId: string }) {
 
 // ─── Trainer View ───────────────────────────────────────────────────────────
 
-async function TrainerHabitsView({ trainerId }: { trainerId: string }) {
+async function TrainerHabitsView({ trainerId, today }: { trainerId: string; today: Date }) {
   const [grouped, linkedClients] = await Promise.all([
-    habitService.getHabitsForTrainer(trainerId),
+    habitService.getHabitsForTrainer(trainerId, today),
     getClientsForTrainer(trainerId),
   ]);
 
@@ -218,6 +224,7 @@ async function TrainerHabitsView({ trainerId }: { trainerId: string }) {
               <HabitCard
                 key={habit.id}
                 habit={{ ...habit, stats: undefined }}
+                today={today}
                 showDelete
               />
             ))}
@@ -239,9 +246,8 @@ function toDateOnlyTime(d: Date | string): number {
   return Date.UTC(src.getUTCFullYear(), src.getUTCMonth(), src.getUTCDate());
 }
 
-function WeekDots({ logs }: { logs: { date: Date | string; completed: boolean }[] }) {
-  const todayTime  = toDateOnlyTime(new Date());
-  const today      = new Date();
+function WeekDots({ logs, today }: { logs: { date: Date | string; completed: boolean }[]; today: Date }) {
+  const todayTime  = toDateOnlyTime(today);
   const dayOfWeek  = today.getUTCDay();
   const diff       = (dayOfWeek + 6) % 7;
   const mondayTime = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - diff);

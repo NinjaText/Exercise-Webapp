@@ -14,7 +14,7 @@ import { planOptions } from "./plan-options";
 import { RecalculateButton } from "./recalculate-button";
 import { COMMISSION_KIND, CommissionStatusBadge, ReferralsTabs, formatDate } from "./ui";
 
-export const metadata = { title: "Referrals — Super Admin" };
+export const metadata = { title: "Referrals" };
 
 type CommissionRow = Awaited<ReturnType<typeof listRecentCommissions>>[number];
 

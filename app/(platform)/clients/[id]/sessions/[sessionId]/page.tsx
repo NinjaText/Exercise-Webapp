@@ -15,6 +15,8 @@ import { StatCard } from "@/components/shared/stat-card";
 import { ClientNoteReply } from "@/components/sessions/client-note-reply";
 import { UniversalVideoPlayer } from "@/components/exercises/universal-video-player";
 import { formatDuration, getFeelingLabel, isVideoWorkout } from "@/lib/utils/follow-along";
+import { isSkippedSetLog, summarizeSetLogs } from "@/lib/utils/exercise-log-status";
+import { pluralize } from "@/lib/utils/formatting";
 
 // ---------- Types derived from the Prisma query ----------
 
@@ -44,16 +46,28 @@ function getSetCount(block: Block, exercise: BlockExercise): number {
 }
 
 function isCouldntComplete(log: SetLog): boolean {
-  return log.actualReps === 0 && log.actualDuration == null;
+  return isSkippedSetLog(log);
 }
 
+type ExerciseCompletion = "all" | "partial" | "skipped" | "none";
+
+/**
+ * Same rule as the client trackers (lib/utils/exercise-log-status.ts): only
+ * real work on every prescribed set is "All done"; an exercise the client
+ * skipped outright reads "Skipped", and a mix of done and skipped sets
+ * "Partial". An explicit COMPLETED status (checklist tick) wins.
+ */
 function getExerciseCompletion(
   setCount: number,
-  setLogs: SetLog[]
-): "all" | "partial" | "none" {
-  if (setLogs.length === 0) return "none";
-  if (setLogs.length >= setCount) return "all";
-  return "partial";
+  setLogs: SetLog[],
+  logStatus: string | undefined
+): ExerciseCompletion {
+  if (logStatus === "COMPLETED") return "all";
+  const { done, skipped, status } = summarizeSetLogs(setCount, setLogs);
+  if (status === "COMPLETED") return "all";
+  if (status === "SKIPPED") return done > 0 ? "partial" : "skipped";
+  if (status === "IN_PROGRESS") return "partial";
+  return skipped > 0 ? "partial" : "none";
 }
 
 // ---------- Data fetching ----------
@@ -107,12 +121,14 @@ export default async function SessionReviewPage({ params }: Props) {
 
   // Build a lookup from blockExerciseId → setLogs for O(1) access in render.
   const setLogsByBlockExerciseId = new Map<string, SetLog[]>();
+  const logStatusByBlockExerciseId = new Map<string, string>();
   const clientNoteByBlockExerciseId = new Map<string, string>();
   for (const log of session.exerciseLogs) {
     setLogsByBlockExerciseId.set(
       log.blockExerciseId,
       [...log.setLogs].sort((a, b) => a.setIndex - b.setIndex)
     );
+    logStatusByBlockExerciseId.set(log.blockExerciseId, log.status);
     if (log.clientNote) clientNoteByBlockExerciseId.set(log.blockExerciseId, log.clientNote);
   }
 
@@ -122,8 +138,22 @@ export default async function SessionReviewPage({ params }: Props) {
     0
   );
   const allSetLogs = session.exerciseLogs.flatMap((l) => l.setLogs);
-  const setsLogged = allSetLogs.length;
+  // Skipped sets are logged too, but they aren't work done.
   const couldntComplete = allSetLogs.filter(isCouldntComplete).length;
+  const setsLogged = allSetLogs.length - couldntComplete;
+  const exercisesDone = session.workout.blocks.reduce(
+    (acc, b) =>
+      acc +
+      b.exercises.filter(
+        (ex) =>
+          getExerciseCompletion(
+            getSetCount(b, ex),
+            setLogsByBlockExerciseId.get(ex.id) ?? [],
+            logStatusByBlockExerciseId.get(ex.id)
+          ) === "all"
+      ).length,
+    0
+  );
 
   const clientName = `${session.client.firstName} ${session.client.lastName}`;
   // Follow-along video day: no exercises to review — show the client's
@@ -186,7 +216,7 @@ export default async function SessionReviewPage({ params }: Props) {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <StatCard size="compact" label="Exercises" value={totalExercises} icon={Dumbbell} />
+          <StatCard size="compact" label="Exercises done" value={`${exercisesDone}/${totalExercises}`} icon={Dumbbell} />
           <StatCard size="compact" label="Sets logged" value={setsLogged} icon={ListChecks} role="success" />
           <StatCard
             size="compact"
@@ -219,7 +249,7 @@ export default async function SessionReviewPage({ params }: Props) {
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h2 className="min-w-0 break-words text-heading text-foreground">{block.name || block.type}</h2>
             {isCircuitBlock(block.type) && (
-              <span className="text-caption tabular-nums">· {block.rounds ?? 1} rounds</span>
+              <span className="text-caption tabular-nums">· {pluralize(block.rounds ?? 1, "round")}</span>
             )}
           </div>
 
@@ -227,7 +257,7 @@ export default async function SessionReviewPage({ params }: Props) {
             {block.exercises.map((exercise) => {
               const setCount = getSetCount(block, exercise);
               const setLogs = setLogsByBlockExerciseId.get(exercise.id) ?? [];
-              const completion = getExerciseCompletion(setCount, setLogs);
+              const completion = getExerciseCompletion(setCount, setLogs, logStatusByBlockExerciseId.get(exercise.id));
               const clientNote = clientNoteByBlockExerciseId.get(exercise.id);
 
               return (
@@ -259,9 +289,10 @@ export default async function SessionReviewPage({ params }: Props) {
 
 // ---------- Sub-components ----------
 
-function CompletionBadge({ completion }: { completion: "all" | "partial" | "none" }) {
+function CompletionBadge({ completion }: { completion: ExerciseCompletion }) {
   if (completion === "all") return <StatusBadge status="all" role="success" label="All done" />;
   if (completion === "partial") return <StatusBadge status="partial" role="warning" label="Partial" />;
+  if (completion === "skipped") return <StatusBadge status="skipped" role="warning" label="Skipped" />;
   return <StatusBadge status="none" role="neutral" label="Not started" />;
 }
 

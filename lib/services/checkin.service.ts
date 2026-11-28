@@ -104,6 +104,90 @@ export async function createTemplate(
   });
 }
 
+export interface UpdateTemplateInput extends CreateTemplateInput {
+  questions: (CreateTemplateInput["questions"][number] & {
+    /** Set for a question that already exists; omitted for a new one. */
+    id?: string;
+  })[];
+}
+
+/**
+ * Rewrites a template in place. Existing questions keep their ids (responses
+ * store answers keyed by question id, so recreating them would orphan every
+ * past answer); questions left out of the input are deleted.
+ */
+export async function updateTemplate(
+  templateId: string,
+  trainerId: string,
+  data: UpdateTemplateInput
+) {
+  const existing = await prisma.checkInTemplate.findUnique({
+    where: { id: templateId },
+    select: { trainerId: true, questions: { select: { id: true } } },
+  });
+  if (!existing) throw new Error("Template not found");
+  if (existing.trainerId !== trainerId) throw new Error("Unauthorized");
+
+  const keptIds = new Set(existing.questions.map((q) => q.id));
+  const updates = data.questions.filter((q) => q.id && keptIds.has(q.id));
+  const creates = data.questions.filter((q) => !q.id || !keptIds.has(q.id));
+  const retained = new Set(updates.map((q) => q.id));
+  const removedIds = existing.questions.map((q) => q.id).filter((id) => !retained.has(id));
+
+  // Sequential, like the rest of the services (no $transaction: a standalone
+  // Mongo has none). Questions first so a failure leaves the template row
+  // untouched rather than renamed with half its questions.
+  if (removedIds.length > 0) {
+    await prisma.checkInQuestion.deleteMany({ where: { id: { in: removedIds } } });
+  }
+  for (const q of updates) {
+    await prisma.checkInQuestion.update({
+      where: { id: q.id },
+      data: {
+        questionText: q.questionText,
+        questionType: q.questionType,
+        options: q.options ?? [],
+        isRequired: q.isRequired,
+        orderIndex: q.orderIndex,
+      },
+    });
+  }
+  return prisma.checkInTemplate.update({
+    where: { id: templateId },
+    data: {
+      name: data.name,
+      description: data.description ?? null,
+      frequency: data.frequency,
+      questions: {
+        create: creates.map((q) => ({
+          questionText: q.questionText,
+          questionType: q.questionType,
+          options: q.options ?? [],
+          isRequired: q.isRequired,
+          orderIndex: q.orderIndex,
+        })),
+      },
+    },
+    include: { questions: { orderBy: { orderIndex: "asc" } } },
+  });
+}
+
+/**
+ * Removes a template. Its questions, assignments and responses cascade
+ * (schema `onDelete: Cascade`), so this is the trainer's "I no longer want
+ * this questionnaire or its history" action — the page confirms first.
+ */
+export async function deleteTemplate(templateId: string, trainerId: string) {
+  const template = await prisma.checkInTemplate.findUnique({
+    where: { id: templateId },
+    select: { trainerId: true },
+  });
+  if (!template) throw new Error("Template not found");
+  if (template.trainerId !== trainerId) throw new Error("Unauthorized");
+
+  return prisma.checkInTemplate.delete({ where: { id: templateId } });
+}
+
 // ─── Assignment ──────────────────────────────────────────────────────────────
 
 export async function assignTemplateToClient(
@@ -176,6 +260,20 @@ export async function getCheckInAssignmentsForClient(clientId: string) {
       },
     },
     orderBy: { nextDueDate: "asc" },
+  });
+}
+
+/** A client's own submitted check-ins, newest first — their history page. */
+export async function getResponsesForClient(clientId: string) {
+  return prisma.checkInResponse.findMany({
+    where: { clientId },
+    include: {
+      assignment: {
+        include: { template: { select: { id: true, name: true, frequency: true } } },
+      },
+    },
+    orderBy: { submittedAt: "desc" },
+    take: 50,
   });
 }
 

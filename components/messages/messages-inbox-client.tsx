@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/utils/formatting";
 import { getPusherClient } from "@/lib/pusher-client";
-import { inboxChannel } from "@/lib/pusher-channels";
+import { inboxChannel, presenceChannel } from "@/lib/pusher-channels";
 import { getDisplayName, getInitials } from "@/lib/utils/display-name";
 
 interface PresenceMember {
@@ -71,10 +71,12 @@ export function MessagesInboxClient({
       },
     );
 
-    // Subscribe to each contact's presence channel for online dots
+    // Presence is a separate channel from message payloads: joining our own
+    // marks us online, and each contact's is watched for the online dot.
+    pusher.subscribe(presenceChannel(currentUserId));
     const contactIds = initialThreads.map((t) => t.otherUser.id);
     contactIds.forEach((contactId) => {
-      const ch = pusher.subscribe(inboxChannel(contactId)) as unknown as PusherChannel;
+      const ch = pusher.subscribe(presenceChannel(contactId)) as unknown as PusherChannel;
 
       ch.bind<PresenceMembers>("pusher:subscription_succeeded", (members) => {
         const ids: string[] = [];
@@ -99,7 +101,8 @@ export function MessagesInboxClient({
 
     return () => {
       pusher.unsubscribe(inboxChannel(currentUserId));
-      contactIds.forEach((id) => pusher.unsubscribe(inboxChannel(id)));
+      pusher.unsubscribe(presenceChannel(currentUserId));
+      contactIds.forEach((id) => pusher.unsubscribe(presenceChannel(id)));
     };
     // Subscriptions are keyed to the user; the contact list is the initial snapshot.
     // eslint-disable-next-line react-hooks/exhaustive-deps

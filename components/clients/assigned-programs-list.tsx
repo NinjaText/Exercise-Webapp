@@ -17,8 +17,10 @@ import {
 import { Library, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { deleteClientProgramAction } from "@/actions/program-actions";
+import { callAction } from "@/lib/utils/call-action";
 import { SchedulingPill } from "@/components/programs/program-picker";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface AssignedProgram {
   id: string;
@@ -38,7 +40,7 @@ export function AssignedProgramsList({ programs }: { programs: AssignedProgram[]
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      const result = await deleteClientProgramAction(pendingDelete.id);
+      const result = await callAction(() => deleteClientProgramAction(pendingDelete.id));
       if (result.success) {
         toast.success("Program deleted");
         setPendingDelete(null);
@@ -76,7 +78,7 @@ export function AssignedProgramsList({ programs }: { programs: AssignedProgram[]
             >
               <p className="truncate text-label text-foreground">{prog.name}</p>
               <p className="text-caption tabular-nums">
-                {prog._count.workouts} workouts
+                {pluralize(prog._count.workouts, "workout")}
               </p>
             </Link>
             <SchedulingPill kind={getProgramSchedulingType(prog)} />

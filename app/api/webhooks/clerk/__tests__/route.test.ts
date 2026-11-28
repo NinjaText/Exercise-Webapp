@@ -403,8 +403,10 @@ describe('house coach events are ignored', () => {
       })
     )
 
+    // Scoped to the org whose membership ended, so a user on several Clerk
+    // orgs keeps the DB org they are actually on.
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { clerkId: 'clerk_member' },
+      where: { clerkId: 'clerk_member', clerkOrgId: 'org_club' },
       data: { clerkOrgId: null },
     })
   })

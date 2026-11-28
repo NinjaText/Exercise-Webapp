@@ -31,33 +31,48 @@ beforeEach(() => {
 })
 
 describe('markPastDueSessionsMissed', () => {
-  it('flips only SCHEDULED sessions past the grace period to MISSED', async () => {
-    mockUpdateMany.mockResolvedValue({ count: 3 } as never)
+  const now = new Date('2026-07-14T12:00:00.000Z')
+  const expectedCutoff = new Date(
+    now.getTime() - MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
+  )
 
-    const now = new Date('2026-07-14T12:00:00.000Z')
-    const expectedCutoff = new Date(
-      now.getTime() - MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
-    )
+  it('flips overdue SCHEDULED sessions and stale IN_PROGRESS sessions of scheduled programs to MISSED', async () => {
+    mockFindMany.mockResolvedValue([{ id: 's1' }, { id: 's2' }, { id: 's3' }] as never)
+    mockUpdateMany.mockResolvedValue({ count: 3 } as never)
 
     const result = await markPastDueSessionsMissed(now)
 
-    expect(mockUpdateMany).toHaveBeenCalledWith({
+    expect(mockFindMany).toHaveBeenCalledWith({
       where: {
-        status: 'SCHEDULED',
         scheduledDate: { lt: expectedCutoff },
+        OR: [
+          { status: 'SCHEDULED' },
+          {
+            status: 'IN_PROGRESS',
+            OR: [{ startedAt: null }, { startedAt: { lt: expectedCutoff } }],
+            workout: {
+              program: {
+                OR: [{ schedulingType: 'SCHEDULED' }, { schedulingType: null }, { schedulingType: { isSet: false } }],
+              },
+            },
+          },
+        ],
       },
+      select: { id: true },
+    })
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['s1', 's2', 's3'] } },
       data: { status: 'MISSED' },
     })
     expect(result).toEqual({ markedMissed: 3 })
   })
 
   it('computes the cutoff exactly MISSED_SESSION_GRACE_HOURS before now', async () => {
-    mockUpdateMany.mockResolvedValue({ count: 0 } as never)
+    mockFindMany.mockResolvedValue([] as never)
 
-    const now = new Date('2026-07-14T12:00:00.000Z')
     await markPastDueSessionsMissed(now)
 
-    const call = mockUpdateMany.mock.calls[0][0] as {
+    const call = mockFindMany.mock.calls[0][0] as {
       where: { scheduledDate: { lt: Date } }
     }
     const cutoff = call.where.scheduledDate.lt
@@ -66,22 +81,43 @@ describe('markPastDueSessionsMissed', () => {
     )
   })
 
-  it('returns a zero count when nothing is overdue', async () => {
-    mockUpdateMany.mockResolvedValue({ count: 0 } as never)
+  it('returns a zero count and writes nothing when nothing is overdue', async () => {
+    mockFindMany.mockResolvedValue([] as never)
 
     const result = await markPastDueSessionsMissed(new Date())
 
     expect(result).toEqual({ markedMissed: 0 })
-    expect(mockUpdateMany).toHaveBeenCalledTimes(1)
+    expect(mockUpdateMany).not.toHaveBeenCalled()
+  })
+
+  it('scopes the sweep to one client or one trainer when asked', async () => {
+    mockFindMany.mockResolvedValue([] as never)
+
+    await markPastDueSessionsMissed(now, { clientId: 'client_1' })
+    expect(mockFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ clientId: 'client_1' }) })
+    )
+
+    await markPastDueSessionsMissed(now, { trainerId: 'trainer_1' })
+    expect(mockFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workout: { program: { trainerId: 'trainer_1' } } }),
+      })
+    )
   })
 })
 
 describe('getClientPastSessions', () => {
-  it('scopes to the client and only fetches sessions scheduled on/before now', async () => {
+  it('sweeps overdue sessions for the client first, then fetches sessions scheduled on/before now', async () => {
     mockFindMany.mockResolvedValue([] as never)
     await getClientPastSessions('client_1')
 
-    const call = mockFindMany.mock.calls[0][0] as {
+    // First findMany is the client-scoped missed sweep.
+    expect(mockFindMany.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ where: expect.objectContaining({ clientId: 'client_1' }), select: { id: true } })
+    )
+
+    const call = mockFindMany.mock.calls[1][0] as {
       where: { clientId: string; scheduledDate: { lte: Date } }
       orderBy: unknown
       take: number

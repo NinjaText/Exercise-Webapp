@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { Button } from "@/components/ui/button";
+import { getExistingClubMember } from "@/lib/clubs/existing-member";
 import { ConsentedSignUp } from "@/components/auth/consented-sign-up";
 import { getClubBySlug } from "@/lib/services/club.service";
 import { getOrgBranding } from "@/lib/services/branding.service";
@@ -17,8 +20,29 @@ export default async function JoinClubPage({ params }: { params: Promise<{ slug:
   const club = await getClubBySlug(slug);
   if (!club) notFound();
 
-  const branding = await getOrgBranding(club.clerkOrgId);
+  const [branding, existingMember] = await Promise.all([
+    getOrgBranding(club.clerkOrgId),
+    getExistingClubMember(club.clerkOrgId),
+  ]);
   const brandingVm = toViewModel(branding);
+
+  // Already joined: no code, no sign-up — just the way back in.
+  if (existingMember) {
+    return (
+      <>
+        <BrandStyle branding={branding} />
+        <AuthShell
+          branding={brandingVm}
+          headline={`You're already a member of ${branding.displayName}`}
+          subhead={`Welcome back, ${existingMember.firstName}. Your programs and workouts are waiting on your dashboard.`}
+        >
+          <Button asChild size="lg">
+            <Link href="/dashboard">Go to my dashboard</Link>
+          </Button>
+        </AuthShell>
+      </>
+    );
+  }
 
   // verifyJoinToken throws when CLERK_SECRET_KEY is missing: fail closed (500).
   // Open-join clubs (e.g. MIA Individuals) skip the access-code step.

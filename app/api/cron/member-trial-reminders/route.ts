@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireCronSecret } from "@/lib/auth/cron-secret";
 import { sendDueTrialReminders } from "@/lib/services/member-trial-reminder.service";
 import { sweepCoachingForExpiredTrials } from "@/lib/services/coaching.service";
 
@@ -17,13 +18,9 @@ import { sweepCoachingForExpiredTrials } from "@/lib/services/coaching.service";
  *   Authorization: Bearer <CRON_SECRET>
  */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  // Fails closed when CRON_SECRET is unset (lib/auth/cron-secret.ts).
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   // Independent jobs: one failing must not skip the other.
   let reminders: Awaited<ReturnType<typeof sendDueTrialReminders>> | null = null;

@@ -24,6 +24,8 @@ vi.mock('@/lib/services/notification.service', () => ({
 }))
 
 import { auth } from '@clerk/nextjs/server'
+import { canCoachInteract } from '@/lib/org-capabilities.server'
+import { MESSAGING_UNAVAILABLE } from '@/lib/org-capabilities'
 import { getActingAdminFor } from '@/lib/clubs/acting-admin-for'
 import { prisma } from '@/lib/prisma'
 import { pusherServer } from '@/lib/pusher'
@@ -122,10 +124,25 @@ describe('sendMessageAction', () => {
     expect(threadTrigger![2]).toMatchObject({ id: 'msg_1', content: 'Hello' })
   })
 
+  it('refuses any sender the pair rule rejects — including a trainer-org client (cross-org fix)', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'sender_id', role: 'CLIENT', clerkOrgId: 'org_t', firstName: 'A', lastName: 'S' } as any)
+    vi.mocked(canCoachInteract).mockResolvedValueOnce(false)
+    const result = await sendMessageAction({ recipientId: 'stranger_in_other_org', content: 'Hello' })
+    expect(result).toEqual({ success: false, error: MESSAGING_UNAVAILABLE })
+    expect(canCoachInteract).toHaveBeenCalledWith(expect.objectContaining({ id: 'sender_id' }), 'stranger_in_other_org')
+    expect(mockSendMessage).not.toHaveBeenCalled()
+  })
+
+  it('fires a new-message event on the recipients private inbox channel (never the presence channel)', async () => {
+    await sendMessageAction({ recipientId: 'recipient_id', content: 'Hello' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockTrigger.mock.calls.some((c) => (c[0] as string).startsWith('presence-'))).toBe(false)
+  })
+
   it('fires a new-message event on the recipients inbox channel', async () => {
     await sendMessageAction({ recipientId: 'recipient_id', content: 'Hello' })
     await new Promise((r) => setTimeout(r, 0))
-    const inboxTrigger = mockTrigger.mock.calls.find((c) => c[0] === 'presence-inbox-recipient_id')
+    const inboxTrigger = mockTrigger.mock.calls.find((c) => c[0] === 'private-inbox-recipient_id')
     expect(inboxTrigger).toBeDefined()
     expect(inboxTrigger![1]).toBe('new-message')
   })
@@ -216,8 +233,8 @@ describe('sendBroadcastMessageAction', () => {
   it('fires new-message events for each delivered message', async () => {
     await sendBroadcastMessageAction({ recipientIds: ['client_1', 'client_2'], content: 'Hi' })
     await new Promise((r) => setTimeout(r, 0))
-    const inbox1 = mockTrigger.mock.calls.find((c) => c[0] === 'presence-inbox-client_1')
-    const inbox2 = mockTrigger.mock.calls.find((c) => c[0] === 'presence-inbox-client_2')
+    const inbox1 = mockTrigger.mock.calls.find((c) => c[0] === 'private-inbox-client_1')
+    const inbox2 = mockTrigger.mock.calls.find((c) => c[0] === 'private-inbox-client_2')
     expect(inbox1).toBeDefined()
     expect(inbox2).toBeDefined()
   })

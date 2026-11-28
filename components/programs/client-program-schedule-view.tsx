@@ -18,9 +18,11 @@ import {
 
 interface Props {
   rawSessions: Record<string, unknown>[];
+  /** The viewer owns these sessions: a day's dialog links straight into the workout. */
+  canStart?: boolean;
 }
 
-export function ClientProgramScheduleView({ rawSessions }: Props) {
+export function ClientProgramScheduleView({ rawSessions, canStart = false }: Props) {
   const sessions = useMemo(() => rawSessions.map(castSession), [rawSessions]);
   const { weeks, defaultWeekIndex, weekStartDates } = useMemo(
     () => groupSessionsByWeek(sessions, new Date()),
@@ -206,7 +208,23 @@ export function ClientProgramScheduleView({ rawSessions }: Props) {
       >
         <DialogContent className="sm:max-w-lg max-h-[85dvh] p-0 flex flex-col overflow-hidden gap-0">
           {selectedSession && (
-            <ReadOnlyPanel workout={selectedSession.workout} status={selectedSession.status} />
+            <ReadOnlyPanel
+              workout={selectedSession.workout}
+              status={selectedSession.status}
+              action={
+                canStart
+                  ? {
+                      href: `/sessions/${selectedSession.id}`,
+                      label:
+                        selectedSession.status === "COMPLETED"
+                          ? "View workout"
+                          : selectedSession.status === "IN_PROGRESS"
+                          ? "Resume workout"
+                          : "Start workout",
+                    }
+                  : undefined
+              }
+            />
           )}
         </DialogContent>
       </Dialog>

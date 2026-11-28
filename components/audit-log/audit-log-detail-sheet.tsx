@@ -13,6 +13,7 @@ import {
   AUDIT_ACTOR_TONE,
   AUDIT_CATEGORIES,
   auditActionMeta,
+  auditTargetLabel,
   humanizeType,
   type AuditActorTypeKey,
 } from "@/lib/audit/catalog";
@@ -47,6 +48,7 @@ function DetailBody({
   onNavigate: () => void;
 }) {
   const meta = auditActionMeta(entry.action);
+  const targetLabel = auditTargetLabel(entry.targetType, entry.targetLabel);
   const actorType = entry.actorType as AuditActorTypeKey;
   const at = new Date(entry.createdAt);
   const { changes, details } = splitMetadata(entry.metadata);
@@ -60,7 +62,7 @@ function DetailBody({
         </div>
         <SheetTitle className="pt-1 text-base">
           {entry.actorName} · {meta.label.toLowerCase()}
-          {entry.targetLabel ? ` “${entry.targetLabel}”` : ""}
+          {targetLabel ? ` “${targetLabel}”` : ""}
         </SheetTitle>
         <SheetDescription>{format(at, "EEEE, MMMM d, yyyy 'at' h:mm:ss a")}</SheetDescription>
       </SheetHeader>
@@ -86,7 +88,7 @@ function DetailBody({
         {(entry.targetType || entry.targetLabel || entry.targetId) && (
           <Section title="Target">
             {entry.targetType && <Row label="Type" value={humanizeType(entry.targetType)} />}
-            {entry.targetLabel && <Row label="Name" value={entry.targetLabel} />}
+            {targetLabel && <Row label="Name" value={targetLabel} />}
             {entry.targetId && <Row label="ID" value={<CopyValue value={entry.targetId} />} />}
           </Section>
         )}

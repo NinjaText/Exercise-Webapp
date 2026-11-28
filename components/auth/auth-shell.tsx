@@ -39,6 +39,13 @@ interface AuthShellProps {
 function LegalLinks() {
   return (
     <nav aria-label="Legal" className="flex items-center gap-4">
+      {/* Way back to the marketing site: auth pages have no nav of their own. */}
+      <Link
+        href="/"
+        className="inline-flex h-8 items-center rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Home
+      </Link>
       <Link
         href="/privacy"
         className="inline-flex h-8 items-center rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

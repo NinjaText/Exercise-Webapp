@@ -41,7 +41,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 import { prisma } from '@/lib/prisma'
 import { duplicateProgram, assignProgram } from '@/lib/services/program.service'
 import { sendProgramWelcomeEmail } from '@/lib/email/send-program-welcome'
-import { fulfillProgramPurchase, retryStuckProgramPurchases, getPurchaseBySessionId } from '../program-purchase.service'
+import { fulfillProgramPurchase, retryStuckProgramPurchases, getPurchaseBySessionId, canAssignPurchaseTo, NEEDS_REVIEW_STATUS } from '../program-purchase.service'
 
 const session = {
   id: 'cs_test_1', email: 'buyer@example.com',
@@ -58,6 +58,9 @@ beforeEach(() => {
     { id: 'pkg1', name: 'Golf Back Pain', programTemplateId: 'tmpl1',
       trainerId: 'trainer1', priceInCents: 7999 } as any,
   ])
+  // mockReset first: clearAllMocks leaves an unconsumed `Once` value queued
+  // from a test that returned early, which would then be served as the buyer.
+  vi.mocked(prisma.user.findUnique).mockReset()
   vi.mocked(prisma.user.findUnique)
     .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any) // trainer lookup
     .mockResolvedValue(null) // buyer does not exist yet
@@ -79,7 +82,7 @@ describe('fulfillProgramPurchase', () => {
 
   it('clones the template then assigns the copy (never the template)', async () => {
     await fulfillProgramPurchase(session)
-    expect(duplicateProgram).toHaveBeenCalledWith('tmpl1', 'trainer1', false)
+    expect(duplicateProgram).toHaveBeenCalledWith('tmpl1', 'trainer1', false, { keepName: true })
     expect(assignProgram).toHaveBeenCalledWith('prog_copy1', 'user_buyer', expect.any(Date))
   })
 
@@ -110,7 +113,7 @@ describe('fulfillProgramPurchase', () => {
     vi.mocked(prisma.user.findUnique).mockReset()
     vi.mocked(prisma.user.findUnique)
       .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
-      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', firstName: 'Pat' } as any)
+      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_jane', firstName: 'Pat' } as any)
     // the program was already cloned+assigned to this buyer on the prior run
     vi.mocked(prisma.program.findFirst).mockResolvedValue({ id: 'prog_copy1' } as any)
 
@@ -125,24 +128,67 @@ describe('fulfillProgramPurchase', () => {
     vi.mocked(prisma.user.findUnique).mockReset()
     vi.mocked(prisma.user.findUnique)
       .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any) // trainer lookup
-      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', clerkOrgId: 'org_jane', firstName: 'Pat' } as any) // buyer already in org_jane
+      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_jane', firstName: 'Pat' } as any) // buyer already in org_jane
 
     await fulfillProgramPurchase(session)
 
     expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled()
   })
 
-  it('still adds org membership when the buyer belongs to a different (or no) org', async () => {
+  it('still adds org membership when an org-less CLIENT buys (and never touches role or clerkId)', async () => {
     vi.mocked(prisma.user.findUnique).mockReset()
     vi.mocked(prisma.user.findUnique)
       .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
-      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', clerkOrgId: 'org_other', firstName: 'Pat' } as any)
+      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: null, firstName: 'Pat' } as any)
 
     await fulfillProgramPurchase(session)
 
     expect(clerkMocks.createOrganizationMembership).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org_jane', userId: 'clerk_x' })
     )
+    const upsert = vi.mocked(prisma.user.upsert).mock.calls[0][0]
+    expect(upsert.update).toEqual({ clerkOrgId: 'org_jane', onboarded: true })
+    expect(upsert.update).not.toHaveProperty('role')
+    expect(upsert.update).not.toHaveProperty('clerkId')
+  })
+
+  describe('existing accounts that must not be re-homed (S5)', () => {
+    it.each([
+      ['a client of another org', { id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_other' }],
+      ['a trainer', { id: 'trainer_x', clerkId: 'clerk_t', role: 'TRAINER', clerkOrgId: 'org_other' }],
+      ['the selling trainer themself', { id: 'trainer1', clerkId: 'clerk_t', role: 'TRAINER', clerkOrgId: 'org_jane' }],
+    ])('parks the purchase as NEEDS_REVIEW for %s and changes nothing', async (_label, buyer) => {
+      vi.mocked(prisma.user.findUnique).mockReset()
+      vi.mocked(prisma.user.findUnique)
+        .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
+        .mockResolvedValue(buyer as any)
+
+      const result = await fulfillProgramPurchase(session)
+
+      expect(result).toBeNull()
+      expect(prisma.programPurchase.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: NEEDS_REVIEW_STATUS, buyerUserId: buyer.id }) })
+      )
+      expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled()
+      expect(prisma.user.upsert).not.toHaveBeenCalled()
+      expect(duplicateProgram).not.toHaveBeenCalled()
+      expect(assignProgram).not.toHaveBeenCalled()
+      expect(sendProgramWelcomeEmail).not.toHaveBeenCalled()
+    })
+
+    it('treats NEEDS_REVIEW as terminal on retry', async () => {
+      vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue({ id: 'pp1', status: NEEDS_REVIEW_STATUS } as any)
+      expect(await fulfillProgramPurchase(session)).toBeNull()
+      expect(prisma.coachPackage.findMany).not.toHaveBeenCalled()
+    })
+  })
+
+  it('canAssignPurchaseTo: only a CLIENT of the seller org or with no org', () => {
+    expect(canAssignPurchaseTo({ role: 'CLIENT', clerkOrgId: 'org_jane' }, 'org_jane')).toBe(true)
+    expect(canAssignPurchaseTo({ role: 'CLIENT', clerkOrgId: null }, 'org_jane')).toBe(true)
+    expect(canAssignPurchaseTo({ role: 'CLIENT', clerkOrgId: 'org_other' }, 'org_jane')).toBe(false)
+    expect(canAssignPurchaseTo({ role: 'TRAINER', clerkOrgId: 'org_jane' }, 'org_jane')).toBe(false)
+    expect(canAssignPurchaseTo({ role: 'TRAINER', clerkOrgId: null }, 'org_jane')).toBe(false)
   })
 })
 
@@ -173,7 +219,7 @@ describe('retryStuckProgramPurchases', () => {
     const result = await retryStuckProgramPurchases()
 
     expect(result).toEqual({ retried: 1, succeeded: 1, failed: 0 })
-    expect(duplicateProgram).toHaveBeenCalledWith('tmpl1', 'trainer1', false)
+    expect(duplicateProgram).toHaveBeenCalledWith('tmpl1', 'trainer1', false, { keepName: true })
     expect(prisma.programPurchase.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'COMPLETED' }) })
     )

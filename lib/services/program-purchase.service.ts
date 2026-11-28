@@ -27,6 +27,25 @@ export const getPurchaseBySessionId = cache(
   }
 );
 
+/**
+ * Terminal status for a paid purchase whose buyer email belongs to an account
+ * that can't be assigned into the seller's org (a trainer, or another org's
+ * client). Never retried; the trainer resolves it by hand.
+ */
+export const NEEDS_REVIEW_STATUS = "NEEDS_REVIEW";
+
+/**
+ * Only a CLIENT already in the seller's org, or one with no org yet, may be
+ * assigned a purchased program. Never a trainer, never another org's client.
+ */
+export function canAssignPurchaseTo(
+  buyer: { role: string; clerkOrgId: string | null },
+  sellerOrgId: string
+): boolean {
+  if (buyer.role !== "CLIENT") return false;
+  return buyer.clerkOrgId === null || buyer.clerkOrgId === sellerOrgId;
+}
+
 export async function fulfillProgramPurchase(
   session: FulfillSessionInput
 ): Promise<{ clerkUserId: string } | null> {
@@ -34,7 +53,7 @@ export async function fulfillProgramPurchase(
   const existing = await prisma.programPurchase.findUnique({
     where: { stripeCheckoutSessionId: session.id },
   });
-  if (existing?.status === "COMPLETED") return null;
+  if (existing?.status === "COMPLETED" || existing?.status === NEEDS_REVIEW_STATUS) return null;
 
   const email = session.email?.trim().toLowerCase();
   if (!email) throw new Error("Checkout session has no buyer email");
@@ -71,6 +90,23 @@ export async function fulfillProgramPurchase(
   const clerk = await clerkClient();
   const dbExisting = await prisma.user.findUnique({ where: { email } });
   const isNewAccount = !dbExisting;
+
+  // A checkout by email must never re-home an existing account: a trainer, or
+  // a client of another org, is not moved into the seller's org. The purchase
+  // is parked (terminal, not retried) for the trainer to handle manually and
+  // the buyer is told to sign in with their existing account.
+  if (dbExisting && !canAssignPurchaseTo(dbExisting, orgId)) {
+    await prisma.programPurchase.update({
+      where: { stripeCheckoutSessionId: session.id },
+      data: { status: NEEDS_REVIEW_STATUS, buyerUserId: dbExisting.id, buyerClerkId: dbExisting.clerkId },
+    });
+    console.warn(
+      `fulfillProgramPurchase: buyer ${dbExisting.id} (${dbExisting.role}, org ${dbExisting.clerkOrgId}) ` +
+        `cannot be assigned into org ${orgId}; purchase parked as ${NEEDS_REVIEW_STATUS}`,
+      { sessionId: session.id }
+    );
+    return null;
+  }
 
   let clerkUserId = dbExisting?.clerkId ?? null;
   let clerkFirstName = dbExisting?.firstName ?? undefined;
@@ -113,10 +149,12 @@ export async function fulfillProgramPurchase(
     }
   }
 
-  // Upsert DB user as an onboarded CLIENT in the trainer's org
+  // Upsert DB user as an onboarded CLIENT in the trainer's org. An existing
+  // row here is a CLIENT of this org or org-less (canAssignPurchaseTo), so
+  // setting the org never moves anyone; role and clerkId are left alone.
   const dbUser = await prisma.user.upsert({
     where: { email },
-    update: { clerkId: clerkUserId, clerkOrgId: orgId, onboarded: true },
+    update: { clerkOrgId: orgId, onboarded: true },
     create: {
       clerkId: clerkUserId,
       email,
@@ -158,7 +196,7 @@ export async function fulfillProgramPurchase(
       assignedProgramIds.push(existingCopy.id);
       continue;
     }
-    const copy = await duplicateProgram(pkg.programTemplateId, trainerId, false);
+    const copy = await duplicateProgram(pkg.programTemplateId, trainerId, false, { keepName: true });
     await assignProgram(copy.id, dbUser.id, startDate);
     assignedProgramIds.push(copy.id);
     newAssignments += 1;

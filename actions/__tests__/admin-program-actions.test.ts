@@ -8,7 +8,7 @@ vi.mock('@/lib/services/program.service', () => ({
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
-  prisma: { program: { findUnique: vi.fn() } },
+  prisma: { program: { findUnique: vi.fn() }, user: { findUnique: vi.fn() } },
 }))
 
 import { requireSuperAdmin } from '@/lib/current-user'
@@ -75,6 +75,29 @@ describe('updateAdminProgramAction', () => {
 })
 
 describe('assignAdminProgramAction', () => {
+  // The client must be an active CLIENT in the owning trainer's org.
+  const users: Record<string, object> = {
+    client_1: { role: 'CLIENT', clerkOrgId: 'org_1', isActive: true },
+    trainer_1: { clerkOrgId: 'org_1' },
+    other_org_client: { role: 'CLIENT', clerkOrgId: 'org_2', isActive: true },
+    a_trainer: { role: 'TRAINER', clerkOrgId: 'org_1', isActive: true },
+  }
+  beforeEach(() => {
+    vi.mocked(prisma.user.findUnique).mockImplementation((async (args: { where: { id: string } }) =>
+      users[args.where.id] ?? null) as never)
+  })
+
+  it.each(['other_org_client', 'a_trainer', 'nobody'])('refuses clientId %s', async (clientId) => {
+    const result = await assignAdminProgramAction({
+      programId: 'prog_1',
+      clientId,
+      startDate: '2026-08-01T00:00:00.000Z',
+    })
+    expect(result.success).toBe(false)
+    expect(mockDuplicateProgram).not.toHaveBeenCalled()
+    expect(mockAssignProgram).not.toHaveBeenCalled()
+  })
+
   it('clones the source program, assigns the clone, and revalidates admin paths', async () => {
     mockDuplicateProgram.mockResolvedValue({ id: 'copy_1' } as any)
     mockAssignProgram.mockResolvedValue({ id: 'copy_1' } as any)
@@ -86,7 +109,7 @@ describe('assignAdminProgramAction', () => {
     })
 
     expect(mockRequireSuperAdmin).toHaveBeenCalled()
-    expect(mockDuplicateProgram).toHaveBeenCalledWith('prog_1', 'trainer_1', false)
+    expect(mockDuplicateProgram).toHaveBeenCalledWith('prog_1', 'trainer_1', false, { keepName: true })
     expect(mockAssignProgram).toHaveBeenCalledWith(
       'copy_1',
       'client_1',

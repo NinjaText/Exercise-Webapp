@@ -4,7 +4,10 @@ export type SetLogEntry = {
   actualDuration?: number;
   actualDistance?: number;
   actualRPE?: number;
+  /** The set is resolved — logged with work, or skipped (see `skipped`). */
   completed: boolean;
+  /** The client skipped this set; it is resolved but never counts as done. */
+  skipped?: boolean;
 };
 
 // blockExerciseId -> setIndex -> entry

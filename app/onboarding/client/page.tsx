@@ -9,6 +9,7 @@ import { getOrgBranding } from "@/lib/services/branding.service";
 import { resolveBranding } from "@/lib/branding/resolve";
 import { toViewModel } from "@/lib/branding/types";
 import { resolveClientOnboardingOrgId } from "@/lib/branding/client-onboarding";
+import { getOrgType } from "@/lib/org-capabilities";
 import { clerkAuthAppearance } from "@/lib/ui/clerk-appearance";
 
 export default async function ClientOnboardingPage() {
@@ -33,8 +34,16 @@ export default async function ClientOnboardingPage() {
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (user?.onboarded) redirect("/dashboard");
 
-  const branding = await getOrgBranding(resolveClientOnboardingOrgId(user, orgId ?? null));
+  const onboardingOrgId = resolveClientOnboardingOrgId(user, orgId ?? null);
+  const [branding, org] = await Promise.all([
+    getOrgBranding(onboardingOrgId),
+    onboardingOrgId
+      ? prisma.organization.findUnique({ where: { clerkOrgId: onboardingOrgId }, select: { type: true } })
+      : Promise.resolve(null),
+  ]);
   const brandingVm = toViewModel(branding);
+  // Club members get the fitness intake; trainer/clinic clients the rehab one.
+  const variant = getOrgType(org) === "CLUB" ? "club" : "clinic";
   const personalizeCopy = branding.enabled
     ? `Complete your profile so ${branding.displayName} can personalize your program.`
     : "Complete your profile so your coach can personalize your program.";
@@ -48,7 +57,7 @@ export default async function ClientOnboardingPage() {
         headline="Welcome to MIA Performance."
         subhead={personalizeCopy}
       >
-        <ClientOnboardingForm />
+        <ClientOnboardingForm variant={variant} />
       </AuthShell>
     </>
   );

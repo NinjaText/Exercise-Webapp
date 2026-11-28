@@ -5,6 +5,7 @@
  * client-side filter/table components can use it.
  */
 import type { StatusRole } from "@/lib/ui/status";
+import { ASSESSMENT_TYPES } from "@/lib/utils/constants";
 
 export const AUDIT_CATEGORIES = {
   ACCESS: "Account & access",
@@ -15,7 +16,7 @@ export const AUDIT_CATEGORIES = {
   CLINICAL: "Clinical & profiles",
   ENGAGEMENT: "Check-ins & feedback",
   HEALTH: "Nutrition & progress",
-  ORGANIZATION: "Clinic & branding",
+  ORGANIZATION: "Organization & branding",
   PAYMENTS: "Payments",
 } as const;
 
@@ -45,14 +46,20 @@ export const AUDIT_ACTION_CATALOG = {
   WORKOUT_COMPLETED: { label: "Completed workout", category: "WORKOUTS", tone: "success" },
 
   PROGRAM_CREATED: { label: "Created program", category: "PROGRAMS", tone: "success" },
+  PROGRAM_AI_GENERATED: { label: "Generated program with AI", category: "PROGRAMS", tone: "info" },
   PROGRAM_UPDATED: { label: "Updated program", category: "PROGRAMS", tone: "info" },
-  PROGRAM_DELETED: { label: "Deleted program", category: "PROGRAMS", tone: "danger" },
+  PROGRAM_DUPLICATED: { label: "Duplicated program", category: "PROGRAMS", tone: "info" },
+  PROGRAM_ASSIGNED: { label: "Assigned program to client", category: "PROGRAMS", tone: "success" },
+  // deleteProgramAction archives (status ARCHIVED); the row is only removed by PROGRAM_HARD_DELETED.
+  PROGRAM_DELETED: { label: "Archived program", category: "PROGRAMS", tone: "warning" },
+  PROGRAM_RESTORED: { label: "Restored program from archive", category: "PROGRAMS", tone: "success" },
   PROGRAM_HARD_DELETED: { label: "Permanently deleted program", category: "PROGRAMS", tone: "danger" },
   PROGRAM_UNPUBLISHED: { label: "Unpublished program", category: "PROGRAMS", tone: "warning" },
   PROGRAM_SHARED_TO_UNIVERSAL: { label: "Shared program to Universal", category: "PROGRAMS", tone: "success" },
   GLOBAL_PROGRAM_CREATED: { label: "Created global program", category: "PROGRAMS", tone: "success" },
+  GLOBAL_PROGRAM_AI_GENERATED: { label: "Generated global program with AI", category: "PROGRAMS", tone: "info" },
   GLOBAL_PROGRAM_UPDATED: { label: "Updated global program", category: "PROGRAMS", tone: "info" },
-  GLOBAL_PROGRAM_DELETED: { label: "Deleted global program", category: "PROGRAMS", tone: "danger" },
+  GLOBAL_PROGRAM_DELETED: { label: "Archived global program", category: "PROGRAMS", tone: "warning" },
 
   EXERCISE_CREATED: { label: "Created exercise(s)", category: "EXERCISES", tone: "success" },
   EXERCISE_UPDATED: { label: "Updated exercise", category: "EXERCISES", tone: "info" },
@@ -66,7 +73,9 @@ export const AUDIT_ACTION_CATALOG = {
   EQUIPMENT_PROFILE_UPDATED: { label: "Updated equipment profile", category: "CLINICAL", tone: "info" },
   EQUIPMENT_PROFILE_DELETED: { label: "Deleted equipment profile", category: "CLINICAL", tone: "danger" },
   CLIENT_EQUIPMENT_UPDATED: { label: "Updated own equipment", category: "CLINICAL", tone: "info" },
+  ASSESSMENT_RECORDED: { label: "Recorded assessment", category: "CLINICAL", tone: "success" },
 
+  CHECK_IN_TEMPLATE_CREATED: { label: "Created check-in template", category: "ENGAGEMENT", tone: "success" },
   CHECK_IN_ASSIGNED: { label: "Assigned check-in", category: "ENGAGEMENT", tone: "success" },
   CHECK_IN_SUBMITTED: { label: "Submitted check-in", category: "ENGAGEMENT", tone: "success" },
   CHECK_IN_REVIEWED: { label: "Reviewed check-in", category: "ENGAGEMENT", tone: "info" },
@@ -82,7 +91,10 @@ export const AUDIT_ACTION_CATALOG = {
   REFLECTION_DELETED: { label: "Deleted reflection", category: "ENGAGEMENT", tone: "danger" },
   REFLECTION_SHARED: { label: "Shared reflection with trainer", category: "ENGAGEMENT", tone: "info" },
   WORKOUT_FEEDBACK_SUBMITTED: { label: "Rated follow-along workout", category: "ENGAGEMENT", tone: "info" },
+  HABIT_CREATED: { label: "Created habit", category: "ENGAGEMENT", tone: "success" },
+  HABIT_DELETED: { label: "Deleted habit", category: "ENGAGEMENT", tone: "danger" },
 
+  NUTRITION_TARGET_UPDATED: { label: "Updated nutrition targets", category: "HEALTH", tone: "info" },
   MEAL_LOGGED: { label: "Logged meal", category: "HEALTH", tone: "info" },
   MEAL_DELETED: { label: "Deleted meal", category: "HEALTH", tone: "danger" },
   PROGRESS_PHOTO_ADDED: { label: "Added progress photo", category: "HEALTH", tone: "info" },
@@ -225,4 +237,20 @@ export function auditFiltersToQuery(state: Partial<AuditLogFilterState>): string
 export function humanizeType(type: string) {
   const spaced = type.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const ENUM_TARGET_LABELS: Record<string, Record<string, string>> = {
+  Assessment: Object.fromEntries(ASSESSMENT_TYPES.map((t) => [t.value, t.label])),
+  NutritionLog: { BREAKFAST: "Breakfast", LUNCH: "Lunch", DINNER: "Dinner", SNACK: "Snack" },
+};
+
+/**
+ * Display text for a stored targetLabel. Older rows stored the raw enum for
+ * assessments and meals ("pain_level", "LUNCH"); new rows store the label.
+ */
+export function auditTargetLabel(targetType: string | null, targetLabel: string): string;
+export function auditTargetLabel(targetType: string | null, targetLabel: string | null): string | null;
+export function auditTargetLabel(targetType: string | null, targetLabel: string | null): string | null {
+  if (!targetLabel || !targetType) return targetLabel;
+  return ENUM_TARGET_LABELS[targetType]?.[targetLabel] ?? targetLabel;
 }

@@ -1,14 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const prisma: Record<string, any> = {
     program: { create: vi.fn(), findUnique: vi.fn() },
     workout: { createMany: vi.fn() },
     workoutBlockV2: { createMany: vi.fn() },
     blockExerciseV2: { createMany: vi.fn() },
     exerciseSet: { createMany: vi.fn() },
-  },
-}))
+  }
+  // createProgram/assignProgram run inside $transaction; hand the callback the same mocks.
+  prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma))
+  return { prisma }
+})
 
 import { prisma } from '@/lib/prisma'
 import { createProgram } from '../program.service'

@@ -20,6 +20,7 @@ import { TagListInput } from "@/components/programs/tag-list-input";
 import { ACTIVITY_LEVELS, FITNESS_GOALS } from "@/lib/utils/constants";
 import { EquipmentPicker } from "@/components/equipment/equipment-picker";
 import { updateClientProfileAction } from "@/actions/client-actions";
+import { callAction } from "@/lib/utils/call-action";
 import { cn } from "@/lib/utils";
 
 /** The client as this dialog edits them: personal fields plus the intake record. */
@@ -163,30 +164,32 @@ function ProfileForm({
 
   async function handleSave() {
     setSaving(true);
-    const result = await updateClientProfileAction(clientId, {
-      firstName: form.firstName,
-      lastName: form.lastName,
-      phone: form.phone,
-      dateOfBirth: form.dateOfBirth,
-      primaryDiagnosis: form.primaryDiagnosis,
-      secondaryDiagnoses: form.secondaryDiagnoses,
-      painScore: form.painScore === "" ? null : Number(form.painScore),
-      activityLevel: form.activityLevel,
-      injuryDate: form.injuryDate,
-      surgeryHistory: form.surgeryHistory,
-      occupation: form.occupation,
-      priorInjuries: form.priorInjuries,
-      limitations: form.limitations,
-      comorbidities: form.comorbidities,
-      functionalChallenges: form.functionalChallenges,
-      availableEquipment: form.availableEquipment,
-      equipmentSetupName: form.equipmentSetupName,
-      fitnessGoals: form.fitnessGoals,
-      preferredDurationMinutes:
-        form.preferredDurationMinutes === "" ? null : Number(form.preferredDurationMinutes),
-      preferredDaysPerWeek:
-        form.preferredDaysPerWeek === "" ? null : Number(form.preferredDaysPerWeek),
-    });
+    const result = await callAction(() =>
+      updateClientProfileAction(clientId, {
+        firstName: form.firstName,
+        lastName: form.lastName,
+        phone: form.phone,
+        dateOfBirth: form.dateOfBirth,
+        primaryDiagnosis: form.primaryDiagnosis,
+        secondaryDiagnoses: form.secondaryDiagnoses,
+        painScore: form.painScore === "" ? null : Number(form.painScore),
+        activityLevel: form.activityLevel,
+        injuryDate: form.injuryDate,
+        surgeryHistory: form.surgeryHistory,
+        occupation: form.occupation,
+        priorInjuries: form.priorInjuries,
+        limitations: form.limitations,
+        comorbidities: form.comorbidities,
+        functionalChallenges: form.functionalChallenges,
+        availableEquipment: form.availableEquipment,
+        equipmentSetupName: form.equipmentSetupName,
+        fitnessGoals: form.fitnessGoals,
+        preferredDurationMinutes:
+          form.preferredDurationMinutes === "" ? null : Number(form.preferredDurationMinutes),
+        preferredDaysPerWeek:
+          form.preferredDaysPerWeek === "" ? null : Number(form.preferredDaysPerWeek),
+      }),
+    );
     setSaving(false);
 
     if (result.success) {

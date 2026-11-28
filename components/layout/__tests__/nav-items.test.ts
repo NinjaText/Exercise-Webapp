@@ -10,10 +10,15 @@ import {
 } from "../nav-items";
 
 describe("getTabLayout", () => {
-  it("gives clients five tabs plus Journal and Store under More", () => {
+  it("gives clients five tabs plus Check-ins, Habits, Journal and Store under More", () => {
     const { tabs, more } = getTabLayout("CLIENT");
     expect(tabs.map((t) => t.href)).toEqual(["/dashboard", "/programs", "/calendar", "/nutrition", "/messages"]);
-    expect(more.map((m) => m.href)).toEqual(["/journal", "/store"]);
+    expect(more.map((m) => m.href)).toEqual(["/check-ins", "/habits", "/journal", "/store"]);
+  });
+
+  it("drops Check-ins from the client More menu when the capability is off", () => {
+    const { more } = getTabLayout("CLIENT", ["/messages", "/check-ins"]);
+    expect(more.map((m) => m.href)).toEqual(["/habits", "/journal", "/store"]);
   });
 
   it("gives trainers four tabs plus the rest under More", () => {

@@ -9,9 +9,11 @@ interface Props {
   clinics: { id: string; name: string }[];
   value: string[];
   onChange: (ids: string[]) => void;
+  /** Off when the surrounding section already carries a "Visibility" heading. */
+  showLabel?: boolean;
 }
 
-export function ClinicVisibilitySelector({ clinics, value, onChange }: Props) {
+export function ClinicVisibilitySelector({ clinics, value, onChange, showLabel = true }: Props) {
   const [mode, setMode] = useState<"all" | "specific">(
     value.length > 0 ? "specific" : "all"
   );
@@ -31,25 +33,25 @@ export function ClinicVisibilitySelector({ clinics, value, onChange }: Props) {
 
   return (
     <div className="space-y-3">
-      <Label>Visibility</Label>
+      {showLabel && <Label>Visibility</Label>}
       <RadioGroup value={mode} onValueChange={handleModeChange}>
         <div className="flex items-center gap-2">
           <RadioGroupItem value="all" id="visibility-all" />
           <Label htmlFor="visibility-all" className="font-normal">
-            All Clinics
+            All organizations
           </Label>
         </div>
         <div className="flex items-center gap-2">
           <RadioGroupItem value="specific" id="visibility-specific" />
           <Label htmlFor="visibility-specific" className="font-normal">
-            Specific Clinics
+            Specific organizations
           </Label>
         </div>
       </RadioGroup>
       {mode === "specific" && (
         <div className="space-y-2 rounded-md border p-3">
           {clinics.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No clinics found.</p>
+            <p className="text-sm text-muted-foreground">No organizations found.</p>
           ) : (
             <div className="max-h-48 space-y-2 overflow-y-auto">
               {clinics.map((clinic) => (
@@ -73,7 +75,7 @@ export function ClinicVisibilitySelector({ clinics, value, onChange }: Props) {
           )}
           {value.length === 0 && (
             <p className="text-sm text-warning">
-              Select at least one clinic, or choose All Clinics.
+              Select at least one organization, or choose All organizations.
             </p>
           )}
         </div>

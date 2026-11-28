@@ -63,9 +63,15 @@ describe("auth pages use AuthShell", () => {
     const out = await html(SignInPage);
     expect(out).toContain('data-slot="auth-shell"');
     expect(out).toContain("Welcome back");
-    expect(out).toContain("Sign in to manage your clients and programs.");
+    // Neutral copy: clients and club members sign in here too.
+    expect(out).toContain("Sign in to pick up where you left off.");
+    expect(out).not.toContain("your clients");
     expect(out).toContain("clerk-sign-in");
-    expect(clerkProps.signIn?.forceRedirectUrl).toBe("/onboarding");
+    // Auth pages carry a way back to the marketing site.
+    expect(out).toContain('href="/"');
+    // /dashboard: the platform layout routes a user without a profile to
+    // onboarding, so an onboarded user never sits on a blank /onboarding.
+    expect(clerkProps.signIn?.forceRedirectUrl).toBe("/dashboard");
     expect(out).not.toMatch(/<h1/);
   });
 

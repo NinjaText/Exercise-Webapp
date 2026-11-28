@@ -12,9 +12,12 @@ export default async function SignInPage() {
       branding={branding}
       headingMode="form"
       headline="Welcome back"
-      subhead="Sign in to manage your clients and programs."
+      subhead="Sign in to pick up where you left off."
     >
-      <SignIn forceRedirectUrl="/onboarding" appearance={clerkAuthAppearance()} />
+      {/* /dashboard, not /onboarding: the platform layout already sends a user
+          without a profile to the right onboarding, and an onboarded user
+          otherwise sat on a blank /onboarding while its redirect ran. */}
+      <SignIn forceRedirectUrl="/dashboard" appearance={clerkAuthAppearance()} />
     </AuthShell>
   );
 }

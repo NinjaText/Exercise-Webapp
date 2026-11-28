@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
+import { clientProgramName } from "@/lib/utils/program-name";
 import { Mic } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { WorkoutModeWrapper } from "@/components/workout/workout-mode-wrapper";
@@ -95,7 +96,7 @@ export default async function SessionPage({
   if (!isClientOwner && !isProgramTrainer) return redirect("/dashboard");
 
   const workoutName = session.workout.name;
-  const description = `${session.workout.program.name} · ${format(toLocalCalendarDate(session.scheduledDate), "MMM d, yyyy")}`;
+  const description = `${clientProgramName(session.workout.program.name)} · ${format(toLocalCalendarDate(session.scheduledDate), "MMM d, yyyy")}`;
   const trainerName =
     [session.workout.program.trainer?.firstName, session.workout.program.trainer?.lastName]
       .filter(Boolean)

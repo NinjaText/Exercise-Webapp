@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/current-user";
+import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser, isSuperAdmin } from "@/lib/current-user";
+import { canEditExercise } from "@/components/exercises/exercise-grid";
 import { getExerciseById } from "@/lib/services/exercise.service";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,13 +21,23 @@ interface Props {
 
 export default async function ExerciseDetailPage({ params }: Props) {
   const { id } = await params;
-  const user = await getCurrentUser();
-  const exercise = await getExerciseById(id);
+  const [user, { orgId: sessionOrgId }, admin, exercise] = await Promise.all([
+    getCurrentUser(),
+    auth(),
+    isSuperAdmin(),
+    getExerciseById(id),
+  ]);
   const hasAttachedVideo = exercise?.media?.some(
     (item) => item.mediaType?.toLowerCase() === "video"
   );
 
   if (!exercise) notFound();
+
+  // Same rule as /exercises/[id]/edit: admins edit anything, a trainer only
+  // their own organization's exercises.
+  const canEdit =
+    user.role === "TRAINER" &&
+    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: sessionOrgId ?? user.clerkOrgId });
 
   return (
     <PageShell>
@@ -33,7 +45,7 @@ export default async function ExerciseDetailPage({ params }: Props) {
         breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: exercise.name }]}
         title={exercise.name}
         primaryAction={
-          user.role === "TRAINER" ? (
+          canEdit ? (
             <Button asChild>
               <Link href={`/exercises/${exercise.id}/edit`}>
                 <Edit className="size-4" />

@@ -43,7 +43,7 @@ export function TierAllowanceForm({ tier, label, monthlyTokens, isDefault }: Tie
       <div className="flex items-baseline justify-between gap-2">
         <Label htmlFor={id} className="font-medium text-foreground">{label}</Label>
         <span className="text-caption tabular-nums">
-          {valid ? formatTokens(parsed) : "—"} / month{isDefault ? " · placeholder default" : ""}
+          {valid ? formatTokens(parsed) : "—"} / month{isDefault ? " · built-in default" : ""}
         </span>
       </div>
       <div className="flex gap-2">

@@ -54,15 +54,14 @@ export async function grantProgramAccess(input: GrantProgramAccessInput): Promis
   });
   if (!template) throw new Error(`Program template ${input.templateId} not found`);
 
-  const copy = await duplicateProgram(template.id, input.trainerId, false);
+  // keepName: the buyer should see the name they paid for, not "<name> (Copy)".
+  const copy = await duplicateProgram(template.id, input.trainerId, false, { keepName: true });
   const won = await input.claim(copy.id);
   if (!won) {
     await prisma.program.update({ where: { id: copy.id }, data: { status: "ARCHIVED" } });
     return null;
   }
 
-  // duplicateProgram names it "<name> (Copy)"; the buyer should see the name they paid for.
-  await prisma.program.update({ where: { id: copy.id }, data: { name: template.name } });
   if (getProgramSchedulingType(template) === "ON_DEMAND") await assignOnDemandProgram(copy.id, input.clientId);
   else await assignProgram(copy.id, input.clientId, utcToday());
   return copy.id;

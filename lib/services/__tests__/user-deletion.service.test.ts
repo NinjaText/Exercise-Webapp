@@ -12,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
     planExercise: { deleteMany: vi.fn() },
     user: { findUnique: vi.fn(), count: vi.fn(), delete: vi.fn() },
     workoutSessionV2: { findMany: vi.fn(), deleteMany: vi.fn() },
+    program: { deleteMany: vi.fn() },
     sessionExerciseLog: { findMany: vi.fn(), deleteMany: vi.fn() },
     workoutSession: { findMany: vi.fn(), deleteMany: vi.fn() },
     habitDefinition: { findMany: vi.fn(), deleteMany: vi.fn() },
@@ -263,6 +264,14 @@ describe("deleteUserData", () => {
     expect(p.message.deleteMany).toHaveBeenCalledWith({ where: { OR: [{ senderId: "u1" }, { recipientId: "u1" }] } });
     expect(p.user.delete).toHaveBeenCalledWith({ where: { id: "u1" } });
     expect(p.setLog.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(p.user.delete.mock.invocationCallOrder[0]);
+  });
+
+  it("deletes the client's assigned program copies after their sessions and before the user row, so they can't resurface as library templates", async () => {
+    await deleteUserData("u1");
+
+    expect(p.program.deleteMany).toHaveBeenCalledWith({ where: { clientId: "u1" } });
+    expect(p.workoutSessionV2.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(p.program.deleteMany.mock.invocationCallOrder[0]);
+    expect(p.program.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(p.user.delete.mock.invocationCallOrder[0]);
   });
 
   it("deletes the notification preference row before the user, since the email system creates one for nearly every user", async () => {

@@ -113,9 +113,10 @@ beforeEach(() => {
   const coaching = db().insert('paidOffer', { trainerId: TRAINER_ID, stripeAccountId: ACCOUNT, kind: 'COACHING', name: 'Coaching', priceInCents: 9900, currency: 'usd', programTemplateId: TEMPLATE_ID, cancellationPolicy: 'END_OF_PERIOD', isActive: true })
   offerIds = { program: program.id, coaching: coaching.id }
 
-  programMocks.duplicateProgram.mockImplementation(async () => {
+  // Mirrors duplicateProgram's naming: "(Copy)" unless the caller asks to keep the name (every assignment path does).
+  programMocks.duplicateProgram.mockImplementation(async (_id: string, _trainerId: string, _asTemplate?: boolean, options?: { keepName?: boolean }) => {
     programSeq += 1
-    return db().insert('program', { id: programSeq.toString(16).padStart(24, '9'), name: 'Strength 101 (Copy)', trainerId: TRAINER_ID, clientId: null, status: 'DRAFT', schedulingType: null })
+    return db().insert('program', { id: programSeq.toString(16).padStart(24, '9'), name: options?.keepName ? 'Strength 101' : 'Strength 101 (Copy)', trainerId: TRAINER_ID, clientId: null, status: 'DRAFT', schedulingType: null })
   })
   programMocks.assignProgram.mockImplementation(async (id: string, clientId: string) => {
     const row = db().tables.program.find((p) => p.id === id)!
@@ -177,7 +178,7 @@ describe('program purchases', () => {
     expect(purchase).toMatchObject({ status: 'PAID', fulfillmentStatus: 'FULFILLED', stripePaymentIntentId: 'pi_1' })
     const copy = db().tables.program.find((p) => p.id === purchase.assignedProgramId)!
     expect(copy).toMatchObject({ name: 'Strength 101', clientId: CLIENT_ID, status: 'ACTIVE' })
-    expect(programMocks.duplicateProgram).toHaveBeenCalledWith(TEMPLATE_ID, TRAINER_ID, false)
+    expect(programMocks.duplicateProgram).toHaveBeenCalledWith(TEMPLATE_ID, TRAINER_ID, false, { keepName: true })
     expect(notificationsFor(TRAINER_ID, 'OFFER_PAYMENT_RECEIVED')).toHaveLength(1)
 
     // Replay: nothing new.

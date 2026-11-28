@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { requireRole } from "@/lib/current-user";
+import { isSuperAdmin, requireRole } from "@/lib/current-user";
 import { getExercisesPage, getDistinctEquipment, getFavoriteExerciseIds } from "@/lib/services/exercise.service";
 import { ExerciseGrid } from "@/components/exercises/exercise-grid";
+import { canonicalEquipmentList, rawEquipmentValuesFor } from "@/lib/utils/equipment-vocabulary";
 import { ExerciseFilters } from "@/components/exercises/exercise-filters";
 import { ExerciseToolbarSelects } from "@/components/exercises/exercise-toolbar-selects";
 import { PaginationBar } from "@/components/shared/pagination-bar";
@@ -38,9 +39,10 @@ interface Props {
 }
 
 export default async function ExercisesPage({ searchParams }: Props) {
-  const [user, { orgId: sessionOrgId }] = await Promise.all([
+  const [user, { orgId: sessionOrgId }, admin] = await Promise.all([
     requireRole("TRAINER"),
     auth(),
+    isSuperAdmin(),
   ]);
   const params = await searchParams;
   const activeSource = params.source === "ORGANIZATION" ? "ORGANIZATION" : "UNIVERSAL";
@@ -66,15 +68,22 @@ export default async function ExercisesPage({ searchParams }: Props) {
   const difficultyLevels = params.difficultyLevel
     ? (params.difficultyLevel.split(",").filter(Boolean) as DifficultyLevel[])
     : undefined;
-  const equipment = params.equipment
+  const selectedEquipment = params.equipment
     ? params.equipment.split(",").filter(Boolean)
     : undefined;
 
-  const [favoriteExerciseIds, equipmentOptions] = await Promise.all([
+  const [favoriteExerciseIds, rawEquipmentValues] = await Promise.all([
     getFavoriteExerciseIds(user.id),
     getDistinctEquipment(),
   ]);
   const favoriteIdSet = new Set(favoriteExerciseIds);
+  // Exercise equipment is free text ("mat", "Yoga Mat", "wall (for balance)"),
+  // so the filter offers canonical labels and queries every stored spelling
+  // each one covers.
+  const equipmentOptions = canonicalEquipmentList(rawEquipmentValues);
+  const equipment = selectedEquipment?.length
+    ? rawEquipmentValuesFor(selectedEquipment, rawEquipmentValues)
+    : undefined;
 
   const { exercises, total } = await getExercisesPage(
     {
@@ -162,13 +171,17 @@ export default async function ExercisesPage({ searchParams }: Props) {
       <PageHeader
         title="Exercise Library"
         description={`${total} exercises`}
+        // Single-exercise creation is admin-only (/exercises/new requires a
+        // super admin); trainers add their organization's exercises via Import.
         primaryAction={
-          <Button asChild>
-            <Link href="/exercises/new">
-              <Plus className="size-4" />
-              New Exercise
-            </Link>
-          </Button>
+          admin ? (
+            <Button asChild>
+              <Link href="/exercises/new">
+                <Plus className="size-4" />
+                New Exercise
+              </Link>
+            </Button>
+          ) : undefined
         }
         secondaryActions={
           <Button variant="outline" asChild>
@@ -214,6 +227,7 @@ export default async function ExercisesPage({ searchParams }: Props) {
           <ExerciseGrid
             exercises={exercises}
             favoriteIds={favoriteIdSet}
+            canEdit={{ isSuperAdmin: admin, organizationId: organizationOrgId }}
           />
           <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} buildHref={pageUrl} itemLabel="exercises" />
         </>

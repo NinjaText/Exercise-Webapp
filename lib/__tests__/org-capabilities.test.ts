@@ -101,9 +101,12 @@ describe("canPairInteract", () => {
   const pair = (sender: typeof orgTrainer, recipient: typeof orgTrainer, sameOrg: boolean) =>
     canPairInteract({ sender, recipient, sameOrg, cap: "messaging" });
 
-  it("keeps trainer-org senders on today's rules (org not required)", () => {
+  it("requires the same org for trainer-org senders too (cross-org messaging fix)", () => {
     expect(pair(orgTrainer, orgClient, true)).toBe(true);
-    expect(pair(orgTrainer, orgClient, false)).toBe(true);
+    expect(pair(orgClient, orgTrainer, true)).toBe(true);
+    expect(pair(orgTrainer, orgClient, false)).toBe(false);
+    expect(pair(orgClient, orgTrainer, false)).toBe(false);
+    expect(pair(orgTrainer, coached, false)).toBe(false);
   });
   it("limits a club trainer to coached members of their own club", () => {
     expect(pair(clubTrainer, coached, true)).toBe(true);

@@ -285,6 +285,8 @@ export async function assignClientToPlanAction(planId: string, clientId: string 
 }
 export async function saveAiTemplateAction(planData: any) {
   const user = await getCurrentUser();
+  // Templates are trainer library items; a client must not create one.
+  if (user.role !== "TRAINER") return { success: false, error: "Forbidden" };
 
   try {
     const plan = await prisma.workoutPlan.create({

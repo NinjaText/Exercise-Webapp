@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateWorkoutPlan } from "@/lib/services/ai.service";
 import { isAiUsageLimitError } from "@/lib/ai/usage";
+import { getClientIdsForTrainer } from "@/lib/services/client.service";
 
 export async function POST(req: Request) {
   const { userId } = await auth();
@@ -18,7 +19,15 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const plan = await generateWorkoutPlan(body);
+    // The client's profile (PHI) seeds the prompt — only the caller's own
+    // clients, same as generatePlanAction / generateProgramAction.
+    if (body?.clientId) {
+      const clientIds = await getClientIdsForTrainer(dbUser.id);
+      if (!clientIds.includes(body.clientId)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+    const plan = await generateWorkoutPlan({ ...body, callerOrgId: dbUser.clerkOrgId });
     return NextResponse.json({ success: true, data: plan });
   } catch (error) {
     if (isAiUsageLimitError(error)) {

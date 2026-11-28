@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { PageShell } from "@/components/shared/page-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DataList, type Column } from "@/components/shared/data-list";
+import { AssessmentRowActions } from "@/components/outcomes/assessment-row-actions";
 
 function formatAssessmentType(type: string) {
   return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -67,14 +68,34 @@ function buildColumns(showClient: boolean): Column<AssessmentRow>[] {
       className: "text-muted-foreground",
       render: (a) => formatDate(a.createdAt),
     },
+    {
+      // Empty header: DataList places this in the phone card's top-right corner.
+      key: "actions",
+      header: "",
+      align: "right",
+      className: "w-12",
+      render: (a) => (
+        <AssessmentRowActions
+          assessment={{
+            id: a.id,
+            assessmentType: a.assessmentType,
+            typeLabel: formatAssessmentType(a.assessmentType),
+            value: a.value,
+            unit: a.unit,
+            notes: a.notes,
+          }}
+        />
+      ),
+    },
   ];
 }
 
 export default async function AssessmentsPage() {
   const user = await getCurrentUser();
+  const isTrainer = user.role === "TRAINER";
 
   let assessments: AssessmentRow[];
-  if (user.role === "TRAINER") {
+  if (isTrainer) {
     const clientIds = await getClientIdsForTrainer(user.id);
     assessments = await prisma.assessment.findMany({
       where: { clientId: { in: clientIds } },
@@ -95,7 +116,9 @@ export default async function AssessmentsPage() {
         description={
           assessments.length > 0
             ? `${assessments.length} measurement${assessments.length !== 1 ? "s" : ""} recorded`
-            : "Track measurements and outcomes over time"
+            : isTrainer
+              ? "Track your clients' measurements and outcomes over time"
+              : "Your measurements and outcomes over time"
         }
         primaryAction={
           <Button asChild>
@@ -112,14 +135,18 @@ export default async function AssessmentsPage() {
           <EmptyState
             icon={BarChart3}
             title="No assessments yet"
-            description="Record measurements over time to track client progress and outcomes."
+            description={
+              isTrainer
+                ? "Record measurements over time to track client progress and outcomes."
+                : "Record a measurement to start tracking your progress over time."
+            }
             actionLabel="Record First Assessment"
             actionHref="/assessments/new"
           />
         </Card>
       ) : (
         <DataList
-          columns={buildColumns(user.role === "TRAINER")}
+          columns={buildColumns(isTrainer)}
           data={assessments}
           keyExtractor={(a) => a.id}
         />
