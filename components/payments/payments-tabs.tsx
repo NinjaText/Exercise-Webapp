@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { CalendarSync, CircleAlert, Landmark, Receipt } from "lucide-react";
 import { DataList, type Column } from "@/components/shared/data-list";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -60,7 +60,7 @@ const CHARGE_COLUMNS: Column<ChargeRow>[] = [
     key: "date",
     header: "Date",
     className: SECONDARY,
-    render: (c) => format(c.created, "MMM d, yyyy"),
+    render: (c) => formatDate(c.created),
   },
   {
     key: "amount",
@@ -124,9 +124,9 @@ const SUBSCRIPTION_COLUMNS: Column<SubscriptionListItem>[] = [
     header: "Renews / ends",
     className: SECONDARY,
     render: (s) => {
-      if (s.status === "CANCELED") return s.canceledAt ? `Ended ${format(s.canceledAt, "MMM d, yyyy")}` : "Ended";
+      if (s.status === "CANCELED") return s.canceledAt ? `Ended ${formatDate(s.canceledAt)}` : "Ended";
       if (!s.currentPeriodEnd) return "—";
-      return `${s.cancelAtPeriodEnd ? "Ends" : "Renews"} ${format(s.currentPeriodEnd, "MMM d, yyyy")}`;
+      return `${s.cancelAtPeriodEnd ? "Ends" : "Renews"} ${formatDate(s.currentPeriodEnd)}`;
     },
   },
   {
@@ -164,7 +164,7 @@ const PAYOUT_COLUMNS: Column<PayoutRow>[] = [
   {
     key: "date",
     header: "Arrival",
-    render: (p) => format(p.arrivalDate, "MMM d, yyyy"),
+    render: (p) => formatDate(p.arrivalDate),
   },
   {
     key: "status",

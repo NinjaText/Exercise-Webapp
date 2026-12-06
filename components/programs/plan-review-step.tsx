@@ -8,16 +8,17 @@ import { Loader2, Pencil, Sparkles, Check } from 'lucide-react'
 import type { ClinicalPlan, WeekPlan } from '@/lib/ai/types/program-generation'
 import { StatusBadge } from '@/components/shared/status-badge'
 import type { StatusRole } from '@/lib/ui/status'
+import { formatDifficulty } from "@/lib/utils/formatting";
 
 const REHAB_STAGE_LABELS: Record<string, { label: string; role: StatusRole }> = {
-  EARLY_REHAB: { label: 'Early Rehab', role: 'info' },
-  MID_REHAB: { label: 'Mid Rehab', role: 'warning' },
-  LATE_REHAB: { label: 'Late Rehab', role: 'success' },
+  EARLY_REHAB: { label: 'Early Rehab', role: 'brand' },
+  MID_REHAB: { label: 'Mid Rehab', role: 'brand' },
+  LATE_REHAB: { label: 'Late Rehab', role: 'brand' },
   MAINTENANCE: { label: 'Maintenance', role: 'brand' },
-  BASE_BUILD: { label: 'Base Build', role: 'info' },
-  BUILD: { label: 'Build', role: 'warning' },
-  PEAK: { label: 'Peak', role: 'success' },
-  TAPER: { label: 'Taper', role: 'warning' },
+  BASE_BUILD: { label: 'Base Build', role: 'brand' },
+  BUILD: { label: 'Build', role: 'brand' },
+  PEAK: { label: 'Peak', role: 'brand' },
+  TAPER: { label: 'Taper', role: 'brand' },
   GENERAL_FITNESS: { label: 'General Fitness', role: 'brand' },
 }
 
@@ -87,7 +88,7 @@ export function PlanReviewStep({ plan, onConfirm, onBack, isGenerating }: PlanRe
                         dot={false}
                         size="sm"
                       />
-                      <span className="text-xs text-muted-foreground">· {week.difficultyLevel}</span>
+                      <span className="text-xs text-muted-foreground">· {formatDifficulty(week.difficultyLevel)}</span>
                     </div>
 
                     {isEditing ? (
@@ -118,7 +119,7 @@ export function PlanReviewStep({ plan, onConfirm, onBack, isGenerating }: PlanRe
                           aria-label="What to avoid"
                         />
                         <Button size="sm" variant="outline" onClick={() => saveEdit(week.week)}>
-                          <Check className="h-3 w-3 mr-1" /> Save
+                          <Check className="size-3 mr-1" /> Save
                         </Button>
                       </div>
                     ) : (
@@ -139,10 +140,10 @@ export function PlanReviewStep({ plan, onConfirm, onBack, isGenerating }: PlanRe
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 shrink-0 text-muted-foreground"
+                      className="size-7 shrink-0 text-muted-foreground"
                       onClick={() => startEdit(week)}
                     >
-                      <Pencil className="h-3 w-3" />
+                      <Pencil className="size-3" />
                     </Button>
                   )}
                 </div>
@@ -159,13 +160,13 @@ export function PlanReviewStep({ plan, onConfirm, onBack, isGenerating }: PlanRe
         <Button onClick={handleConfirm} disabled={isGenerating}>
           {isGenerating ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 size-4 animate-spin" />
               Generating Exercises...
             </>
           ) : (
             <>
-              <Sparkles className="mr-2 h-4 w-4" />
-              Generate Exercises
+              <Sparkles className="mr-2 size-4" />
+              Generate exercises
             </>
           )}
         </Button>

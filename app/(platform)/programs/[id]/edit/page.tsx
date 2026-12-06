@@ -24,7 +24,7 @@ export default async function EditProgramPage({ params }: Props) {
     programService.getProgramById(id),
     getOrganizationProfile().catch(() => null),
   ]);
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
 
   if (!program || program.trainerId !== user.id) notFound();
 

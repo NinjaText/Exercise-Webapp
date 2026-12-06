@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Card } from "@/components/ui/card";
 import { CalendarDays, Sparkles, Target } from "lucide-react";
 import { getViewerToday } from "@/lib/utils/viewer-day.server";
+import { pluralize } from "@/lib/utils/formatting";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 //
@@ -77,17 +78,17 @@ async function ClientHabitsView({ clientId, today }: { clientId: string; today: 
 
   return (
     <PageShell>
-      <PageHeader title="My Habits" description={getTodayLabel(today)} primaryAction={<AddHabitDialog />} />
+      <PageHeader title="Habits" description={getTodayLabel(today)} primaryAction={<AddHabitDialog />} />
 
       {/* ── Daily progress summary ────────────────────────────────────── */}
       {totalHabits > 0 && (
         <Card className="flex-row items-center gap-3 px-5 py-4">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success-soft text-success-foreground">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Sparkles className="size-4" aria-hidden />
           </div>
           <div className="min-w-0">
             <p className="text-label text-foreground tabular-nums">
-              {completedToday} of {totalHabits} habits done today
+              {completedToday} of {pluralize(totalHabits, "habit")} done today
             </p>
             <p className="text-caption">
               {completedToday === totalHabits && totalHabits > 0
@@ -134,7 +135,7 @@ async function ClientHabitsView({ clientId, today }: { clientId: string; today: 
 
       {/* ── This Week overview ────────────────────────────────────────── */}
       {totalHabits > 0 && (
-        <SectionCard title="This Week" icon={CalendarDays} contentClassName="px-0 pb-0">
+        <SectionCard title="This week" icon={CalendarDays} contentClassName="px-0 pb-0">
           <ul className="divide-y divide-border border-t border-border">
             {habits.map((habit) => {
               const wl = weekLogsByHabit.get(habit.id) ?? [];
@@ -185,10 +186,10 @@ async function TrainerHabitsView({ trainerId, today }: { trainerId: string; toda
   return (
     <PageShell>
       <PageHeader
-        title="Client Habits"
+        title="Habits"
         description={
           totalHabits > 0
-            ? `${totalHabits} habit${totalHabits !== 1 ? "s" : ""} assigned across ${grouped.length} client${grouped.length !== 1 ? "s" : ""}`
+            ? `${pluralize(totalHabits, "habit")} assigned across ${pluralize(grouped.length, "client")}`
             : "Assign habits to your clients to help them build healthy routines"
         }
         primaryAction={<AddHabitDialog clients={clients} />}
@@ -216,7 +217,7 @@ async function TrainerHabitsView({ trainerId, today }: { trainerId: string; toda
           <h2 className="flex items-baseline gap-2 text-heading text-foreground">
             {client.firstName} {client.lastName}
             <span className="text-caption font-normal tabular-nums">
-              {habits.length} habit{habits.length !== 1 ? "s" : ""}
+              {pluralize(habits.length, "habit")}
             </span>
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -268,7 +269,7 @@ function WeekDots({ logs, today }: { logs: { date: Date | string; completed: boo
           <div key={i} className="flex flex-col items-center gap-0.5">
             <div
               className={[
-                "h-2 w-2 rounded-full",
+                "size-2 rounded-full",
                 isDone
                   ? "bg-success"
                   : isFuture
@@ -278,7 +279,7 @@ function WeekDots({ logs, today }: { logs: { date: Date | string; completed: boo
             />
             <span
               className={[
-                "text-[9px] font-medium leading-none",
+                "text-caption font-medium leading-none",
                 isToday ? "text-primary" : "text-muted-foreground/60",
               ].join(" ")}
             >

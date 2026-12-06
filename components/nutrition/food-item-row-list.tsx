@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -39,6 +40,11 @@ interface FoodItemRowListProps {
   /** When set, each row gets a "Re-estimate" button that re-runs the AI for that row. */
   onReestimate?: (index: number) => void;
   reestimatingIndex?: number | null;
+  /** Ids the rows' name inputs get (`${idPrefix}-${index}`), so a form can focus them. */
+  idPrefix?: string;
+  /** Row whose name input is marked invalid and pointed at the `errorId` message. */
+  invalidIndex?: number | null;
+  errorId?: string;
 }
 
 export function FoodItemRowList({
@@ -49,6 +55,9 @@ export function FoodItemRowList({
   descriptionPlaceholder = "e.g. Grilled chicken breast",
   onReestimate,
   reestimatingIndex = null,
+  idPrefix,
+  errorId,
+  invalidIndex = null,
 }: FoodItemRowListProps) {
   return (
     <div className="space-y-3">
@@ -59,21 +68,27 @@ export function FoodItemRowList({
         <div key={i} className="space-y-2 rounded-lg p-3 ring-1 ring-border/50">
           <div className="flex items-center gap-2">
             <Input
+              id={idPrefix ? `${idPrefix}-${i}` : undefined}
+              aria-label="Food name"
+              aria-invalid={invalidIndex === i ? true : undefined}
+              aria-describedby={invalidIndex === i ? errorId : undefined}
               value={item.description}
               onChange={(e) => onChange(i, "description", e.target.value)}
               disabled={disabled}
               placeholder={descriptionPlaceholder}
               className="h-8 flex-1 text-sm max-sm:h-10 max-sm:text-base"
             />
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => onRemove(i)}
               disabled={disabled}
               aria-label="Remove item"
-              className="-mr-2 flex size-10 shrink-0 items-center justify-center text-muted-foreground hover:text-destructive sm:mr-0 sm:size-auto"
+              className="-mr-2 size-10 text-muted-foreground hover:text-destructive sm:mr-0 sm:size-7"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+              <Trash2 className="size-3.5" />
+            </Button>
           </div>
           <div className="flex items-center gap-2">
             <Input
@@ -90,28 +105,28 @@ export function FoodItemRowList({
                 disabled={disabled || item.description.trim().length === 0}
                 className={
                   isStale
-                    ? "inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-2 py-1 max-sm:min-h-10 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                    : "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 max-sm:min-h-10 text-[11px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                    ? "inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-2 py-1 max-sm:min-h-10 text-caption font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    : "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 max-sm:min-h-10 text-caption font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
                 }
               >
-                {isReestimating ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                {isReestimating ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
                 Re-estimate
               </button>
             )}
           </div>
           {onReestimate && isStale && (
-            <p className="text-[11px] leading-snug text-primary">
+            <p className="text-caption leading-snug text-primary">
               Food or amount changed. Re-estimate to update the numbers, or edit them yourself.
             </p>
           )}
           {item.components && item.components.length > 0 && (
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-caption leading-snug text-muted-foreground">
               Includes {item.components.join(", ")} (already counted in this item&apos;s totals)
             </p>
           )}
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             <div className="space-y-0.5">
-              <Label className="text-[10px] font-normal text-muted-foreground">Calories (kcal)</Label>
+              <Label className="text-caption">Calories (kcal)</Label>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -123,7 +138,7 @@ export function FoodItemRowList({
               />
             </div>
             <div className="space-y-0.5">
-              <Label className="text-[10px] font-normal text-muted-foreground">Protein (g)</Label>
+              <Label className="text-caption">Protein (g)</Label>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -135,7 +150,7 @@ export function FoodItemRowList({
               />
             </div>
             <div className="space-y-0.5">
-              <Label className="text-[10px] font-normal text-muted-foreground">Carbs (g)</Label>
+              <Label className="text-caption">Carbs (g)</Label>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -147,7 +162,7 @@ export function FoodItemRowList({
               />
             </div>
             <div className="space-y-0.5">
-              <Label className="text-[10px] font-normal text-muted-foreground">Fat (g)</Label>
+              <Label className="text-caption">Fat (g)</Label>
               <Input
                 type="number"
                 inputMode="decimal"

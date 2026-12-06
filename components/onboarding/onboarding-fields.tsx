@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/shared/form-section";
-import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /**
  * Small field wrappers shared by the onboarding step forms: label, control and
@@ -79,29 +79,29 @@ interface SelectFieldProps {
   required?: boolean;
 }
 
-/** Native select (keeps the plain string value), styled like Input. */
+/** ui Select (UI standard 3) with a plain string value; "" means nothing chosen. */
 export function SelectField({ id, label, value, onValueChange, placeholder, options, error, hint, required }: SelectFieldProps) {
+  const items = Object.fromEntries(options.map((o) => [o.value, o.label]));
   return (
     <FormField label={label} htmlFor={id} error={error} hint={hint} required={required}>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onValueChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-required={required || undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(
-          "h-9 w-full min-w-0 rounded-md border border-input bg-surface px-3 text-base text-foreground shadow-xs outline-none transition-[color,border-color,box-shadow] md:text-sm",
-          "hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
-        )}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Select items={items} value={value || null} onValueChange={(v) => onValueChange(v ? String(v) : "")}>
+        <SelectTrigger
+          id={id}
+          className="w-full"
+          aria-invalid={error ? true : undefined}
+          aria-required={required || undefined}
+          aria-describedby={describedBy(id, error, hint)}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </FormField>
   );
 }

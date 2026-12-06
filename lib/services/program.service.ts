@@ -573,11 +573,54 @@ export async function updateFollowAlongProgram(
   return updateProgram(id, data);
 }
 
+/**
+ * Archives a program. For a client's copy this also takes its not-yet-started
+ * sessions off the client's calendar — otherwise they linger on the calendar
+ * and in "Up next" and then turn Missed for a program the trainer withdrew.
+ * Started, completed, missed and skipped sessions stay as history.
+ * restoreProgram puts the remaining schedule back.
+ */
 export async function deleteProgram(id: string) {
-  return prisma.program.update({
-    where: { id },
-    data: { status: "ARCHIVED" },
+  return prisma.$transaction(async (tx) => {
+    const program = await tx.program.update({
+      where: { id },
+      data: { status: "ARCHIVED" },
+    });
+    if (program.clientId) {
+      await tx.workoutSessionV2.deleteMany({
+        where: { workout: { programId: id }, status: "SCHEDULED" },
+      });
+    }
+    return program;
   });
+}
+
+/**
+ * Undoes deleteProgram. A library program goes back to DRAFT; a client's copy
+ * goes back to ACTIVE and gets its schedule rebuilt from today on (days that
+ * passed while it was archived aren't brought back as instant Missed). Rows
+ * archived before deleteProgram cleared sessions may still hold past
+ * SCHEDULED sessions — those are dropped for the same reason.
+ */
+export async function restoreProgram(id: string, now: Date = new Date()) {
+  const existing = await prisma.program.findUnique({ where: { id }, select: { clientId: true } });
+  if (!existing) throw new Error("Program not found");
+
+  const program = await prisma.program.update({
+    where: { id },
+    data: { status: existing.clientId ? "ACTIVE" : "DRAFT" },
+  });
+  if (existing.clientId) {
+    await prisma.workoutSessionV2.deleteMany({
+      where: {
+        workout: { programId: id },
+        status: "SCHEDULED",
+        scheduledDate: { lt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) },
+      },
+    });
+    await syncClientProgramSessions(id, now);
+  }
+  return program;
 }
 
 async function assertNotLinkedToSellablePackage(id: string) {
@@ -863,7 +906,7 @@ export async function syncClientProgramSessions(programId: string, now: Date = n
  *
  * Mirrors assignProgram's attach step but deliberately writes no startDate and
  * pre-generates no WorkoutSessionV2 rows. The mark-missed-sessions cron flips
- * any SCHEDULED session older than 24h to MISSED with no program-type
+ * any SCHEDULED session past its grace period to MISSED with no program-type
  * awareness, so a Resource must never own a SCHEDULED row — its session is
  * created lazily, as IN_PROGRESS, the moment the client actually starts it.
  */

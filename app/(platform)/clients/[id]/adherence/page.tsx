@@ -12,7 +12,8 @@ import { PageShell } from "@/components/shared/page-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Target, CheckCircle2, XCircle, Gauge, ClipboardList } from "lucide-react";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -38,7 +39,6 @@ export default async function ClientAdherencePage({ params }: Props) {
       <PageHeader
         title="Sessions"
         description={clientName}
-        back={{ label: "Back to client", href: `/clients/${id}` }}
         breadcrumb={[
           { label: "Clients", href: "/clients" },
           { label: clientName, href: `/clients/${id}` },
@@ -48,25 +48,27 @@ export default async function ClientAdherencePage({ params }: Props) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
+          size="compact"
           label="Completion rate"
           value={`${completionRate}%`}
           icon={Target}
           role={completionRate >= 70 ? "success" : completionRate >= 40 ? "warning" : "danger"}
         />
-        <StatCard label="Completed" value={completed} icon={CheckCircle2} role="success" />
+        <StatCard size="compact" label="Completed" value={completed} icon={CheckCircle2} role="brand" />
         <StatCard
+          size="compact"
           label="Missed / skipped"
           value={missed + skipped}
           icon={XCircle}
-          role={missed + skipped > 0 ? "warning" : "neutral"}
+          role={missed + skipped > 0 ? "warning" : "brand"}
         />
-        <StatCard label="Avg RPE" value={avgRPE != null ? `${avgRPE}/10` : "—"} icon={Gauge} />
+        <StatCard size="compact" label="Avg RPE" value={avgRPE != null ? `${avgRPE}/10` : "—"} icon={Gauge} role="brand" />
       </div>
 
       <SectionCard title="Overall completion" icon={Target}>
         <Progress value={completionRate} className="h-2" />
         <p className="mt-3 text-body text-muted-foreground tabular-nums">
-          {completed} of {total} sessions completed
+          {completed} of {pluralize(total, "session")} completed
         </p>
       </SectionCard>
 
@@ -94,12 +96,12 @@ export default async function ClientAdherencePage({ params }: Props) {
                 <div className="w-full min-w-0 sm:w-auto">
                   <p className="truncate text-label text-foreground">{session.workout.name}</p>
                   <p className="text-caption">
-                    {format(new Date(session.scheduledDate), "MMM d, yyyy")}
+                    {formatDate(session.scheduledDate)}
                     {session.workout.program?.name && <span> · {session.workout.program.name}</span>}
                   </p>
                   {session.originalScheduledDate && (
                     <p className="mt-0.5 text-caption">
-                      Rescheduled from {format(new Date(session.originalScheduledDate), "MMM d, yyyy")}
+                      Rescheduled from {formatDate(session.originalScheduledDate)}
                       {session.rescheduledBy && ` by ${session.rescheduledBy}`}
                     </p>
                   )}

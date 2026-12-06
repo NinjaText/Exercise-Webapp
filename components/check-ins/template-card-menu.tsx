@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { deleteCheckInTemplateAction } from "@/actions/checkin-actions";
 import { callAction } from "@/lib/utils/call-action";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface TemplateCardMenuProps {
   templateId: string;
@@ -42,7 +43,7 @@ export function TemplateCardMenu({ templateId, templateName, assignmentCount, re
 
   const inUse = assignmentCount > 0 || responseCount > 0;
   const description = inUse
-    ? `"${templateName}" is assigned to ${assignmentCount} client${assignmentCount === 1 ? "" : "s"} and has ${responseCount} response${responseCount === 1 ? "" : "s"}. Deleting it removes those assignments and their answers for good.`
+    ? `"${templateName}" is assigned to ${pluralize(assignmentCount, "client")} and has ${pluralize(responseCount, "response")}. Deleting it removes those assignments and their answers for good.`
     : `"${templateName}" will be removed. This cannot be undone.`;
 
   return (

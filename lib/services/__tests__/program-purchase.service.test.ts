@@ -12,6 +12,7 @@ const clerkMocks = vi.hoisted(() => ({
   getUserList: vi.fn(async () => ({ data: [] })),
   createUser: vi.fn(async () => ({ id: 'clerk_new', firstName: 'Pat', lastName: 'Buyer', imageUrl: '' })),
   createOrganizationMembership: vi.fn(async () => ({})),
+  getUser: vi.fn(async (): Promise<any> => ({ id: 'clerk_x', privateMetadata: {} })),
 }))
 
 vi.mock('@/lib/prisma', () => ({
@@ -33,6 +34,7 @@ vi.mock('@clerk/nextjs/server', () => ({
     users: {
       getUserList: clerkMocks.getUserList,
       createUser: clerkMocks.createUser,
+      getUser: clerkMocks.getUser,
     },
     organizations: { createOrganizationMembership: clerkMocks.createOrganizationMembership },
   })),
@@ -41,7 +43,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 import { prisma } from '@/lib/prisma'
 import { duplicateProgram, assignProgram } from '@/lib/services/program.service'
 import { sendProgramWelcomeEmail } from '@/lib/email/send-program-welcome'
-import { fulfillProgramPurchase, retryStuckProgramPurchases, getPurchaseBySessionId, canAssignPurchaseTo, NEEDS_REVIEW_STATUS } from '../program-purchase.service'
+import { fulfillProgramPurchase, retryStuckProgramPurchases, getPurchaseBySessionId, canAssignPurchaseTo, NEEDS_REVIEW_STATUS, claimTicketSecondsLeft, CLAIM_TICKET_WINDOW_MS, PURCHASE_CREATED_ACCOUNT_KEY, FULFILLMENT_FAILED_STATUS, RETRY_GIVE_UP_AFTER_MS } from '../program-purchase.service'
 
 const session = {
   id: 'cs_test_1', email: 'buyer@example.com',
@@ -152,6 +154,49 @@ describe('fulfillProgramPurchase', () => {
     expect(upsert.update).not.toHaveProperty('clerkId')
   })
 
+  describe('account ownership (passwordless claim only for accounts this purchase created)', () => {
+    it('stamps a Clerk user it creates with the checkout session id and links the claim page', async () => {
+      await fulfillProgramPurchase(session)
+      expect(clerkMocks.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ privateMetadata: { [PURCHASE_CREATED_ACCOUNT_KEY]: 'cs_test_1' } })
+      )
+      const email = vi.mocked(sendProgramWelcomeEmail).mock.calls[0][0]
+      expect(email.isNewAccount).toBe(true)
+      expect(email.loginUrl).toContain('/success?session_id=cs_test_1')
+    })
+
+    it('an existing Clerk user found by email is not "new" and gets a plain sign-in link', async () => {
+      clerkMocks.getUserList.mockResolvedValueOnce({ data: [{ id: 'clerk_victim', firstName: 'V', privateMetadata: {} }] } as any)
+      await fulfillProgramPurchase(session)
+      expect(clerkMocks.createUser).not.toHaveBeenCalled()
+      const email = vi.mocked(sendProgramWelcomeEmail).mock.calls[0][0]
+      expect(email.isNewAccount).toBe(false)
+      expect(email.loginUrl).toMatch(/\/sign-in$/)
+      expect(email.loginUrl).not.toContain('session_id')
+    })
+
+    it('an existing DB client gets a plain sign-in link', async () => {
+      vi.mocked(prisma.user.findUnique).mockReset()
+      vi.mocked(prisma.user.findUnique)
+        .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
+        .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_jane', firstName: 'Pat' } as any)
+      await fulfillProgramPurchase(session)
+      const email = vi.mocked(sendProgramWelcomeEmail).mock.calls[0][0]
+      expect(email.isNewAccount).toBe(false)
+      expect(email.loginUrl).not.toContain('session_id')
+    })
+
+    it('a retry still treats the account an earlier run of this purchase created as new', async () => {
+      vi.mocked(prisma.user.findUnique).mockReset()
+      vi.mocked(prisma.user.findUnique)
+        .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
+        .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_jane', firstName: 'Pat' } as any)
+      clerkMocks.getUser.mockResolvedValueOnce({ id: 'clerk_x', privateMetadata: { [PURCHASE_CREATED_ACCOUNT_KEY]: 'cs_test_1' } })
+      await fulfillProgramPurchase(session)
+      expect(vi.mocked(sendProgramWelcomeEmail).mock.calls[0][0].isNewAccount).toBe(true)
+    })
+  })
+
   describe('existing accounts that must not be re-homed (S5)', () => {
     it.each([
       ['a client of another org', { id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_other' }],
@@ -212,13 +257,13 @@ describe('retryStuckProgramPurchases', () => {
     vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([
       {
         id: 'pp1', stripeCheckoutSessionId: 'cs_test_1', buyerEmail: 'buyer@example.com',
-        amountInCents: 7999, currency: 'usd', packageIds: ['pkg1'],
+        amountInCents: 7999, currency: 'usd', packageIds: ['pkg1'], createdAt: new Date(),
       } as any,
     ])
 
     const result = await retryStuckProgramPurchases()
 
-    expect(result).toEqual({ retried: 1, succeeded: 1, failed: 0 })
+    expect(result).toEqual({ retried: 1, succeeded: 1, failed: 0, gaveUp: 0 })
     expect(duplicateProgram).toHaveBeenCalledWith('tmpl1', 'trainer1', false, { keepName: true })
     expect(prisma.programPurchase.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'COMPLETED' }) })
@@ -227,8 +272,8 @@ describe('retryStuckProgramPurchases', () => {
 
   it('marks a purchase FAILED and continues to the next row when one retry throws', async () => {
     vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([
-      { id: 'ppBad', stripeCheckoutSessionId: 'cs_bad', buyerEmail: 'bad@example.com', amountInCents: 100, currency: 'usd', packageIds: ['pkgBad'] } as any,
-      { id: 'ppGood', stripeCheckoutSessionId: 'cs_good', buyerEmail: 'good@example.com', amountInCents: 7999, currency: 'usd', packageIds: ['pkg1'] } as any,
+      { id: 'ppBad', stripeCheckoutSessionId: 'cs_bad', buyerEmail: 'bad@example.com', amountInCents: 100, currency: 'usd', packageIds: ['pkgBad'], createdAt: new Date() } as any,
+      { id: 'ppGood', stripeCheckoutSessionId: 'cs_good', buyerEmail: 'good@example.com', amountInCents: 7999, currency: 'usd', packageIds: ['pkg1'], createdAt: new Date() } as any,
     ])
     vi.mocked(prisma.coachPackage.findMany).mockImplementation(((args: any) => {
       if (args?.where?.id?.in?.includes('pkgBad')) return Promise.resolve([]) // triggers "packages not found"
@@ -237,7 +282,7 @@ describe('retryStuckProgramPurchases', () => {
 
     const result = await retryStuckProgramPurchases()
 
-    expect(result).toEqual({ retried: 2, succeeded: 1, failed: 1 })
+    expect(result).toEqual({ retried: 2, succeeded: 1, failed: 1, gaveUp: 0 })
     expect(prisma.programPurchase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: 'ppBad' }),
@@ -248,6 +293,67 @@ describe('retryStuckProgramPurchases', () => {
     expect(prisma.programPurchase.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'COMPLETED' }) })
     )
+  })
+})
+
+describe('retryStuckProgramPurchases retry cap', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z')
+  const badRow = (ageMs: number) => ({
+    id: 'ppBad', stripeCheckoutSessionId: 'cs_bad', buyerEmail: 'bad@example.com', trainerId: 'trainer1',
+    amountInCents: 100, currency: 'usd', packageIds: ['pkgBad'], createdAt: new Date(now - ageMs),
+  } as any)
+
+  beforeEach(() => {
+    vi.mocked(prisma.coachPackage.findMany).mockResolvedValue([]) // "packages not found" every time
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('keeps a failure retryable (FAILED) while it is inside the retry window', async () => {
+    vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([badRow(RETRY_GIVE_UP_AFTER_MS - 60_000)])
+
+    const result = await retryStuckProgramPurchases(undefined, now)
+
+    expect(result).toEqual({ retried: 1, succeeded: 0, failed: 1, gaveUp: 0 })
+    expect(prisma.programPurchase.updateMany).toHaveBeenCalledWith({
+      where: { id: 'ppBad', status: { not: 'COMPLETED' } },
+      data: { status: 'FAILED' },
+    })
+  })
+
+  it('parks a purchase still failing past the window in the terminal state and logs it', async () => {
+    vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([badRow(RETRY_GIVE_UP_AFTER_MS)])
+
+    const result = await retryStuckProgramPurchases(undefined, now)
+
+    expect(result).toEqual({ retried: 1, succeeded: 0, failed: 1, gaveUp: 1 })
+    expect(prisma.programPurchase.updateMany).toHaveBeenCalledWith({
+      where: { id: 'ppBad', status: { not: 'COMPLETED' } },
+      data: { status: FULFILLMENT_FAILED_STATUS },
+    })
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('giving up on session cs_bad'))
+  })
+
+  it('never picks terminal rows up again (only PENDING/FAILED are queried)', async () => {
+    vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([])
+
+    await retryStuckProgramPurchases(undefined, now)
+
+    const where = vi.mocked(prisma.programPurchase.findMany).mock.calls[0][0]!.where as any
+    expect(where.status.in).not.toContain(FULFILLMENT_FAILED_STATUS)
+  })
+
+  it('still completes an old purchase that finally succeeds', async () => {
+    vi.mocked(prisma.coachPackage.findMany).mockResolvedValue([
+      { id: 'pkg1', name: 'Golf Back Pain', programTemplateId: 'tmpl1', trainerId: 'trainer1', priceInCents: 7999 } as any,
+    ])
+    vi.mocked(prisma.programPurchase.findMany).mockResolvedValue([
+      { ...badRow(RETRY_GIVE_UP_AFTER_MS * 2), stripeCheckoutSessionId: 'cs_test_1', buyerEmail: 'buyer@example.com', packageIds: ['pkg1'] },
+    ])
+
+    const result = await retryStuckProgramPurchases(undefined, now)
+
+    expect(result).toEqual({ retried: 1, succeeded: 1, failed: 0, gaveUp: 0 })
+    expect(prisma.programPurchase.updateMany).not.toHaveBeenCalled()
   })
 })
 
@@ -269,5 +375,42 @@ describe('getPurchaseBySessionId', () => {
     vi.mocked(prisma.programPurchase.findUnique).mockResolvedValue(null)
 
     expect(await getPurchaseBySessionId('cs_missing')).toBeNull()
+  })
+})
+
+describe('claimTicketSecondsLeft', () => {
+  const now = 1_000_000_000_000
+  const purchase = {
+    stripeCheckoutSessionId: 'cs_1', status: 'COMPLETED', buyerClerkId: 'clerk_new', accountClaimedAt: null,
+  }
+  const createdUser = {
+    id: 'clerk_new', createdAt: now - 60_000, passwordEnabled: false,
+    privateMetadata: { [PURCHASE_CREATED_ACCOUNT_KEY]: 'cs_1' },
+  }
+
+  it('allows a ticket for the account this purchase created, for the rest of the window', () => {
+    expect(claimTicketSecondsLeft(purchase, createdUser, now)).toBe((CLAIM_TICKET_WINDOW_MS - 60_000) / 1000)
+  })
+
+  it('refuses a pre-existing account (no purchase stamp) — the takeover case', () => {
+    expect(claimTicketSecondsLeft(purchase, { ...createdUser, privateMetadata: {} }, now)).toBe(0)
+  })
+
+  it('refuses an account created by a different purchase', () => {
+    expect(claimTicketSecondsLeft(purchase, { ...createdUser, privateMetadata: { [PURCHASE_CREATED_ACCOUNT_KEY]: 'cs_other' } }, now)).toBe(0)
+  })
+
+  it('refuses once a password exists', () => {
+    expect(claimTicketSecondsLeft(purchase, { ...createdUser, passwordEnabled: true }, now)).toBe(0)
+  })
+
+  it('refuses after the window has passed (old success URL / welcome email link)', () => {
+    expect(claimTicketSecondsLeft(purchase, { ...createdUser, createdAt: now - CLAIM_TICKET_WINDOW_MS - 1 }, now)).toBe(0)
+  })
+
+  it('refuses a claimed, non-completed, or mismatched purchase', () => {
+    expect(claimTicketSecondsLeft({ ...purchase, accountClaimedAt: new Date() }, createdUser, now)).toBe(0)
+    expect(claimTicketSecondsLeft({ ...purchase, status: 'PENDING' }, createdUser, now)).toBe(0)
+    expect(claimTicketSecondsLeft({ ...purchase, buyerClerkId: 'clerk_other' }, createdUser, now)).toBe(0)
   })
 })

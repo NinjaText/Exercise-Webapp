@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pluralize } from "@/lib/utils/formatting";
 import { MESSAGES_PANE_SURFACE, MESSAGES_VIEWPORT_HEIGHT } from "@/components/messages/layout-classes";
 import { getDisplayName } from "@/lib/utils/display-name";
 
@@ -52,7 +53,7 @@ export default async function MessagesPage({ searchParams }: Props) {
         title="Inbox"
         description={
           threads.length > 0
-            ? `${threads.length} conversation${threads.length !== 1 ? "s" : ""}`
+            ? pluralize(threads.length, "conversation")
             : "Your conversations"
         }
         primaryAction={<NewMessageDialog contacts={contacts} />}
@@ -63,7 +64,7 @@ export default async function MessagesPage({ searchParams }: Props) {
           <EmptyState
             icon={MessageSquare}
             title="No messages yet"
-            description="Start a conversation by clicking New Message above."
+            description="Start a conversation by clicking New message above."
           />
         </div>
       ) : (
@@ -177,7 +178,7 @@ async function TrainerInbox({
             description={
               unreadOnly
                 ? "You're all caught up."
-                : "Start a conversation by clicking New Message above."
+                : "Start a conversation by clicking New message above."
             }
             action={
               unreadOnly ? (

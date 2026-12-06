@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConnectStatusCard } from "@/components/payments/connect-status-card";
 import { OffersPanel, type OfferCardData } from "@/components/payments/offers-panel";
 import { ChargesTab, PayoutsTab, SubscriptionsTab } from "@/components/payments/payments-tabs";
+import { pluralize } from "@/lib/utils/formatting";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -129,7 +130,7 @@ export default async function PaymentsPage({ searchParams }: Props) {
           <Alert>
             <CircleAlert aria-hidden />
             <AlertDescription>
-              {orphaned} membership{orphaned === 1 ? " is" : "s are"} billed on a Stripe account that is no longer
+              {pluralize(orphaned, "membership")} {orphaned === 1 ? "is" : "are"} billed on a Stripe account that is no longer
               connected. Manage or cancel {orphaned === 1 ? "it" : "them"} in that account&apos;s Stripe Dashboard.
             </AlertDescription>
           </Alert>

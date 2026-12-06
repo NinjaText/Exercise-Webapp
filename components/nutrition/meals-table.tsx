@@ -2,11 +2,15 @@
 
 import { Fragment, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { ChevronRight, MessageCircle, Trash2, Loader2, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteNutritionLogAction } from "@/actions/nutrition-actions";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
+import { formatTime } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CommentThread } from "./comment-thread";
 import { EditMealGroupDialog } from "./edit-meal-group-dialog";
@@ -55,12 +59,8 @@ interface DayGroup {
   meals: MealGroup[];
 }
 
-const MEAL_BADGE_STYLE: Record<string, string> = {
-  BREAKFAST: "bg-warning-soft text-warning-foreground",
-  LUNCH: "bg-success-soft text-success-foreground",
-  DINNER: "bg-info-soft text-info-foreground",
-  SNACK: "bg-brand-soft text-brand-foreground",
-};
+/** One brand tint for every meal type: the label carries the meaning, not a colour. */
+const MEAL_BADGE_CLASS = "bg-brand-soft text-brand-foreground";
 
 const MEAL_ORDER = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
@@ -71,26 +71,49 @@ const MEAL_LABELS: Record<string, string> = {
   SNACK: "Snack",
 };
 
-function DeleteLogButton({ logId, className }: { logId: string; className?: string }) {
+function DeleteLogButton({
+  logId,
+  description,
+  className,
+}: {
+  logId: string;
+  description: string;
+  className?: string;
+}) {
   const [isPending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleDelete() {
     startTransition(async () => {
       const result = await deleteNutritionLogAction(logId);
-      if (!result.success) toast.error(result.error ?? "Failed to delete");
+      if (result.success) toast.success("Item deleted");
+      else toast.error(result.error ?? "Failed to delete");
     });
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleDelete}
-      disabled={isPending}
-      aria-label="Delete item"
-      className={cn("rounded-md p-1 text-muted-foreground hover:text-destructive", className)}
-    >
-      {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-    </button>
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        onClick={() => setConfirmOpen(true)}
+        disabled={isPending}
+        aria-label="Delete item"
+        className={cn("text-muted-foreground hover:text-destructive", className)}
+      >
+        {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+      </Button>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Delete this item?"
+        description={`"${description}" will be removed from this meal. This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={handleDelete}
+      />
+    </>
   );
 }
 
@@ -159,9 +182,8 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
 
   if (logs.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-xl py-12 text-center ring-1 ring-dashed ring-border/60">
-        <UtensilsCrossed className="h-6 w-6 text-muted-foreground/50" />
-        <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+      <div className="rounded-xl ring-1 ring-border/50">
+        <EmptyState size="compact" icon={UtensilsCrossed} title={emptyMessage} />
       </div>
     );
   }
@@ -197,16 +219,15 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                     >
                       {photoUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-md object-cover" />
+                        <img src={photoUrl} alt="" className="size-11 shrink-0 rounded-md object-cover" />
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <Badge variant="secondary" className={cn("font-medium", MEAL_BADGE_STYLE[meal.mealType])}>
+                          <Badge variant="secondary" className={cn("font-medium", MEAL_BADGE_CLASS)}>
                             {MEAL_LABELS[meal.mealType] ?? meal.mealType}
                           </Badge>
                           <span className="text-caption text-muted-foreground">
-                            {format(new Date(meal.logs[0].loggedAt), "h:mm a")} · {meal.logs.length} item
-                            {meal.logs.length !== 1 ? "s" : ""}
+                            {formatTime(meal.logs[0].loggedAt)} · {pluralize(meal.logs.length, "item")}
                           </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-body">{itemNames}</p>
@@ -218,15 +239,15 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                       </div>
                       <ChevronRight
                         className={cn(
-                          "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
+                          "mt-1 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
                           isOpen && "rotate-90"
                         )}
                       />
                     </button>
                     <div className="flex shrink-0 items-center [&_[data-slot=dialog-trigger]]:inline-flex [&_[data-slot=dialog-trigger]]:size-10 [&_[data-slot=dialog-trigger]]:items-center [&_[data-slot=dialog-trigger]]:justify-center">
                       {mealCommentCount > 0 && (
-                        <span className="flex items-center gap-0.5 px-1 text-xs text-primary">
-                          <MessageCircle className="h-3.5 w-3.5" />
+                        <span className="flex items-center gap-0.5 px-1 text-caption text-primary">
+                          <MessageCircle className="size-3.5" />
                           {mealCommentCount}
                         </span>
                       )}
@@ -268,9 +289,9 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                                   logComments.length > 0 ? "text-primary" : "text-muted-foreground"
                                 )}
                               >
-                                <MessageCircle className="h-4 w-4" />
+                                <MessageCircle className="size-4" />
                                 {logComments.length > 0 && (
-                                  <span className="absolute top-1.5 right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                                  <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-caption leading-none font-bold text-primary-foreground">
                                     {logComments.length}
                                   </span>
                                 )}
@@ -278,6 +299,7 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                               {canDelete && (
                                 <DeleteLogButton
                                   logId={log.id}
+                                  description={log.description}
                                   className="inline-flex size-10 shrink-0 items-center justify-center p-0"
                                 />
                               )}
@@ -327,7 +349,7 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
             <Fragment key={group.dateKey}>
               {groups.length > 1 && (
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableCell colSpan={8} className="py-1.5 text-xs font-semibold text-muted-foreground">
+                  <TableCell colSpan={8} className="py-1.5 text-caption font-semibold">
                     {formatUtcDate(group.date)}
                   </TableCell>
                 </TableRow>
@@ -351,13 +373,13 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                         <div className="flex items-center gap-1.5">
                           <ChevronRight
                             className={cn(
-                              "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+                              "size-3.5 shrink-0 text-muted-foreground transition-transform",
                               isOpen && "rotate-90"
                             )}
                           />
                           <Badge
                             variant="secondary"
-                            className={cn("font-medium", MEAL_BADGE_STYLE[meal.mealType])}
+                            className={cn("font-medium", MEAL_BADGE_CLASS)}
                           >
                             {MEAL_LABELS[meal.mealType] ?? meal.mealType}
                           </Badge>
@@ -367,18 +389,18 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                         <div className="flex items-center gap-2">
                           {photoUrl && (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+                            <img src={photoUrl} alt="" className="size-8 shrink-0 rounded-md object-cover" />
                           )}
                           <div className="min-w-0">
                             <p className="font-medium leading-tight">
-                              {meal.logs.length} item{meal.logs.length !== 1 ? "s" : ""}
+                              {pluralize(meal.logs.length, "item")}
                             </p>
-                            <p className="line-clamp-1 text-xs text-muted-foreground">{itemNames}</p>
+                            <p className="line-clamp-1 text-caption">{itemNames}</p>
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground sm:table-cell">
-                        {formatUtcDate(group.date)}, {format(new Date(firstLoggedAt), "h:mm a")}
+                        {formatUtcDate(group.date)}, {formatTime(firstLoggedAt)}
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
                         {sumField(meal.logs, "calories") ?? "—"}
@@ -395,8 +417,8 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-0.5">
                           {mealCommentCount > 0 && (
-                            <span className="flex items-center gap-0.5 px-1 text-xs text-primary">
-                              <MessageCircle className="h-3.5 w-3.5" />
+                            <span className="flex items-center gap-0.5 px-1 text-caption text-primary">
+                              <MessageCircle className="size-3.5" />
                               {mealCommentCount}
                             </span>
                           )}
@@ -424,7 +446,7 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                                 <div className="min-w-0 pl-2">
                                   <p className="truncate text-sm leading-tight">{log.description}</p>
                                   {log.quantity && (
-                                    <p className="truncate text-xs text-muted-foreground">{log.quantity}</p>
+                                    <p className="truncate text-caption">{log.quantity}</p>
                                   )}
                                 </div>
                               </TableCell>
@@ -452,14 +474,14 @@ export function MealsTable({ clientId, logs, comments, canDelete, canEdit, empty
                                       logComments.length > 0 ? "text-primary" : "text-muted-foreground"
                                     )}
                                   >
-                                    <MessageCircle className="h-3.5 w-3.5" />
+                                    <MessageCircle className="size-3.5" />
                                     {logComments.length > 0 && (
-                                      <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground">
+                                      <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-caption leading-none font-bold text-primary-foreground">
                                         {logComments.length}
                                       </span>
                                     )}
                                   </button>
-                                  {canDelete && <DeleteLogButton logId={log.id} />}
+                                  {canDelete && <DeleteLogButton logId={log.id} description={log.description} />}
                                 </div>
                               </TableCell>
                             </TableRow>

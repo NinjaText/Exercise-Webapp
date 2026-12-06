@@ -10,7 +10,12 @@ import { logAudit, deriveActorType, AUDIT_ACTIONS } from "@/lib/services/audit-l
 import { getOrgCapabilities } from "@/lib/org-capabilities";
 import { ensureMemberSubscription } from "@/lib/services/club-member.service";
 import { applyPendingAssignmentsForNewClient } from "@/lib/services/pending-program-assignment.service";
-import { deleteUserData, findDeletionBlockers } from "@/lib/services/user-deletion.service";
+import {
+  cancelTrainerBillingForDeletion,
+  deleteUserData,
+  findDeletionBlockers,
+} from "@/lib/services/user-deletion.service";
+import { canAssignPurchaseTo } from "@/lib/services/org-assignment";
 import { cancelMemberBillingForDeletion } from "@/lib/services/member-billing.service";
 import { isHouseCoach } from "@/lib/services/house-coach.service";
 import { consentFieldsFromClerkUser } from "@/lib/legal/consent";
@@ -121,9 +126,12 @@ export async function POST(req: Request) {
             );
             return new NextResponse("Blocked: manual cleanup required", { status: 200 });
           }
-          // Club members: cancel membership + coaching billing before the
-          // rows holding the subscription ids go. A Stripe failure throws
-          // here, before any data is deleted, and the 500 below retries it.
+          // Trainers: platform plan. Club members: membership + coaching.
+          // Both must be cancelled before the rows holding the subscription
+          // ids go (each is a no-op when there is none). A Stripe failure
+          // throws here, before any data is deleted, and the 500 below
+          // retries it.
+          await cancelTrainerBillingForDeletion(user.id);
           await cancelMemberBillingForDeletion(user.id);
           await deleteUserData(user.id);
         } catch (error) {
@@ -169,6 +177,25 @@ export async function POST(req: Request) {
     if (await isHouseCoachClerkUser(clerkUserId, clerkUser.publicMetadata)) {
       return new NextResponse("OK", { status: 200 });
     }
+    // An invitation must never re-home an existing account: a trainer (or a
+    // super admin) joining another org, or a client of another org, keeps the
+    // org they are on — same rule as a program purchase (canAssignPurchaseTo).
+    // Only a brand-new user, an org-less client, or a client already in this
+    // org is linked. Anything else is logged for a human to sort out.
+    const existingRow = await prisma.user.findUnique({
+      where: { clerkId: clerkUserId },
+      select: { id: true, role: true, clerkOrgId: true },
+    });
+    if (existingRow && !canAssignPurchaseTo(existingRow, orgId)) {
+      if (existingRow.clerkOrgId !== orgId) {
+        console.warn(
+          `[clerk-webhook] organizationMembership.created: user ${existingRow.id} ` +
+            `(${existingRow.role}, org ${existingRow.clerkOrgId}) not moved into org ${orgId}`
+        );
+      }
+      return new NextResponse("OK", { status: 200 });
+    }
+
     const primaryEmail =
       clerkUser.emailAddresses.find(
         (e) => e.id === clerkUser.primaryEmailAddressId

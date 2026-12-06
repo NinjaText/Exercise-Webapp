@@ -68,7 +68,7 @@ export function HabitWeekGrid({ logs, today: todayProp }: HabitWeekGridProps) {
             {/* Dot */}
             <div
               className={cn(
-                "h-2 w-2 rounded-full transition-colors",
+                "size-2 rounded-full transition-colors",
                 isDone
                   ? "bg-success"
                   : isFuture
@@ -80,7 +80,7 @@ export function HabitWeekGrid({ logs, today: todayProp }: HabitWeekGridProps) {
             {/* Day label */}
             <span
               className={cn(
-                "text-[9px] font-medium leading-none",
+                "text-caption font-medium leading-none",
                 isToday ? "text-primary" : "text-muted-foreground/60"
               )}
             >

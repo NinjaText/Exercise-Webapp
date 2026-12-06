@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PickerClient } from "./create-reflection-flow";
+import { pluralize } from "@/lib/utils/formatting";
 
 /**
  * An explicit, always-visible recipient checklist. Unlike a filter dropdown,
@@ -102,5 +103,5 @@ export function recipientSummary(names: string[], max = 3): string {
     return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   }
   const rest = names.length - max;
-  return `${names.slice(0, max).join(", ")} and ${rest} other${rest === 1 ? "" : "s"}`;
+  return `${names.slice(0, max).join(", ")} and ${pluralize(rest, "other")}`;
 }

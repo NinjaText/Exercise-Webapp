@@ -12,10 +12,18 @@ import {
 } from "lucide-react";
 import { validateCsvRows, type CsvExerciseRow, type CsvRowError } from "@/lib/validators/csv-exercise";
 import { importExercisesFromCsvAction } from "@/actions/bulk-exercise-actions";
+import { pluralize, formatBodyRegion, formatDifficulty, formatExercisePhase } from "@/lib/utils/formatting";
 
 type FormState = "idle" | "errors" | "preview" | "importing";
 
 const PREVIEW_COLUMNS = ["name", "bodyRegion", "difficultyLevel", "exercisePhases", "videoUrl"] as const;
+const PREVIEW_COLUMN_LABELS: Record<(typeof PREVIEW_COLUMNS)[number], string> = {
+  name: "Name",
+  bodyRegion: "Body region",
+  difficultyLevel: "Difficulty",
+  exercisePhases: "Phases",
+  videoUrl: "Video",
+};
 
 export function CsvImportForm() {
   const router = useRouter();
@@ -36,7 +44,7 @@ export function CsvImportForm() {
 
   const handleFile = useCallback((file: File) => {
     if (!file.name.endsWith(".csv")) {
-      toast.error("Please upload a .csv file");
+      toast.error("Upload a .csv file");
       return;
     }
     setFileName(file.name);
@@ -92,7 +100,7 @@ export function CsvImportForm() {
     setState("importing");
     const result = await importExercisesFromCsvAction(validRows);
     if (result.success) {
-      toast.success(`Imported ${result.count} exercise${result.count === 1 ? "" : "s"}`);
+      toast.success(`Imported ${pluralize(result.count, "exercise")}`);
       router.push("/admin/exercises");
     } else {
       toast.error(result.error ?? "Import failed");
@@ -115,7 +123,7 @@ export function CsvImportForm() {
           download
           className="inline-flex items-center gap-1.5 rounded-lg bg-background px-4 py-2 text-sm font-medium text-foreground ring-1 ring-border hover:bg-muted transition-colors"
         >
-          <Download className="h-4 w-4" />
+          <Download className="size-4" />
           Template
         </a>
       </div>
@@ -128,8 +136,8 @@ export function CsvImportForm() {
           onClick={() => inputRef.current?.click()}
           className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-muted/20 px-8 py-16 text-center hover:border-primary/40 hover:bg-muted/40 transition-colors"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <UploadCloud className="h-6 w-6 text-primary" />
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <UploadCloud className="size-6 text-primary" />
           </div>
           <div>
             <p className="font-medium text-foreground">Drop your CSV here, or click to browse</p>
@@ -150,14 +158,14 @@ export function CsvImportForm() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-destructive" />
+              <AlertCircle className="size-5 text-destructive" />
               <p className="font-medium text-foreground">
-                {errors.length} error{errors.length === 1 ? "" : "s"} found in{" "}
+                {pluralize(errors.length, "error")} found in{" "}
                 <span className="text-muted-foreground">{fileName}</span>
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={reset}>
-              <X className="h-4 w-4 mr-1" />
+              <X className="size-4 mr-1" />
               Try again
             </Button>
           </div>
@@ -167,9 +175,9 @@ export function CsvImportForm() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-destructive/20">
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Row</th>
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Column</th>
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Error</th>
+                    <th className="px-4 py-2.5 text-left text-caption font-semibold uppercase tracking-widest text-muted-foreground">Row</th>
+                    <th className="px-4 py-2.5 text-left text-caption font-semibold uppercase tracking-widest text-muted-foreground">Column</th>
+                    <th className="px-4 py-2.5 text-left text-caption font-semibold uppercase tracking-widest text-muted-foreground">Error</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-destructive/10">
@@ -205,10 +213,10 @@ export function CsvImportForm() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-success-foreground" />
+              <CheckCircle2 className="size-5 text-success-foreground" />
               <p className="font-medium text-foreground">
                 <span className="text-success-foreground">
-                  {validRows.length} exercise{validRows.length === 1 ? "" : "s"}
+                  {pluralize(validRows.length, "exercise")}
                 </span>{" "}
                 ready to import from{" "}
                 <span className="text-muted-foreground">{fileName}</span>
@@ -216,7 +224,7 @@ export function CsvImportForm() {
             </div>
             {state === "preview" && (
               <Button variant="ghost" size="sm" onClick={reset}>
-                <X className="h-4 w-4 mr-1" />
+                <X className="size-4 mr-1" />
                 Cancel
               </Button>
             )}
@@ -224,7 +232,7 @@ export function CsvImportForm() {
 
           <div className="rounded-xl border border-border overflow-hidden">
             <div className="border-b border-border px-4 py-2.5 flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+              <FileSpreadsheet className="size-4 text-muted-foreground" />
               <span className="text-xs font-medium text-muted-foreground">
                 Preview — first {Math.min(5, validRows.length)} of {validRows.length} rows
               </span>
@@ -234,8 +242,8 @@ export function CsvImportForm() {
                 <thead>
                   <tr className="border-b border-border bg-surface-muted">
                     {PREVIEW_COLUMNS.map((col) => (
-                      <th key={col} className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                        {col}
+                      <th key={col} className="px-4 py-2.5 text-left text-caption font-semibold uppercase tracking-widest text-muted-foreground">
+                        {PREVIEW_COLUMN_LABELS[col]}
                       </th>
                     ))}
                   </tr>
@@ -244,12 +252,12 @@ export function CsvImportForm() {
                   {validRows.slice(0, 5).map((row, i) => (
                     <tr key={i} className="hover:bg-muted/30">
                       <td className="px-4 py-2 font-medium text-foreground max-w-[200px] truncate">{row.name}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{row.bodyRegion}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{row.difficultyLevel}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{row.exercisePhases?.length ? row.exercisePhases.join(", ") : "—"}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{formatBodyRegion(row.bodyRegion)}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{formatDifficulty(row.difficultyLevel)}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{row.exercisePhases?.length ? row.exercisePhases.map(formatExercisePhase).join(", ") : "—"}</td>
                       <td className="px-4 py-2 text-xs text-muted-foreground max-w-[160px] truncate">
                         {row.videoUrl ? (
-                          <span className="text-info-foreground">{row.videoUrl}</span>
+                          <span className="text-primary">{row.videoUrl}</span>
                         ) : (
                           <span className="text-muted-foreground/40">no video</span>
                         )}
@@ -264,12 +272,12 @@ export function CsvImportForm() {
           <div className="flex justify-end gap-3">
             {state === "preview" && (
               <Button onClick={handleImport} className="min-w-36">
-                Import {validRows.length} exercise{validRows.length === 1 ? "" : "s"}
+                Import {pluralize(validRows.length, "exercise")}
               </Button>
             )}
             {state === "importing" && (
               <Button disabled className="min-w-36">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
                 Importing…
               </Button>
             )}

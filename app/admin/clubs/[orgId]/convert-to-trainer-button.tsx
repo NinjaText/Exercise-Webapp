@@ -18,6 +18,7 @@ export function ConvertToTrainerButton({ clerkOrgId, hasMembers }: { clerkOrgId:
       const res = await setOrgTypeAction(clerkOrgId, "TRAINER");
       if (!res.ok) {
         toast.error(res.error);
+        setOpen(false);
         return;
       }
       toast.success("Converted to a trainer org");
@@ -46,6 +47,8 @@ export function ConvertToTrainerButton({ clerkOrgId, hasMembers }: { clerkOrgId:
         title="Convert to trainer org?"
         description="The club will stop being member-paid and its join link will stop working."
         confirmLabel="Convert"
+        pendingLabel="Converting…"
+        pending={pending}
         variant="destructive"
         onConfirm={convert}
       />

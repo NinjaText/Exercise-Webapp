@@ -9,16 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteAdminProgramAction } from "@/actions/admin-program-actions";
@@ -46,12 +37,12 @@ export function ProgramActionsMenu({
     startTransition(async () => {
       const result = await deleteAdminProgramAction(programId);
       if (result.success) {
-        toast.success("Program permanently deleted.");
+        toast.success("Program deleted");
         setShowDeleteDialog(false);
         if (redirectTo) router.push(redirectTo);
         return;
       }
-      toast.error(result.error ?? "Failed to delete program.");
+      toast.error(result.error ?? "Couldn't delete program");
       setShowDeleteDialog(false);
     });
   }
@@ -65,7 +56,7 @@ export function ProgramActionsMenu({
           onMouseDown={(e) => e.stopPropagation()}
           disabled={isPending}
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           side="bottom"
@@ -79,38 +70,27 @@ export function ProgramActionsMenu({
             variant="destructive"
             className="gap-2"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="size-4" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog
+      <ConfirmDialog
         open={showDeleteDialog}
-        onOpenChange={(open) => !open && setShowDeleteDialog(false)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {programName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {isPublic
-                ? "This removes the program from the Universal library for every trainer and permanently deletes it. Copies trainers already added to their own libraries are not affected. This cannot be undone."
-                : "This permanently deletes the program along with all of its workouts, exercises, and logged sessions. This cannot be undone."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
-              {isPending ? "Deleting…" : "Delete permanently"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
+        onOpenChange={setShowDeleteDialog}
+        title={`Delete ${programName}?`}
+        description={
+          isPublic
+            ? "This removes the program from the Universal library for every trainer and permanently deletes it. Copies trainers already added to their own libraries are not affected. This cannot be undone."
+            : "This permanently deletes the program along with all of its workouts, exercises, and logged sessions. This cannot be undone."
+        }
+        confirmLabel="Delete permanently"
+        pendingLabel="Deleting…"
+        variant="destructive"
+        pending={isPending}
+        onConfirm={handleDelete}
+      />
     </>
   );
 }

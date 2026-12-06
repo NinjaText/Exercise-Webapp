@@ -12,6 +12,7 @@ vi.mock('@/lib/prisma', () => {
     },
     coachPackage: { findFirst: vi.fn() },
     workout: { createMany: vi.fn() },
+    workoutSessionV2: { deleteMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
     workoutBlockV2: { createMany: vi.fn() },
     blockExerciseV2: { createMany: vi.fn() },
     exerciseSet: { createMany: vi.fn() },
@@ -31,6 +32,8 @@ import {
   computeDurationWeeksFromWorkouts,
   hardDeleteProgram,
   deleteClientProgram,
+  deleteProgram,
+  restoreProgram,
   shareProgramToUniversal,
   copyGlobalProgramToOrganization,
   duplicateProgram,
@@ -261,6 +264,80 @@ describe('createGlobalProgram', () => {
         }),
       })
     )
+  })
+})
+
+describe('deleteProgram (archive)', () => {
+  it("archives a client copy and takes its not-started sessions off the client's calendar", async () => {
+    mockUpdate.mockResolvedValue({ id: 'prog_1', clientId: 'client_1', status: 'ARCHIVED' } as any)
+
+    await deleteProgram('prog_1')
+
+    expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'prog_1' }, data: { status: 'ARCHIVED' } })
+    // Only SCHEDULED rows go — started, completed and missed sessions stay as history.
+    expect(prisma.workoutSessionV2.deleteMany).toHaveBeenCalledWith({
+      where: { workout: { programId: 'prog_1' }, status: 'SCHEDULED' },
+    })
+  })
+
+  it('leaves sessions alone for a library program', async () => {
+    mockUpdate.mockResolvedValue({ id: 'prog_1', clientId: null, status: 'ARCHIVED' } as any)
+
+    await deleteProgram('prog_1')
+
+    expect(prisma.workoutSessionV2.deleteMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('restoreProgram', () => {
+  const now = new Date('2026-12-10T15:00:00.000Z')
+
+  it('puts a library program back to DRAFT without touching sessions', async () => {
+    mockFindUnique.mockResolvedValue({ clientId: null } as any)
+    mockUpdate.mockResolvedValue({ id: 'prog_1' } as any)
+
+    await restoreProgram('prog_1', now)
+
+    expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'prog_1' }, data: { status: 'DRAFT' } })
+    expect(prisma.workoutSessionV2.deleteMany).not.toHaveBeenCalled()
+  })
+
+  it("puts a client copy back to ACTIVE and rebuilds its schedule from today on", async () => {
+    mockUpdate.mockResolvedValue({ id: 'prog_1' } as any)
+    mockFindUnique
+      .mockResolvedValueOnce({ clientId: 'client_1' } as any)
+      // syncClientProgramSessions' read: week 1 day 0 is in the past, day 14 is upcoming.
+      .mockResolvedValueOnce({
+        clientId: 'client_1',
+        startDate: new Date('2026-12-01T00:00:00.000Z'),
+        schedulingType: 'SCHEDULED',
+        workouts: [
+          { id: 'w_past', dayIndex: 0, weekIndex: 0, sessions: [] },
+          { id: 'w_next', dayIndex: 0, weekIndex: 2, sessions: [] },
+        ],
+      } as any)
+
+    await restoreProgram('prog_1', now)
+
+    expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'prog_1' }, data: { status: 'ACTIVE' } })
+    // Leftover past SCHEDULED rows would otherwise turn Missed the moment it's restored.
+    expect(prisma.workoutSessionV2.deleteMany).toHaveBeenCalledWith({
+      where: {
+        workout: { programId: 'prog_1' },
+        status: 'SCHEDULED',
+        scheduledDate: { lt: new Date('2026-12-10T00:00:00.000Z') },
+      },
+    })
+    expect(prisma.workoutSessionV2.createMany).toHaveBeenCalledWith({
+      data: [
+        { workoutId: 'w_next', clientId: 'client_1', scheduledDate: new Date('2026-12-15T00:00:00.000Z'), status: 'SCHEDULED' },
+      ],
+    })
+  })
+
+  it('throws for a missing program', async () => {
+    mockFindUnique.mockResolvedValue(null)
+    await expect(restoreProgram('nope', now)).rejects.toThrow('Program not found')
   })
 })
 

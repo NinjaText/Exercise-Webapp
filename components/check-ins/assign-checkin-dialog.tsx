@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/shared/form-section";
 import { toast } from "sonner";
 import { assignCheckInAction } from "@/actions/checkin-actions";
 import { callAction } from "@/lib/utils/call-action";
@@ -48,10 +48,12 @@ export function AssignCheckInDialog({
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [clientError, setClientError] = useState<string | null>(null);
 
   async function handleAssign() {
     if (!clientId) {
-      toast.error("Please select a client");
+      setClientError("Select a client");
+      document.getElementById("client-select")?.focus();
       return;
     }
 
@@ -59,7 +61,7 @@ export function AssignCheckInDialog({
     try {
       const result = await callAction(() => assignCheckInAction(templateId, clientId));
       if (result.success) {
-        toast.success("Check-in assigned successfully");
+        toast.success("Check-in assigned");
         setOpen(false);
         setClientId("");
         router.refresh();
@@ -79,24 +81,23 @@ export function AssignCheckInDialog({
         onClick={() => setOpen(true)}
         className="min-w-0 flex-1 gap-2"
       >
-        <UserPlus className="h-4 w-4" />
-        Assign to Client
+        <UserPlus className="size-4" />
+        Assign to client
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Assign Check-in to Client</DialogTitle>
+            <DialogTitle>Assign check-in to client</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
-              <p className="text-xs text-muted-foreground">Template</p>
+              <p className="text-caption">Template</p>
               <p className="mt-0.5 font-semibold">{templateName}</p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="client-select">Select Client</Label>
+            <FormField label="Client" htmlFor="client-select" error={clientError ?? undefined}>
               {clients.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No clients linked to your account yet.
@@ -104,9 +105,16 @@ export function AssignCheckInDialog({
               ) : (
                 <Select
                   value={clientId}
-                  onValueChange={(v) => setClientId(v ?? "")}
+                  onValueChange={(v) => {
+                    setClientId(v ?? "");
+                    setClientError(null);
+                  }}
                 >
-                  <SelectTrigger id="client-select">
+                  <SelectTrigger
+                    id="client-select"
+                    aria-invalid={clientError ? true : undefined}
+                    aria-describedby={clientError ? "client-select-error" : undefined}
+                  >
                     <SelectValue placeholder="Choose a client...">
                       {(value: string | null) => {
                         const client = clients.find((c) => c.id === value);
@@ -123,7 +131,7 @@ export function AssignCheckInDialog({
                   </SelectContent>
                 </Select>
               )}
-            </div>
+            </FormField>
           </div>
 
           <DialogFooter>
@@ -132,17 +140,18 @@ export function AssignCheckInDialog({
               onClick={() => {
                 setOpen(false);
                 setClientId("");
+                setClientError(null);
               }}
             >
               Cancel
             </Button>
             <Button
               onClick={handleAssign}
-              disabled={assigning || !clientId || clients.length === 0}
+              disabled={assigning || clients.length === 0}
               className="gap-2"
             >
-              <UserPlus className="h-4 w-4" />
-              {assigning ? "Assigning..." : "Assign Check-in"}
+              <UserPlus className="size-4" />
+              {assigning ? "Assigning..." : "Assign check-in"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -153,7 +153,7 @@ export function StepForm({
           lg and up: sticky inside the right panel's column. */}
       <div
         data-slot="step-form-actions"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pt-3 sm:px-6 lg:sticky lg:inset-x-auto lg:mt-8 lg:px-0"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-canvas px-4 pt-3 sm:px-6 lg:sticky lg:inset-x-auto lg:mt-8 lg:px-0"
         style={{ paddingBottom: "max(0.75rem, var(--safe-bottom))" }}
       >
         <div className={cn("mx-auto flex w-full items-center gap-3 lg:max-w-none", AUTH_FORM_WIDTH_CLASS[width])}>

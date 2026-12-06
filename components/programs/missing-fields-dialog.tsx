@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { pluralize } from "@/lib/utils/formatting";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -64,7 +65,7 @@ export function MissingFieldsDialog({ open, missingFields, initialValues, onConf
         <div className="space-y-4">
           {needsTitle && (
             <div className="space-y-2">
-              <Label>Program Title</Label>
+              <Label>Program title</Label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -96,7 +97,7 @@ export function MissingFieldsDialog({ open, missingFields, initialValues, onConf
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                {weekdays.length} day{weekdays.length === 1 ? "" : "s"} per week
+                {pluralize(weekdays.length, "day")} per week
               </p>
             </div>
           )}

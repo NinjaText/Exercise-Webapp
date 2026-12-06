@@ -34,6 +34,8 @@ import { ClientRecipientPicker, recipientSummary } from "./client-recipient-pick
 import { AiReflectionGenerator } from "./ai-reflection-generator";
 import { defaultAiStyle, type AiStyleDraft } from "./ai-style-fields";
 import { draftFromLibrary, emptyDraft, toContentInput, type ReflectionDraft } from "./reflection-draft";
+import { pluralize } from "@/lib/utils/formatting";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 export interface PickerClient {
   id: string;
@@ -60,7 +62,7 @@ function localDateKey(date: Date): string {
 
 function formatDateKey(key: string): string {
   const date = parseDateKey(key);
-  return date ? format(new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()), "EEE, MMM d") : key;
+  return date ? formatWeekdayDate(new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())) : key;
 }
 
 function capitalize(text: string): string {
@@ -186,7 +188,7 @@ export function CreateReflectionFlow({
       toast.success(
         audience === "program"
           ? `Added to day ${dayNumber} of the program`
-          : `Scheduled ${result.data.count} reflection${result.data.count === 1 ? "" : "s"}`
+          : `Scheduled ${pluralize(result.data.count, "reflection")}`
       );
       reset();
       router.refresh();
@@ -197,7 +199,7 @@ export function CreateReflectionFlow({
 
   /** Who receives it, in words: "all 12 clients" or "Ana, Ben and 3 others". */
   function audienceLabel(): string {
-    if (audience === "all") return `all ${clients.length} client${clients.length === 1 ? "" : "s"}`;
+    if (audience === "all") return `all ${pluralize(clients.length, "client")}`;
     return recipientSummary(selectedNames);
   }
 
@@ -371,7 +373,7 @@ export function CreateReflectionFlow({
                 {scheduleError ??
                   (audience === "program"
                     ? `Day ${dayNumber} of ${selectedProgram?.name ?? "the program"}`
-                    : `Goes to ${audienceLabel()} · ${rowCount} reflection${rowCount === 1 ? "" : "s"} (${clientCount} client${clientCount === 1 ? "" : "s"} × ${dayCount} day${dayCount === 1 ? "" : "s"})`)}
+                    : `Goes to ${audienceLabel()} · ${pluralize(rowCount, "reflection")} (${pluralize(clientCount, "client")} × ${pluralize(dayCount, "day")})`)}
               </p>
             </div>
           </StepBody>
@@ -396,7 +398,7 @@ export function CreateReflectionFlow({
                 : `${capitalize(audienceLabel())} · ${
                     scheduleMode === "single"
                       ? formatDateKey(date)
-                      : `${dayCount} day${dayCount === 1 ? "" : "s"} from ${formatDateKey(startDate)} to ${formatDateKey(endDate)}`
+                      : `${pluralize(dayCount, "day")} from ${formatDateKey(startDate)} to ${formatDateKey(endDate)}`
                   }`}
             </p>
           </StepBody>
@@ -454,7 +456,7 @@ function StepIndicator({ current, skipped }: { current: number; skipped: number[
             >
               <span
                 className={cn(
-                  "flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                  "flex size-5 items-center justify-center rounded-full text-caption font-semibold tabular-nums",
                   active ? "bg-brand text-brand-foreground" : done ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"
                 )}
               >

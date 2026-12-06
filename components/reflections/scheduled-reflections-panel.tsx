@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { CalendarClock, ChevronDown, Pencil, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -14,6 +13,8 @@ import { REFLECTION_KIND_LABELS, type ReflectionKind } from "@/lib/reflections/c
 import { deleteReflectionsAction, updateReflectionsAction } from "@/actions/reflection-actions";
 import { ReflectionEditDialog } from "./reflection-edit-dialog";
 import { draftFromStored, toContentInput, type ReflectionDraft } from "./reflection-draft";
+import { pluralize } from "@/lib/utils/formatting";
+import { formatShortDate, formatWeekdayDate } from "@/lib/utils/dates";
 
 export interface ScheduledRowView {
   id: string;
@@ -54,8 +55,10 @@ function groupRows(rows: ScheduledRowView[]): ScheduledGroup[] {
   return [...groups.values()];
 }
 
-function dayLabel(iso: string, pattern = "MMM d"): string {
-  return format(toLocalCalendarDate(iso), pattern);
+/** "Dec 5", or "Fri, Dec 5" with `weekday`. */
+function dayLabel(iso: string, weekday = false): string {
+  const day = toLocalCalendarDate(iso);
+  return weekday ? formatWeekdayDate(day) : formatShortDate(day);
 }
 
 export function ScheduledReflectionsPanel({ rows }: { rows: ScheduledRowView[] }) {
@@ -70,7 +73,7 @@ export function ScheduledReflectionsPanel({ rows }: { rows: ScheduledRowView[] }
       toast.error(result.error);
       return false;
     }
-    toast.success(`Updated ${result.data.count} scheduled reflection${result.data.count === 1 ? "" : "s"}`);
+    toast.success(`Updated ${pluralize(result.data.count, "scheduled reflection")}`);
     router.refresh();
     return true;
   }
@@ -81,7 +84,7 @@ export function ScheduledReflectionsPanel({ rows }: { rows: ScheduledRowView[] }
       toast.error(result.error);
       return;
     }
-    toast.success(`Deleted ${result.data.count} reflection${result.data.count === 1 ? "" : "s"}`);
+    toast.success(`Deleted ${pluralize(result.data.count, "reflection")}`);
     router.refresh();
   }
 
@@ -152,7 +155,7 @@ function ScheduledGroupCard({
   const clientCount = new Set(rows.map((r) => r.clientId)).size;
   const first = rows[0].date;
   const last = rows[rows.length - 1].date;
-  const range = first === last ? dayLabel(first, "EEE, MMM d") : `${dayLabel(first)} – ${dayLabel(last)}`;
+  const range = first === last ? dayLabel(first, true) : `${dayLabel(first)} – ${dayLabel(last)}`;
 
   return (
     <li className="rounded-xl bg-card shadow-xs ring-1 ring-border">
@@ -172,8 +175,7 @@ function ScheduledGroupCard({
           {sample.author && <p className="text-caption text-muted-foreground">— {sample.author}</p>}
           <p className="mt-1.5 flex items-center gap-1.5 text-caption text-muted-foreground">
             <Users className="size-3.5" aria-hidden />
-            {clientCount === 1 ? rows[0].clientName : `${clientCount} clients`} · {rows.length} day
-            {rows.length === 1 ? "" : "s"}
+            {clientCount === 1 ? rows[0].clientName : `${clientCount} clients`} · {pluralize(rows.length, "day")}
           </p>
         </div>
         <div className="flex shrink-0 gap-1">
@@ -202,7 +204,7 @@ function ScheduledGroupCard({
               {rows.map((row) => (
                 <li key={row.id} className="flex items-center justify-between gap-2 px-4 py-2">
                   <span className="min-w-0 truncate text-body text-foreground">
-                    <span className="tabular-nums">{dayLabel(row.date, "EEE, MMM d")}</span>
+                    <span className="tabular-nums">{dayLabel(row.date, true)}</span>
                     <span className="text-muted-foreground"> · {row.clientName}</span>
                   </span>
                   <Button size="icon-xs" variant="ghost" aria-label="Delete this day" onClick={() => onDeleteRow(row)}>

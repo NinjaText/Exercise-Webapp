@@ -96,6 +96,9 @@ import {
   type WorkoutData,
   type ExerciseInfo,
 } from "./schedule-shared";
+import { pluralize, formatBlockType } from "@/lib/utils/formatting";
+import { formatShortDate, formatDate, formatWeekdayDate, formatWith } from "@/lib/utils/dates";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 const SchedulePillCtx = createContext<{
   readOnly: boolean;
@@ -200,7 +203,7 @@ function WorkoutVoiceMemoSection({
           className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           onClick={openAndLoad}
         >
-          <Mic className="h-3 w-3" />
+          <Mic className="size-3" />
           {trainerMemo ? "View voice note" : "Add voice note"}
         </Button>
       ) : (
@@ -261,6 +264,7 @@ function EventPill({ event }: { event: ScheduleEvent }) {
   const [dupeDate, setDupeDate] = useState("");
   const [dupeLoading, setDupeLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [templateDupeOpen, setTemplateDupeOpen] = useState(false);
   const [templateWeek, setTemplateWeek] = useState(0);
   const [templateDay, setTemplateDay] = useState(0);
@@ -349,15 +353,15 @@ function EventPill({ event }: { event: ScheduleEvent }) {
           <div className="flex items-start gap-1.5 flex-1 min-w-0">
             {cfg && (
               <span
-                className="mt-[3px] shrink-0 h-1.5 w-1.5 rounded-full"
+                className="mt-[3px] shrink-0 size-1.5 rounded-full"
                 style={{ backgroundColor: cfg.dot }}
               />
             )}
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-semibold leading-tight text-foreground">
+              <p className="truncate text-caption font-semibold leading-tight text-foreground">
                 {event.title}
               </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
+              <p className="mt-0.5 text-caption text-muted-foreground">
                 {formatWorkoutContentLabel(event.workout)}
                 {event.isSession && ` · ${cfg?.label}`}
               </p>
@@ -366,11 +370,11 @@ function EventPill({ event }: { event: ScheduleEvent }) {
           {showMenu && (
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="shrink-0 flex h-5 w-5 items-center justify-center rounded opacity-60 hover:opacity-100 hover:bg-black/10 transition-opacity"
+                className="shrink-0 flex size-5 items-center justify-center rounded opacity-60 hover:opacity-100 hover:bg-black/10 transition-opacity"
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="h-3 w-3" />
+                <MoreHorizontal className="size-3" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
@@ -381,14 +385,14 @@ function EventPill({ event }: { event: ScheduleEvent }) {
                 {event.isSession ? (
                   <>
                     <DropdownMenuItem onClick={() => setTimeout(() => setDupeOpen(true), 0)}>
-                      <Copy className="mr-2 h-4 w-4" />
+                      <Copy className="mr-2 size-4" />
                       Duplicate to date
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={deleting}
-                      onClick={handleDelete}
+                      onClick={() => setTimeout(() => setDeleteConfirmOpen(true), 0)}
                     >
                       Delete
                     </DropdownMenuItem>
@@ -396,14 +400,14 @@ function EventPill({ event }: { event: ScheduleEvent }) {
                 ) : (
                   <>
                     <DropdownMenuItem onClick={() => setTimeout(() => setTemplateDupeOpen(true), 0)}>
-                      <Copy className="mr-2 h-4 w-4" />
+                      <Copy className="mr-2 size-4" />
                       Duplicate to week/day
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={deleting}
-                      onClick={handleTemplateDelete}
+                      onClick={() => setTimeout(() => setDeleteConfirmOpen(true), 0)}
                     >
                       Delete
                     </DropdownMenuItem>
@@ -415,6 +419,28 @@ function EventPill({ event }: { event: ScheduleEvent }) {
         </div>
       </div>
 
+      {/* Wrapper stops portal clicks from bubbling to the calendar event (opens the editor). */}
+      <span className="contents" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <ConfirmDialog
+          open={deleteConfirmOpen}
+          onOpenChange={setDeleteConfirmOpen}
+          title={`Delete "${event.title}"?`}
+          description={
+            event.isSession
+              ? "This removes the scheduled workout from the calendar. This cannot be undone."
+              : "This removes the workout from the program. This cannot be undone."
+          }
+          confirmLabel="Delete"
+          pendingLabel="Deleting..."
+          pending={deleting}
+          variant="destructive"
+          onConfirm={async () => {
+            await (event.isSession ? handleDelete() : handleTemplateDelete());
+            setDeleteConfirmOpen(false);
+          }}
+        />
+      </span>
+
       <Dialog open={dupeOpen} onOpenChange={(open) => { setDupeOpen(open); if (!open) setDupeDate(""); }}>
         <DialogContent
           className="sm:max-w-sm"
@@ -422,7 +448,7 @@ function EventPill({ event }: { event: ScheduleEvent }) {
           onClick={(e) => e.stopPropagation()}
         >
           <DialogHeader>
-            <DialogTitle>Duplicate Workout</DialogTitle>
+            <DialogTitle>Duplicate workout</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2">
             <p className="text-sm text-muted-foreground">
@@ -461,7 +487,7 @@ function EventPill({ event }: { event: ScheduleEvent }) {
           onClick={(e) => e.stopPropagation()}
         >
           <DialogHeader>
-            <DialogTitle>Duplicate Workout</DialogTitle>
+            <DialogTitle>Duplicate workout</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
@@ -552,10 +578,10 @@ function CalToolbar({
   const weekEnd = addDays(weekStart, 6);
   const sessionTitle =
     view === Views.WEEK
-      ? `${format(weekStart, "MMM d")} – ${format(weekEnd, "MMM d, yyyy")}`
+      ? `${formatShortDate(weekStart)} – ${formatDate(weekEnd)}`
       : view === Views.DAY
-      ? format(date, "EEEE, MMM d, yyyy")
-      : format(date, "MMMM yyyy");
+      ? formatWeekdayDate(date)
+      : formatWith(date, "MMMM yyyy");
 
   // Cap pill count to keep toolbar usable; longer programs scroll horizontally
   const weekPills = Array.from({ length: totalProgramWeeks });
@@ -568,7 +594,7 @@ function CalToolbar({
           className="flex size-10 items-center justify-center border-r border-border text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:size-8"
           aria-label="Previous"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="size-3.5" />
         </button>
         <button
           onClick={() => onNavigate("TODAY")}
@@ -581,14 +607,14 @@ function CalToolbar({
           className="flex size-10 items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:size-8"
           aria-label="Next"
         >
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="size-3.5" />
         </button>
       </div>
 
       {isStructural ? (
         <div className="flex flex-1 min-w-0 flex-wrap items-center gap-3">
           <h2 className="text-sm font-bold tracking-tight sm:text-base whitespace-nowrap">
-            Program Week {currentProgramWeek + 1} of {totalProgramWeeks}
+            Program week {currentProgramWeek + 1} of {totalProgramWeeks}
           </h2>
           <div className="flex max-w-full scrollbar-none items-center gap-1 overflow-x-auto">
             {weekPills.map((_, i) => (
@@ -597,7 +623,7 @@ function CalToolbar({
                 type="button"
                 onClick={() => onJumpToWeek(i)}
                 className={cn(
-                  "h-9 min-w-10 shrink-0 rounded-md border px-2 text-[11px] font-medium transition-colors sm:h-7 sm:min-w-9",
+                  "h-9 min-w-10 shrink-0 rounded-md border px-2 text-caption font-medium transition-colors sm:h-7 sm:min-w-9",
                   i === currentProgramWeek
                     ? "bg-foreground text-background border-foreground"
                     : "bg-background text-muted-foreground border-border hover:border-foreground/40 hover:text-foreground"
@@ -693,16 +719,16 @@ function EditPanel({
         <div className="flex flex-wrap items-center gap-2 mt-1">
           {workout.estimatedMinutes && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
+              <Clock className="size-3" />
               ~{workout.estimatedMinutes} min
             </span>
           )}
           <span className="text-xs text-muted-foreground">
-            {totalExercises} exercise{totalExercises !== 1 ? "s" : ""}
+            {pluralize(totalExercises, "exercise")}
           </span>
           {statusCfg && (
-            <span className="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: statusCfg.dot }} />
+            <span className="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full shrink-0" style={{ backgroundColor: statusCfg.dot }} />
               {statusCfg.label}
             </span>
           )}
@@ -715,23 +741,23 @@ function EditPanel({
           <div key={block.id}>
             {/* Block header */}
             <div className="flex items-center gap-1.5 mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {block.name || block.type}
+              <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+                {block.name || formatBlockType(block.type)}
               </span>
               {block.type !== "NORMAL" && (
                 <Badge
                   variant="outline"
                   className={cn(
-                    "text-[9px] px-1 py-0 h-4",
+                    "text-caption px-1 py-0 h-4",
                     BLOCK_BADGE[block.type] ?? BLOCK_BADGE.NORMAL
                   )}
                 >
-                  {block.type}
+                  {formatBlockType(block.type)}
                 </Badge>
               )}
               {block.rounds > 1 && (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                  <RotateCcw className="h-2.5 w-2.5" />
+                <span className="text-caption text-muted-foreground flex items-center gap-0.5">
+                  <RotateCcw className="size-2.5" />
                   {block.rounds}×
                 </span>
               )}
@@ -762,11 +788,11 @@ function EditPanel({
               disabled={pickerLoadingBlockId === block.id}
             >
               {pickerLoadingBlockId === block.id ? (
-                <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                <Loader2 className="size-3 animate-spin mr-1.5" />
               ) : (
-                <Plus className="h-3 w-3 mr-1.5" />
+                <Plus className="size-3 mr-1.5" />
               )}
-              Add Exercise to {block.name || block.type}
+              Add Exercise to {block.name || formatBlockType(block.type)}
             </Button>
           </div>
         ))}
@@ -801,7 +827,7 @@ function EditPanel({
           disabled={saving || !isDirty}
           className={cn(isDirty && "ring-2 ring-primary/30")}
         >
-          {saving && <Loader2 className="h-3 w-3 animate-spin mr-1.5" />}
+          {saving && <Loader2 className="size-3 animate-spin mr-1.5" />}
           Save Changes{isDirty ? " ●" : ""}
         </Button>
       </div>
@@ -845,7 +871,7 @@ function ExerciseEditRow({
     >
       {/* Title row */}
       <div className="flex items-start gap-1.5">
-        <span className="mt-0.5 text-[10px] text-muted-foreground w-4 shrink-0 text-right">
+        <span className="mt-0.5 text-caption text-muted-foreground w-4 shrink-0 text-right">
           {index}.
         </span>
         <div className="flex-1 min-w-0">
@@ -854,8 +880,8 @@ function ExerciseEditRow({
               {exercise.exercise.name}
             </span>
             {hasRealVideoUrl(exercise.exercise.videoUrl) && (
-              <span className="inline-flex items-center gap-0.5 text-[9px] bg-info-soft text-info-foreground border border-info-border px-1 py-0 rounded-sm font-medium">
-                <Play className="h-2 w-2" />
+              <span className="inline-flex items-center gap-0.5 text-caption bg-primary/10 text-primary border border-primary/20 px-1 py-0 rounded-sm font-medium">
+                <Play className="size-2" />
                 Video
               </span>
             )}
@@ -871,16 +897,16 @@ function ExerciseEditRow({
           aria-label="Remove exercise"
         >
           {removing ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
+            <Loader2 className="size-3 animate-spin" />
           ) : (
-            <Trash2 className="h-3 w-3" />
+            <Trash2 className="size-3" />
           )}
         </Button>
       </div>
 
       {/* Sets × Reps/Duration */}
       <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-        <label className="text-[10px] font-medium text-muted-foreground">
+        <label className="text-caption font-medium text-muted-foreground">
           Sets
         </label>
         <Input
@@ -898,7 +924,7 @@ function ExerciseEditRow({
           }
           className={numberFieldClass}
         />
-        <span className="text-[10px] text-muted-foreground">×</span>
+        <span className="text-caption text-muted-foreground">×</span>
         {exercise.isDuration ? (
           <>
             <Input
@@ -915,7 +941,7 @@ function ExerciseEditRow({
               }
               className={numberFieldClass}
             />
-            <span className="text-[10px] text-muted-foreground">sec</span>
+            <span className="text-caption text-muted-foreground">sec</span>
           </>
         ) : (
           <>
@@ -933,7 +959,7 @@ function ExerciseEditRow({
               }
               className={numberFieldClass}
             />
-            <span className="text-[10px] text-muted-foreground">reps</span>
+            <span className="text-caption text-muted-foreground">reps</span>
           </>
         )}
         <button
@@ -946,16 +972,16 @@ function ExerciseEditRow({
               !exercise.isDuration
             )
           }
-          className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+          className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5 text-caption text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
           aria-label="Toggle reps / seconds"
         >
           {exercise.isDuration ? (
             <>
-              <Timer className="h-2.5 w-2.5" /> sec
+              <Timer className="size-2.5" /> sec
             </>
           ) : (
             <>
-              <Repeat className="h-2.5 w-2.5" /> reps
+              <Repeat className="size-2.5" /> reps
             </>
           )}
         </button>
@@ -963,7 +989,7 @@ function ExerciseEditRow({
 
       {/* Weight (optional) */}
       <div className="mt-1.5 flex items-center gap-1.5">
-        <label className="text-[10px] font-medium text-muted-foreground w-10">
+        <label className="text-caption font-medium text-muted-foreground w-10">
           Weight
         </label>
         <Input
@@ -981,8 +1007,8 @@ function ExerciseEditRow({
           }
           className={numberFieldClass}
         />
-        <span className="text-[10px] text-muted-foreground">lbs</span>
-        <label className="text-[10px] font-medium text-muted-foreground ml-2">
+        <span className="text-caption text-muted-foreground">lbs</span>
+        <label className="text-caption font-medium text-muted-foreground ml-2">
           Rest
         </label>
         <Input
@@ -1000,7 +1026,7 @@ function ExerciseEditRow({
           }
           className={numberFieldClass}
         />
-        <span className="text-[10px] text-muted-foreground">s</span>
+        <span className="text-caption text-muted-foreground">s</span>
       </div>
 
       {/* Notes */}
@@ -1089,6 +1115,8 @@ export function ProgramScheduleView({
   );
   const [editBlocks, setEditBlocks] = useState<EditableBlock[]>([]);
   const [isDirty, setIsDirty] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -1236,15 +1264,19 @@ export function ProgramScheduleView({
     setIsDirty(false);
   }, []);
 
-  const handleClose = useCallback(() => {
-    if (isDirty) {
-      const ok = window.confirm("Discard unsaved changes?");
-      if (!ok) return;
-    }
+  const closeEditor = useCallback(() => {
     setSelectedEvent(null);
     setEditBlocks([]);
     setIsDirty(false);
-  }, [isDirty]);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    closeEditor();
+  }, [isDirty, closeEditor]);
 
   const handleCancel = useCallback(() => {
     if (!selectedEvent) return;
@@ -1311,7 +1343,7 @@ export function ProgramScheduleView({
         );
       } else {
         toast.success(
-          `Saved ${results.length} change${results.length !== 1 ? "s" : ""}`
+          `Saved ${pluralize(results.length, "change")}`
         );
       }
 
@@ -1499,7 +1531,7 @@ export function ProgramScheduleView({
             .map(([key, c]) => (
               <div key={key} className="flex items-center gap-1.5">
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
+                  className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: c.dot }}
                 />
                 <span className="text-caption">{c.label}</span>
@@ -1588,7 +1620,7 @@ export function ProgramScheduleView({
               trainerName={trainerName}
               onClose={handleClose}
               onUpdateField={handleUpdateField}
-              onRemoveExercise={handleRemoveExercise}
+              onRemoveExercise={async (id) => setPendingRemoveId(id)}
               onOpenPicker={handleOpenPicker}
               onSave={handleSave}
               onCancel={handleCancel}
@@ -1596,6 +1628,35 @@ export function ProgramScheduleView({
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        onOpenChange={setDiscardConfirmOpen}
+        title="Discard unsaved changes?"
+        description="Your edits to this workout haven't been saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        variant="destructive"
+        onConfirm={() => {
+          setDiscardConfirmOpen(false);
+          closeEditor();
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!pendingRemoveId}
+        onOpenChange={(open) => !open && setPendingRemoveId(null)}
+        title="Remove this exercise?"
+        description="It comes out of this workout straight away. This cannot be undone."
+        confirmLabel="Remove"
+        pendingLabel="Removing..."
+        pending={!!removingId}
+        variant="destructive"
+        onConfirm={async () => {
+          if (pendingRemoveId) await handleRemoveExercise(pendingRemoveId);
+          setPendingRemoveId(null);
+        }}
+      />
 
       <ExercisePickerDialog
         open={pickerOpen}

@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,6 +24,8 @@ import { getProgramCategoryVisual } from "@/lib/utils/program-visual";
 import { formatWorkoutMetaLine } from "@/lib/utils/workout-format";
 import { getDailyQuickTip } from "@/lib/constants/motivation";
 import type { ProgramProgress } from "@/lib/services/program.service";
+import { pluralize } from "@/lib/utils/formatting";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 export type ClientProgramsTab = "programs" | "resources";
 
@@ -81,9 +82,7 @@ export function ClientProgramsView({ programs, progressByProgramId, initialTab }
     >
       <PageHeader
         title="My Programs"
-        description={`You have ${scheduled.length} ${
-          scheduled.length === 1 ? "program" : "programs"
-        } assigned.`}
+        description={`You have ${pluralize(scheduled.length, "program")} assigned.`}
         tabs={
           // A Resources tab with nothing in it is just noise — only show the
           // switcher once the trainer has actually shared a resource.
@@ -184,8 +183,7 @@ function ScheduledProgramCard({
             <StatusBadge status={program.status} size="sm" />
           </div>
           <p className="mt-0.5 text-caption">
-            {categoryLabel} · {program._count.workouts}{" "}
-            {program._count.workouts === 1 ? "workout" : "workouts"}
+            {categoryLabel} · {pluralize(program._count.workouts, "workout")}
           </p>
         </div>
       </div>
@@ -195,7 +193,7 @@ function ScheduledProgramCard({
           {program.week ? (
             <StatusBadge
               status="week"
-              role="info"
+              role="brand"
               dot={false}
               label={`Week ${program.week.current} of ${program.week.total}`}
             />
@@ -217,11 +215,11 @@ function ScheduledProgramCard({
               <p className="truncate text-label text-foreground">{next.workoutName}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption">
                 <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  {format(toLocalCalendarDate(next.scheduledDate), "EEE, MMM d")}
+                  <CalendarDays className="size-3.5" />
+                  {formatWeekdayDate(toLocalCalendarDate(next.scheduledDate))}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" />
+                  <Clock className="size-3.5" />
                   {formatWorkoutMetaLine(next.estimatedMinutes, next.exerciseCount, next)}
                 </span>
               </p>
@@ -296,8 +294,7 @@ function ResourceCard({ resource }: { resource: ClientProgramCard }) {
           </Link>
           <p className="mt-0.5 flex items-center gap-1 text-caption">
             <Dumbbell className="size-3.5" />
-            {label} · {resource._count.workouts}{" "}
-            {resource._count.workouts === 1 ? "workout" : "workouts"}
+            {label} · {pluralize(resource._count.workouts, "workout")}
           </p>
         </div>
       </div>
@@ -378,7 +375,7 @@ function QuickTipCallout() {
 
   return (
     <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-body">
-      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+      <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand" />
       <p className="flex-1 text-muted-foreground">
         <span className="font-medium text-foreground">Quick tip.</span> {tip.text}
       </p>

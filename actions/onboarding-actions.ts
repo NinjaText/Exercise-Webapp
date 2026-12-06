@@ -14,6 +14,7 @@ import { START_PLAN_COOKIE, parseStartPlan } from "@/lib/billing/start-plan";
 import { createTrainerCheckoutSession } from "@/lib/services/stripe-billing.service";
 import { consentFieldsFromClerkUser, isProfessionalRole } from "@/lib/legal/consent";
 import { attributeReferralFromRequest } from "@/lib/referrals/attribution";
+import type { User } from "@prisma/client";
 
 /** Sign-up consent to copy onto the User row, unless one is already recorded. */
 function pendingConsent(
@@ -21,6 +22,12 @@ function pendingConsent(
   clerkUser: { unsafeMetadata?: unknown; createdAt: number },
 ) {
   return existing?.termsAcceptedAt ? {} : consentFieldsFromClerkUser(clerkUser);
+}
+
+/** An onboarded trainer whose signup never created its subscription row. */
+async function missingTrainerSubscription(user: User): Promise<boolean> {
+  if (user.role !== "TRAINER" || isBillingExempt(user)) return false;
+  return !(await prisma.trainerSubscription.findUnique({ where: { trainerId: user.id } }));
 }
 
 export async function completeTrainerOnboarding(data: {
@@ -32,7 +39,7 @@ export async function completeTrainerOnboarding(data: {
   /** The "I will not submit PHI without a BAA" clickwrap. */
   phiAttested: boolean;
 }) {
-  const { userId } = await auth();
+  const { userId, orgId: sessionOrgId, orgRole } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
   if (!isProfessionalRole(data.professionalRole)) {
     return { success: false as const, error: "Choose your professional role." };
@@ -49,6 +56,16 @@ export async function completeTrainerOnboarding(data: {
   const existing = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (existing && (await getCapabilitiesForUser(existing)).billing === "member") {
     return { success: false as const, error: "This account already belongs to a club." };
+  }
+  // Never promote a client to trainer: an existing CLIENT row, or a new user
+  // who joined an org by invitation (Clerk member, not the org's creator).
+  if (existing?.role === "CLIENT" || (!existing && sessionOrgId && orgRole !== "org:admin")) {
+    return { success: false as const, error: "This account is a client account." };
+  }
+  // Already set up: only a trainer whose signup never got its subscription
+  // (the /onboarding retry path) may run this again.
+  if (existing?.onboarded && !(await missingTrainerSubscription(existing))) {
+    return { success: false as const, error: "This account is already set up." };
   }
 
   let trainerId: string | null = null;

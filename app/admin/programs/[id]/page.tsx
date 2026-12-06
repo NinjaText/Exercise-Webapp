@@ -11,6 +11,8 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
+export const metadata = { title: "Program" };
+
 export default async function AdminProgramDetailPage({ params }: Props) {
   await requireSuperAdmin();
   const { id } = await params;

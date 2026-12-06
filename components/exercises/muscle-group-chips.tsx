@@ -23,7 +23,7 @@ export function MuscleGroupChips({
   return (
     <div className={cn("flex flex-col", compact ? "gap-1.5" : "gap-2")}>
       <Label className={cn(compact && "text-xs font-semibold")}>
-        Muscle Groups
+        Muscle groups
         {value.length > 0 && (
           <span className="ml-2 text-xs font-normal text-muted-foreground">
             {value.length} selected
@@ -46,7 +46,7 @@ export function MuscleGroupChips({
                   : "bg-background text-muted-foreground border-border hover:border-primary/60 hover:text-foreground"
               )}
             >
-              {selected && !compact && <CheckCircle2 className="h-3.5 w-3.5" />}
+              {selected && !compact && <CheckCircle2 className="size-3.5" />}
               {g.label}
             </button>
           );

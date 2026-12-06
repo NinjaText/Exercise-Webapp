@@ -73,7 +73,7 @@ export function MealsRangeFilter({ preset, start, end }: MealsRangeFilterProps) 
             }}
             className="min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-xs ring-1 ring-border/50 max-sm:h-10 max-sm:text-base sm:flex-none"
           />
-          <span className="text-xs text-muted-foreground">to</span>
+          <span className="text-caption">to</span>
           <input
             type="date"
             value={toDateParam(end)}

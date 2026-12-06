@@ -141,7 +141,7 @@ export function BarcodeCamera({ onDetected, onFailure }: BarcodeCameraProps) {
           "Line up the barcode inside the frame"
         ) : (
           <span className="inline-flex items-center gap-1.5">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
             Starting camera…
           </span>
         )}

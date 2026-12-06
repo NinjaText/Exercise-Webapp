@@ -15,9 +15,10 @@ export function Container({ className, children }: { className?: string; childre
   return <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10", className)}>{children}</div>;
 }
 
+/** The one marketing eyebrow: grey (ink-soft) on every page; don't recolour it per page. */
 export function Eyebrow({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <p className={cn("text-[11px] font-medium tracking-[0.22em] text-ink-soft uppercase sm:text-xs", className)}>
+    <p className={cn("text-xs font-medium tracking-[0.22em] text-ink-soft uppercase", className)}>
       {children}
     </p>
   );
@@ -48,7 +49,7 @@ export function PillLink({
   const content = (
     <>
       {children}
-      {arrow && <ArrowRight className="h-4 w-4" aria-hidden />}
+      {arrow && <ArrowRight className="size-4" aria-hidden />}
     </>
   );
   return external ? (
@@ -70,11 +71,11 @@ export function IconTile({ icon: Icon, className }: { icon: LucideIcon; classNam
   return (
     <span
       className={cn(
-        "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sand/70 text-ink sm:h-11 sm:w-11",
+        "inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-sand/70 text-ink sm:h-11 sm:w-11",
         className,
       )}
     >
-      <Icon className="h-5 w-5" strokeWidth={1.6} aria-hidden />
+      <Icon className="size-5" strokeWidth={1.6} aria-hidden />
     </span>
   );
 }
@@ -147,7 +148,7 @@ export function PhotoBand({
 export function HeroHighlight({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <Icon className="h-6 w-6 shrink-0 text-ink sm:h-7 sm:w-7" strokeWidth={1.4} aria-hidden />
+      <Icon className="size-6 shrink-0 text-ink sm:h-7 sm:w-7" strokeWidth={1.4} aria-hidden />
       <span className="text-sm leading-snug text-ink-soft">{children}</span>
     </div>
   );

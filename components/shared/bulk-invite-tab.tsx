@@ -18,6 +18,35 @@ import {
 } from "lucide-react";
 import { validateCsvInviteRows, parseEmailList, type CsvRowError } from "@/lib/validators/csv-invite";
 import type { InviteEmailResult } from "@/actions/bulk-invite-action";
+import { DataList, type Column } from "@/components/shared/data-list";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { pluralize } from "@/lib/utils/formatting";
+
+const ERROR_COLUMNS: Column<CsvRowError>[] = [
+  {
+    key: "row",
+    header: "Row",
+    className: "w-20",
+    render: (err) => <span className="font-mono text-caption">{err.row}</span>,
+  },
+  { key: "message", header: "Error", render: (err) => <span className="text-foreground">{err.message}</span> },
+];
+
+const RESULT_COLUMNS: Column<InviteEmailResult>[] = [
+  { key: "email", header: "Email", render: (r) => <span className="break-all text-foreground">{r.email}</span> },
+  {
+    key: "status",
+    header: "Status",
+    render: (r) =>
+      r.success ? (
+        <StatusBadge status="SENT" label="Sent" role="success" size="sm" />
+      ) : (
+        <span title={r.error}>
+          <StatusBadge status="FAILED" label="Failed" role="danger" size="sm" />
+        </span>
+      ),
+  },
+];
 
 type TabState = "idle" | "errors" | "preview" | "sending" | "results";
 type Source = "csv" | "paste";
@@ -36,6 +65,8 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
   const [errors, setErrors] = useState<CsvRowError[]>([]);
   const [validEmails, setValidEmails] = useState<string[]>([]);
   const [results, setResults] = useState<InviteEmailResult[]>([]);
+  /** Inline problem with the uploaded file or pasted text (UI standard 2). */
+  const [inputError, setInputError] = useState<string | null>(null);
 
   const reset = useCallback(() => {
     setState("idle");
@@ -44,14 +75,16 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
     setErrors([]);
     setValidEmails([]);
     setResults([]);
+    setInputError(null);
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
   const handleFile = useCallback((file: File) => {
     if (!file.name.endsWith(".csv")) {
-      toast.error("Please upload a .csv file");
+      setInputError("Upload a .csv file");
       return;
     }
+    setInputError(null);
     setFileName(file.name);
 
     const reader = new FileReader();
@@ -65,7 +98,7 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
       });
 
       if (parsed.data.length === 0) {
-        toast.error("CSV has no data rows");
+        setInputError("Add at least one email row to the CSV");
         return;
       }
 
@@ -105,7 +138,8 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
     const result = parseEmailList(pastedText);
 
     if (result.valid.length === 0 && result.errors.length === 0) {
-      toast.error("Paste at least one email address");
+      setInputError("Paste at least one email address");
+      document.getElementById("bulk-invite-paste")?.focus();
       return;
     }
 
@@ -128,12 +162,10 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
       setState("results");
       const succeeded = inviteResults.filter((r) => r.success).length;
       if (succeeded > 0) {
-        toast.success(
-          `${succeeded} invitation${succeeded === 1 ? "" : "s"} sent`
-        );
+        toast.success(`${pluralize(succeeded, "invitation")} sent`);
       }
     } catch {
-      toast.error("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Try again");
       setState("preview");
     }
   }, [validEmails, onInvite]);
@@ -158,7 +190,7 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
               source === "paste" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
             }`}
           >
-            Paste Emails
+            Paste emails
           </button>
         </div>
       )}
@@ -179,7 +211,7 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
             download
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-background px-3 py-2 text-sm sm:py-1.5 font-medium text-foreground ring-1 ring-border hover:bg-muted transition-colors"
           >
-            <Download className="h-4 w-4" />
+            <Download className="size-4" />
             Template
           </a>
         </div>
@@ -193,8 +225,8 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
           onClick={() => inputRef.current?.click()}
           className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-muted/20 px-4 py-8 text-center sm:px-8 sm:py-12 hover:border-primary/40 hover:bg-muted/40 transition-colors"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <UploadCloud className="h-6 w-6 text-primary" />
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <UploadCloud className="size-6 text-primary" />
           </div>
           <div>
             <p className="font-medium text-foreground">
@@ -213,23 +245,38 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
           />
         </div>
       )}
+      {state === "idle" && source === "csv" && inputError && (
+        <p role="alert" className="text-caption text-danger-foreground">
+          {inputError}
+        </p>
+      )}
 
       {/* Paste emails area */}
       {state === "idle" && source === "paste" && (
         <div className="space-y-3">
           <Textarea
+            id="bulk-invite-paste"
             value={pastedText}
-            onChange={(e) => setPastedText(e.target.value)}
+            aria-invalid={inputError ? true : undefined}
+            aria-describedby={inputError ? "bulk-invite-paste-error" : undefined}
+            onChange={(e) => {
+              setPastedText(e.target.value);
+              setInputError(null);
+            }}
             placeholder={"client1@example.com, client2@example.com\nclient3@example.com"}
             className="min-h-32 resize-y"
             autoFocus
           />
-          <p className="text-xs text-muted-foreground">
-            Separate emails with commas, spaces, or new lines.
-          </p>
+          {inputError ? (
+            <p id="bulk-invite-paste-error" role="alert" className="text-caption text-danger-foreground">
+              {inputError}
+            </p>
+          ) : (
+            <p className="text-caption">Separate emails with commas, spaces, or new lines.</p>
+          )}
           <div className="flex justify-end">
             <Button onClick={handleParsePasted} disabled={!pastedText.trim()}>
-              <ClipboardPaste className="mr-2 h-4 w-4" />
+              <ClipboardPaste className="mr-2 size-4" />
               Continue
             </Button>
           </div>
@@ -241,9 +288,9 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <AlertCircle className="h-5 w-5 shrink-0 text-destructive" />
+              <AlertCircle className="size-5 shrink-0 text-destructive" />
               <p className="font-medium text-foreground">
-                {errors.length} error{errors.length === 1 ? "" : "s"} found
+                {pluralize(errors.length, "error")} found
                 {fileName ? (
                   <>
                     {" "}
@@ -253,38 +300,17 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={reset}>
-              <X className="h-4 w-4 mr-1" />
+              <X className="size-4 mr-1" />
               Try again
             </Button>
           </div>
-          <div className="rounded-xl border border-destructive/20 bg-destructive/5 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-destructive/20">
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      Row
-                    </th>
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      Error
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-destructive/10">
-                  {errors.map((err, i) => (
-                    <tr key={i}>
-                      <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
-                        {err.row}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-foreground">
-                        {err.message}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataList
+            columns={ERROR_COLUMNS}
+            data={errors}
+            keyExtractor={(err) => `${err.row}-${err.message}`}
+            density="compact"
+            className="ring-danger-border"
+          />
           <p className="text-sm text-muted-foreground">
             Fix these errors and upload again. Nothing has been sent.
           </p>
@@ -296,12 +322,9 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+              <CheckCircle2 className="size-5 shrink-0 text-success" />
               <p className="font-medium text-foreground">
-                <span className="text-success-foreground">
-                  {validEmails.length} email
-                  {validEmails.length === 1 ? "" : "s"}
-                </span>{" "}
+                <span className="text-success-foreground">{pluralize(validEmails.length, "email")}</span>{" "}
                 ready to invite
                 {fileName ? (
                   <>
@@ -313,24 +336,22 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
             </div>
             {state === "preview" && (
               <Button variant="ghost" size="sm" onClick={reset}>
-                <X className="h-4 w-4 mr-1" />
+                <X className="size-4 mr-1" />
                 Cancel
               </Button>
             )}
           </div>
           <div className="rounded-xl border border-border overflow-hidden">
             <div className="border-b border-border px-4 py-2.5 flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+              <FileSpreadsheet className="size-4 text-muted-foreground" />
               <span className="text-xs font-medium text-muted-foreground">
-                Preview — first {Math.min(5, validEmails.length)} of{" "}
-                {validEmails.length} email
-                {validEmails.length !== 1 ? "s" : ""}
+                Preview — first {Math.min(5, validEmails.length)} of {pluralize(validEmails.length, "email")}
               </span>
             </div>
             <div className="divide-y divide-border">
               {validEmails.slice(0, 5).map((email, i) => (
                 <div key={i} className="flex items-center gap-2 px-4 py-2.5">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <Mail className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 truncate text-sm text-foreground">{email}</span>
                 </div>
               ))}
@@ -339,12 +360,11 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
           <div className="flex justify-end">
             {state === "preview" ? (
               <Button onClick={handleSend} className="w-full sm:w-auto sm:min-w-44">
-                Send {validEmails.length} Invitation
-                {validEmails.length !== 1 ? "s" : ""}
+                Send {pluralize(validEmails.length, "invitation")}
               </Button>
             ) : (
               <Button disabled className="w-full sm:w-auto sm:min-w-44">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
                 Sending…
               </Button>
             )}
@@ -368,47 +388,14 @@ export function BulkInviteTab({ onInvite, onDone }: Props) {
               </>
             )}
           </p>
-          <div className="rounded-xl border border-border overflow-hidden">
-            <div className="overflow-x-auto max-h-56 overflow-y-auto">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-background">
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      Email
-                    </th>
-                    <th className="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {results.map((r, i) => (
-                    <tr key={i}>
-                      <td className="px-4 py-2 text-xs text-foreground break-all">
-                        {r.email}
-                      </td>
-                      <td className="px-4 py-2">
-                        {r.success ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-success-foreground">
-                            <span className="h-1.5 w-1.5 rounded-full bg-success" />{" "}
-                            Sent
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex items-center gap-1 text-xs text-destructive"
-                            title={r.error}
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-destructive" />{" "}
-                            Failed
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataList
+            columns={RESULT_COLUMNS}
+            data={results}
+            keyExtractor={(r) => r.email}
+            density="compact"
+            stickyHeader
+            maxHeight="14rem"
+          />
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" onClick={reset}>
               Invite more

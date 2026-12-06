@@ -31,7 +31,7 @@ import type { getInboxThreads } from "@/lib/services/message.service";
 type FocusTarget = "priorities" | "sessions-today";
 
 export interface TrainerDashboardClientProps {
-  /** Computed server-side so the greeting matches the server's clock, as it always has. */
+  /** Computed server-side on the viewer's clock (mia_tz cookie), see trainer-dashboard.tsx. */
   greeting: string;
   pendingFeedback: number;
   unreadMessages: number;
@@ -133,7 +133,7 @@ export function TrainerDashboardClient({
         primaryAction={
           <GenerateProgramEntryDialog trigger={<Button />}>
             <Sparkles className="size-4" />
-            Generate Program
+            Generate program
           </GenerateProgramEntryDialog>
         }
         secondaryActions={<AddClientDialog triggerVariant="outline" />}
@@ -145,7 +145,7 @@ export function TrainerDashboardClient({
           label="Clients needing attention"
           value={clientsNeedingAttention}
           icon={AlertTriangle}
-          role={clientsNeedingAttention > 0 ? "warning" : "success"}
+          role={clientsNeedingAttention > 0 ? "warning" : "brand"}
           href="/dashboard?focus=priorities"
           scroll={false}
         />
@@ -154,7 +154,7 @@ export function TrainerDashboardClient({
           label="Sessions due today"
           value={sessionsDueToday}
           icon={CalendarDays}
-          role="info"
+          role="brand"
           href="/dashboard?focus=sessions-today"
           scroll={false}
         />
@@ -171,7 +171,7 @@ export function TrainerDashboardClient({
           label="Unread messages"
           value={unreadMessages}
           icon={Inbox}
-          role={unreadMessages > 0 ? "info" : "neutral"}
+          role="brand"
           href={unreadMessages > 0 ? "/messages?filter=unread" : "/messages"}
         />
       </div>

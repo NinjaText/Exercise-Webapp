@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/shared/form-section";
 import { FEEDBACK_RATINGS } from "@/lib/utils/constants";
 import { submitFeedbackAction } from "@/actions/feedback-actions";
 import { toast } from "sonner";
@@ -19,11 +19,15 @@ interface FeedbackFormProps {
 export function FeedbackForm({ planExerciseId, exerciseName, onSuccess }: FeedbackFormProps) {
   const [loading, setLoading] = useState(false);
   const [rating, setRating] = useState("");
+  const [ratingError, setRatingError] = useState<string | undefined>();
+  const ratingRef = useRef<HTMLDivElement>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!rating) {
-      toast.error("Please select a rating");
+      setRatingError("Select a rating");
+      // Focus the first rating option so keyboard users land on the error.
+      ratingRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
 
@@ -50,7 +54,7 @@ export function FeedbackForm({ planExerciseId, exerciseName, onSuccess }: Feedba
     FELT_GOOD: "border-success-border bg-success-soft text-success-foreground",
     MILD_DISCOMFORT: "border-warning-border bg-warning-soft text-warning-foreground",
     PAINFUL: "border-danger-border bg-danger-soft text-danger-foreground",
-    UNSURE_HOW_TO_PERFORM: "border-info-border bg-info-soft text-info-foreground",
+    UNSURE_HOW_TO_PERFORM: "border-brand-border bg-brand-soft text-brand-foreground",
   };
 
   return (
@@ -60,15 +64,25 @@ export function FeedbackForm({ planExerciseId, exerciseName, onSuccess }: Feedba
           <CardTitle className="text-heading">Feedback: {exerciseName}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>How did this exercise feel? *</Label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <FormField label="How did this exercise feel?" htmlFor="feedback-rating" required error={ratingError}>
+            <div
+              id="feedback-rating"
+              ref={ratingRef}
+              role="radiogroup"
+              aria-invalid={ratingError ? true : undefined}
+              aria-describedby={ratingError ? "feedback-rating-error" : undefined}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
               {FEEDBACK_RATINGS.map((r) => (
                 <button
                   key={r.value}
                   type="button"
-                  aria-pressed={rating === r.value}
-                  onClick={() => setRating(r.value)}
+                  role="radio"
+                  aria-checked={rating === r.value}
+                  onClick={() => {
+                    setRating(r.value);
+                    setRatingError(undefined);
+                  }}
                   className={`min-h-11 rounded-lg border px-3 py-2.5 text-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
                     rating === r.value
                       ? ratingColors[r.value]
@@ -79,16 +93,15 @@ export function FeedbackForm({ planExerciseId, exerciseName, onSuccess }: Feedba
                 </button>
               ))}
             </div>
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="comment">Additional Comments</Label>
+          <FormField label="Additional comments" htmlFor="comment">
             <Textarea id="comment" name="comment" rows={2} placeholder="Any additional details..." />
-          </div>
+          </FormField>
 
           <Button type="submit" disabled={loading} className="h-11 w-full sm:h-9">
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Submit Feedback
+            {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Submit feedback
           </Button>
         </CardContent>
       </Card>

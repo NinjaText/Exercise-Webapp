@@ -16,7 +16,13 @@ import { toast } from "sonner";
 import { Loader2, Plus, X, CheckCircle2, ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function ExerciseForm() {
+interface ExerciseFormProps {
+  /** "universal" = the admin Add Exercise page: publishes to the Universal library and returns to /admin/exercises. */
+  scope?: "organization" | "universal";
+}
+
+export function ExerciseForm({ scope = "organization" }: ExerciseFormProps) {
+  const universal = scope === "universal";
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -33,8 +39,12 @@ export function ExerciseForm() {
 
   const [videoUrl, setVideoUrl] = useState("");
   const [isAssessment, setIsAssessment] = useState(false);
+  const [errors, setErrors] = useState<{ regions?: string; difficulty?: string }>({});
+  const regionGroupRef = useRef<HTMLDivElement>(null);
+  const difficultyGroupRef = useRef<HTMLDivElement>(null);
 
   function toggleRegion(value: string) {
+    setErrors((prev) => ({ ...prev, regions: undefined }));
     setSelectedRegions((prev) =>
       prev.includes(value) ? prev.filter((r) => r !== value) : [...prev, value]
     );
@@ -54,12 +64,13 @@ export function ExerciseForm() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (selectedRegions.length === 0) {
-      toast.error("Please select at least one body region");
-      return;
-    }
-    if (!selectedDifficulty) {
-      toast.error("Please select a difficulty level");
+    const nextErrors: { regions?: string; difficulty?: string } = {};
+    if (selectedRegions.length === 0) nextErrors.regions = "Select at least one body region";
+    if (!selectedDifficulty) nextErrors.difficulty = "Select a difficulty level";
+    setErrors(nextErrors);
+    if (nextErrors.regions || nextErrors.difficulty) {
+      const group = nextErrors.regions ? regionGroupRef.current : difficultyGroupRef.current;
+      group?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
 
@@ -82,12 +93,16 @@ export function ExerciseForm() {
       instructions: (formData.get("instructions") as string) || undefined,
       videoUrl: videoUrl || undefined,
       isAssessment,
-    });
+    }, { universal });
 
     setLoading(false);
 
     if (result.success) {
-      toast.success("Exercise created successfully");
+      toast.success("Exercise created");
+      if (universal) {
+        router.push("/admin/exercises");
+        return;
+      }
       const tab = result.data.source === "ORGANIZATION" ? "ORGANIZATION" : "UNIVERSAL";
       router.push(`/exercises?source=${tab}`);
     } else {
@@ -100,7 +115,7 @@ export function ExerciseForm() {
       <SectionCard title="New exercise" contentClassName="flex flex-col gap-6">
         {/* Name */}
         <div className="flex flex-col gap-2">
-          <Label htmlFor="name">Exercise Name *</Label>
+          <Label htmlFor="name">Exercise name *</Label>
           <Input id="name" name="name" required placeholder="e.g., Wall Squat" />
         </div>
 
@@ -118,14 +133,20 @@ export function ExerciseForm() {
         {/* Body Regions — multi-select chips */}
         <div className="flex flex-col gap-2">
           <Label>
-            Body Region *
+            Body region *
             {selectedRegions.length > 0 && (
               <span className="ml-2 text-xs font-normal text-muted-foreground">
                 {selectedRegions.length} selected
               </span>
             )}
           </Label>
-          <div className="flex flex-wrap gap-2">
+          <div
+            ref={regionGroupRef}
+            role="group"
+            aria-label="Body region"
+            aria-describedby={errors.regions ? "exercise-regions-error" : undefined}
+            className="flex flex-wrap gap-2"
+          >
             {BODY_REGIONS.map((r) => {
               const selected = selectedRegions.includes(r.value);
               return (
@@ -140,12 +161,17 @@ export function ExerciseForm() {
                       : "bg-background text-muted-foreground border-border hover:border-primary/60 hover:text-foreground"
                   )}
                 >
-                  {selected && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  {selected && <CheckCircle2 className="size-3.5" />}
                   {r.label}
                 </button>
               );
             })}
           </div>
+          {errors.regions && (
+            <p id="exercise-regions-error" role="alert" className="text-caption text-danger-foreground">
+              {errors.regions}
+            </p>
+          )}
         </div>
 
         <MuscleGroupChips value={muscleGroups} onChange={setMuscleGroups} />
@@ -153,12 +179,21 @@ export function ExerciseForm() {
         {/* Difficulty — chip buttons */}
         <div className="flex flex-col gap-2">
           <Label>Difficulty *</Label>
-          <div className="flex gap-2">
+          <div
+            ref={difficultyGroupRef}
+            role="group"
+            aria-label="Difficulty"
+            aria-describedby={errors.difficulty ? "exercise-difficulty-error" : undefined}
+            className="flex gap-2"
+          >
             {DIFFICULTY_LEVELS.map((d) => (
               <button
                 key={d.value}
                 type="button"
-                onClick={() => setSelectedDifficulty(d.value)}
+                onClick={() => {
+                  setSelectedDifficulty(d.value);
+                  setErrors((prev) => ({ ...prev, difficulty: undefined }));
+                }}
                 className={cn(
                   "flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
                   selectedDifficulty === d.value
@@ -170,11 +205,16 @@ export function ExerciseForm() {
               </button>
             ))}
           </div>
+          {errors.difficulty && (
+            <p id="exercise-difficulty-error" role="alert" className="text-caption text-danger-foreground">
+              {errors.difficulty}
+            </p>
+          )}
         </div>
 
         {/* Equipment — preset chips + custom input */}
         <div className="flex flex-col gap-3">
-          <Label>Equipment Required</Label>
+          <Label>Equipment required</Label>
 
           {/* The equipment catalogue; an exercise lists what it needs (empty = bodyweight). */}
           <EquipmentPicker
@@ -203,7 +243,7 @@ export function ExerciseForm() {
               onClick={addCustomEquipment}
               className="h-8 gap-1 shrink-0"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="size-3.5" />
               Add
             </Button>
           </div>
@@ -241,7 +281,7 @@ export function ExerciseForm() {
           />
           <div className="space-y-1">
             <Label htmlFor="isAssessment" className="flex items-center gap-1.5 font-medium">
-              <ClipboardCheck className="h-3.5 w-3.5 text-info" />
+              <ClipboardCheck className="size-3.5 text-info" />
               Assessment exercise
             </Label>
             <p className="text-xs text-muted-foreground">
@@ -254,7 +294,7 @@ export function ExerciseForm() {
 
         {/* YouTube URL only */}
         <div className="flex flex-col gap-2">
-          <Label htmlFor="videoUrl">Video Demo (YouTube URL)</Label>
+          <Label htmlFor="videoUrl">Video demo (YouTube URL)</Label>
           <div className="relative">
             <Input
               id="videoUrl"
@@ -270,13 +310,13 @@ export function ExerciseForm() {
                 onClick={() => setVideoUrl("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <X className="h-4 w-4" />
+                <X className="size-4" />
               </button>
             )}
           </div>
           {videoUrl && (
             <p className="flex items-center gap-1.5 text-xs text-success-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className="size-3.5" />
               YouTube URL added
             </p>
           )}
@@ -287,8 +327,8 @@ export function ExerciseForm() {
             Cancel
           </Button>
           <Button type="submit" disabled={loading}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create Exercise
+            {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Create exercise
           </Button>
         </div>
       </SectionCard>

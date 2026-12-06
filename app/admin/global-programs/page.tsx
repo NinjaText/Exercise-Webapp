@@ -1,6 +1,7 @@
 import { requireSuperAdmin } from "@/lib/current-user";
 import { getAdminGlobalPrograms, listClerkOrganizations } from "@/lib/services/admin.service";
-import { format } from "date-fns";
+import { LocalDate } from "@/components/shared/local-date";
+import { pluralize } from "@/lib/utils/formatting";
 import { Globe, Plus, Search, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -64,19 +65,17 @@ function buildColumns(clinics: Clinic): Column<GlobalProgramRow>[] {
     },
     {
       key: "lastPushed",
-      header: "Last Pushed",
+      header: "Last pushed",
       className: "hidden lg:table-cell",
       render: (prog) => (
-        <span className="text-caption">
-          {prog.globalUpdatedAt ? format(new Date(prog.globalUpdatedAt), "MMM d, yyyy") : "—"}
-        </span>
+        <LocalDate value={prog.globalUpdatedAt} className="text-caption" />
       ),
     },
     {
       key: "created",
       header: "Created",
       render: (prog) => (
-        <span className="text-caption">{format(new Date(prog.createdAt), "MMM d, yyyy")}</span>
+        <LocalDate value={prog.createdAt} className="text-caption" />
       ),
     },
     {
@@ -97,11 +96,13 @@ function buildColumns(clinics: Clinic): Column<GlobalProgramRow>[] {
   ];
 }
 
+export const metadata = { title: "Global programs" };
+
 export default async function AdminGlobalProgramsPage({ searchParams }: PageProps) {
   await requireSuperAdmin();
   const params = await searchParams;
   const search = params.search ?? "";
-  const page = parseInt(params.page ?? "1", 10);
+  const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
   const [{ items: programs, total, totalPages }, clinics] = await Promise.all([
     getAdminGlobalPrograms({ page, pageSize: 25, search }),
@@ -113,21 +114,21 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
   return (
     <PageShell>
       <PageHeader
-        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Global Programs" }]}
-        title="Global Programs"
-        description={`${total.toLocaleString()} master program${total !== 1 ? "s" : ""} available to all organizations.`}
+        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Global programs" }]}
+        title="Global programs"
+        description={`${pluralize(total, "master program")} available to all organizations.`}
         primaryAction={
           <Button asChild>
             <Link href="/admin/global-programs/new">
-              <Plus className="h-4 w-4" />
-              New Program
+              <Plus className="size-4" />
+              New program
             </Link>
           </Button>
         }
         secondaryActions={
           <Button asChild variant="outline">
             <Link href="/admin/global-programs/generate">
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="size-4" />
               Generate with AI
             </Link>
           </Button>
@@ -137,7 +138,7 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
       <PageToolbar>
         <form method="GET" className="flex w-full items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input name="search" defaultValue={search} placeholder="Search global programs…" className="h-10 w-full pl-9 sm:h-9 sm:w-64" />
           </div>
           <Button type="submit" variant="outline" className="h-10 sm:h-9">
@@ -155,7 +156,7 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
           <EmptyState
             size="compact"
             icon={Globe}
-            title="No global programs yet."
+            title="No global programs yet"
             actionLabel="Create the first one"
             actionHref="/admin/global-programs/new"
           />
@@ -168,7 +169,7 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
           pageSize={25}
           total={total}
           itemLabel="programs"
-          buildHref={(p) => `?search=${search}&page=${p}`}
+          buildHref={(p) => `?${new URLSearchParams({ search, page: String(p) }).toString()}`}
         />
       )}
     </PageShell>

@@ -1,3 +1,4 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import { getAllExercises } from "@/lib/services/admin.service";
 import { Button } from "@/components/ui/button";
 import { Plus, UploadCloud, FileSpreadsheet } from "lucide-react";
@@ -8,16 +9,21 @@ import { cn } from "@/lib/utils";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { PageToolbar } from "@/components/shared/page-toolbar";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface PageProps {
   searchParams: Promise<{ search?: string; bodyRegion?: string; page?: string; kind?: string }>;
 }
 
+export const metadata = { title: "Exercises" };
+
 export default async function AdminExercisesPage({ searchParams }: PageProps) {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const params = await searchParams;
   const search = params.search ?? "";
   const bodyRegions = (params.bodyRegion ?? "").split(",").filter(Boolean);
-  const page = parseInt(params.page ?? "1", 10);
+  const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const activeKind = params.kind === "assessment" ? "assessment" : "training";
 
   const { items: exercises, total, totalPages } = await getAllExercises({
@@ -58,14 +64,14 @@ export default async function AdminExercisesPage({ searchParams }: PageProps) {
   return (
     <PageShell>
       <PageHeader
-        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Exercise Library" }]}
-        title="Exercise Library"
-        description={`${total.toLocaleString()} exercises across the platform.`}
+        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Exercises" }]}
+        title="Exercises"
+        description={`${pluralize(total, "exercise")} across the platform.`}
         primaryAction={
           <Button asChild>
             <Link href="/admin/exercises/new">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Exercise
+              <Plus className="mr-2 size-4" />
+              Add exercise
             </Link>
           </Button>
         }
@@ -73,13 +79,13 @@ export default async function AdminExercisesPage({ searchParams }: PageProps) {
           <>
             <Button asChild variant="outline">
               <Link href="/admin/exercises/bulk-import">
-                <UploadCloud className="mr-2 h-4 w-4" />
-                Bulk Import
+                <UploadCloud className="mr-2 size-4" />
+                Bulk import
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/admin/exercises/import">
-                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                <FileSpreadsheet className="mr-2 size-4" />
                 Import CSV
               </Link>
             </Button>

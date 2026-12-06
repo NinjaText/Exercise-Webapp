@@ -112,10 +112,10 @@ export function AuditLogFilters({
         </Tabs>
 
         <div className="flex items-center gap-2">
-          {isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading" />}
+          {isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading" />}
           <Button variant="outline" size="sm" className="h-9" asChild>
             <a href={exportQuery ? `${exportHref}?${exportQuery}` : exportHref} download>
-              <Download className="h-4 w-4" />
+              <Download className="size-4" />
               Export CSV
             </a>
           </Button>
@@ -124,7 +124,7 @@ export function AuditLogFilters({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1 sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -229,7 +229,7 @@ export function AuditLogFilters({
               apply({ q: undefined, category: undefined, action: undefined, org: undefined, actor: undefined, range: undefined });
             }}
           >
-            <X className="h-4 w-4" />
+            <X className="size-4" />
             Clear filters
           </Button>
         )}
@@ -238,7 +238,7 @@ export function AuditLogFilters({
       {filters.actor && (
         <div className="flex">
           <span className="inline-flex items-center gap-1.5 rounded-full border bg-secondary py-1 pl-2.5 pr-1 text-xs font-medium">
-            <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
+            <UserRound className="size-3.5 text-muted-foreground" />
             Activity by {actorName ?? "selected user"}
             <button
               type="button"
@@ -246,7 +246,7 @@ export function AuditLogFilters({
               className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Remove user filter"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-3.5" />
             </button>
           </span>
         </div>
@@ -257,7 +257,7 @@ export function AuditLogFilters({
 
 function Count({ n }: { n: number }) {
   return (
-    <span className="rounded-full bg-muted-foreground/10 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+    <span className="rounded-full bg-muted-foreground/10 px-1.5 text-caption font-medium tabular-nums">
       {n.toLocaleString()}
     </span>
   );

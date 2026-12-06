@@ -26,6 +26,12 @@ import {
   Trash2, CheckCircle2, Video,
   Youtube, ListVideo, Search, ClipboardCheck, TriangleAlert,
 } from "lucide-react";
+import { pluralize } from "@/lib/utils/formatting";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const DIFFICULTY_ITEMS: Record<string, string> = Object.fromEntries(
+  DIFFICULTY_LEVELS.map((d) => [d.value, d.label])
+);
 
 const EXERCISE_PHASES = [
   { value: "WARMUP", label: "Warm-up" },
@@ -114,10 +120,10 @@ function VideoSelectionGrid({
               ].join(" ")}
             >
               <div className={[
-                "flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors",
+                "flex size-5 shrink-0 items-center justify-center rounded border-2 transition-colors",
                 isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border",
               ].join(" ")}>
-                {isSelected && <CheckCircle2 className="h-3 w-3" />}
+                {isSelected && <CheckCircle2 className="size-3" />}
               </div>
               {video.thumbnailUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -128,7 +134,7 @@ function VideoSelectionGrid({
                 />
               ) : (
                 <div className="h-10 w-16 shrink-0 rounded bg-muted flex items-center justify-center">
-                  <Youtube className="h-4 w-4 text-muted-foreground" />
+                  <Youtube className="size-4 text-muted-foreground" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
@@ -356,7 +362,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
 
     if (successCount > 0) {
       setYoutubeInput("");
-      toast.success(`${successCount} exercise${successCount === 1 ? "" : "s"} generated from YouTube`);
+      toast.success(`${pluralize(successCount, "exercise")} generated from YouTube`);
     }
   }
 
@@ -383,7 +389,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
       if (total === 200) {
         toast.info("Showing first 200 videos — deselect any you don't want before generating");
       } else {
-        toast.success(`Found ${total} video${total === 1 ? "" : "s"} in playlist`);
+        toast.success(`Found ${pluralize(total, "video")} in playlist`);
       }
     } catch {
       toast.error("Failed to fetch playlist — check the URL and try again");
@@ -420,7 +426,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
     setYtProcessing(false);
 
     if (successCount > 0) {
-      toast.success(`${successCount} exercise${successCount === 1 ? "" : "s"} generated from playlist`);
+      toast.success(`${pluralize(successCount, "exercise")} generated from playlist`);
       setPlaylistVideos([]);
       setSelectedVideoIds(new Set());
       setPlaylistUrl("");
@@ -450,7 +456,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
       if (total === 0) {
         toast.info("No videos found — try different search terms");
       } else {
-        toast.success(`Found ${total} video${total === 1 ? "" : "s"} — select the ones to import`);
+        toast.success(`Found ${pluralize(total, "video")} — select the ones to import`);
       }
     } catch {
       toast.error("Search failed — try again");
@@ -487,7 +493,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
     setYtProcessing(false);
 
     if (successCount > 0) {
-      toast.success(`${successCount} exercise${successCount === 1 ? "" : "s"} generated from search`);
+      toast.success(`${pluralize(successCount, "exercise")} generated from search`);
       setSearchVideos([]);
       setSelectedSearchVideoIds(new Set());
       setSearchQuery("");
@@ -508,7 +514,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
     const ids = new Set(Object.keys(conflicts));
     setRows((prev) => prev.filter((r) => !ids.has(r.rowId)));
     setConflicts({});
-    toast.success(`Removed ${ids.size} duplicate${ids.size === 1 ? "" : "s"}`);
+    toast.success(`Removed ${pluralize(ids.size, "duplicate")}`);
   }
 
   function jumpToFirstDuplicate() {
@@ -592,8 +598,8 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
     const result = await bulkCreateExercisesAction(payload, { universal });
     setPublishing(false);
     if (result.success) {
-      toast.success(`${result.count} exercise${result.count === 1 ? "" : "s"} added to library`);
-      router.push("/exercises");
+      toast.success(`${pluralize(result.count, "exercise")} added to library`);
+      router.push(universal ? "/admin/exercises" : "/exercises");
     } else {
       toast.error(result.error);
       if ("conflicts" in result && result.conflicts) {
@@ -647,7 +653,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <Youtube className="h-4 w-4" />
+          <Youtube className="size-4" />
           YouTube URLs
         </button>
         <button
@@ -660,8 +666,8 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <ListVideo className="h-4 w-4" />
-          From Playlist
+          <ListVideo className="size-4" />
+          From playlist
         </button>
         <button
           type="button"
@@ -673,7 +679,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <Search className="h-4 w-4" />
+          <Search className="size-4" />
           Search
         </button>
       </div>
@@ -681,7 +687,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
       {/* ── Exercise Context ── */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-muted p-4 md:flex-row md:items-center md:justify-between">
         <div className="md:max-w-xs">
-          <p className="text-sm font-medium">Exercise Context</p>
+          <p className="text-sm font-medium">Exercise context</p>
           <p className="text-xs text-muted-foreground">
             Who are these exercises for? Select one or both. {describeExerciseContexts(exerciseContexts)}
           </p>
@@ -716,7 +722,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
                   {ytUrls.length > 0
-                    ? <span className="text-foreground font-medium">{ytUrls.length} valid YouTube URL{ytUrls.length === 1 ? "" : "s"} detected</span>
+                    ? <span className="text-foreground font-medium">{pluralize(ytUrls.length, "valid YouTube URL")} detected</span>
                     : "Paste YouTube links above"
                   }
                 </p>
@@ -725,12 +731,12 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                   disabled={ytUrls.length === 0 || ytProcessing}
                 >
                   {ytProcessing
-                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    : <Sparkles className="mr-2 h-4 w-4" />
+                    ? <Loader2 className="mr-2 size-4 animate-spin" />
+                    : <Sparkles className="mr-2 size-4" />
                   }
                   {ytProcessing
                     ? `Processing ${ytProgress.done + 1} of ${ytProgress.total}…`
-                    : `Generate ${ytUrls.length > 0 ? ytUrls.length : ""} Exercise${ytUrls.length === 1 ? "" : "s"}`
+                    : ytUrls.length > 0 ? `Generate ${pluralize(ytUrls.length, "exercise")}` : "Generate exercises"
                   }
                 </Button>
               </div>
@@ -747,7 +753,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           </div>
 
           <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
-            <Youtube className="mt-0.5 h-4 w-4 shrink-0" />
+            <Youtube className="mt-0.5 size-4 shrink-0" />
             <p>
               Works best with exercise-specific YouTube videos — the video title is used to generate the exercise name and all clinical details. Videos like &ldquo;Seated Knee Extension — Senior Physical Therapy&rdquo; produce excellent results.
             </p>
@@ -786,10 +792,10 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                   variant="outline"
                 >
                   {playlistLoading
-                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    : <ListVideo className="mr-2 h-4 w-4" />
+                    ? <Loader2 className="mr-2 size-4 animate-spin" />
+                    : <ListVideo className="mr-2 size-4" />
                   }
-                  {playlistLoading ? "Fetching…" : "Fetch Videos"}
+                  {playlistLoading ? "Fetching…" : "Fetch videos"}
                 </Button>
               </div>
 
@@ -822,12 +828,12 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                     className="w-full"
                   >
                     {ytProcessing
-                      ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      : <Sparkles className="mr-2 h-4 w-4" />
+                      ? <Loader2 className="mr-2 size-4 animate-spin" />
+                      : <Sparkles className="mr-2 size-4" />
                     }
                     {ytProcessing
                       ? `Processing ${ytProgress.done + 1} of ${ytProgress.total}…`
-                      : `Generate ${selectedCount > 0 ? selectedCount : ""} Exercise${selectedCount === 1 ? "" : "s"}`
+                      : selectedCount > 0 ? `Generate ${pluralize(selectedCount, "exercise")}` : "Generate exercises"
                     }
                   </Button>
                 </div>
@@ -836,7 +842,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           </div>
 
           <div className="flex items-start gap-2 rounded-lg border border-info-border bg-info-soft px-4 py-3 text-sm text-info-foreground">
-            <ListVideo className="mt-0.5 h-4 w-4 shrink-0" />
+            <ListVideo className="mt-0.5 size-4 shrink-0" />
             <p>
               Playlists can contain up to 200 videos. Use the checkboxes to select which videos to import — AI will generate full metadata for each selected video.
             </p>
@@ -870,8 +876,8 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                   variant="outline"
                 >
                   {searchLoading
-                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    : <Search className="mr-2 h-4 w-4" />
+                    ? <Loader2 className="mr-2 size-4 animate-spin" />
+                    : <Search className="mr-2 size-4" />
                   }
                   {searchLoading ? "Searching…" : "Search"}
                 </Button>
@@ -906,12 +912,12 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                     className="w-full"
                   >
                     {ytProcessing
-                      ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      : <Sparkles className="mr-2 h-4 w-4" />
+                      ? <Loader2 className="mr-2 size-4 animate-spin" />
+                      : <Sparkles className="mr-2 size-4" />
                     }
                     {ytProcessing
                       ? `Processing ${ytProgress.done + 1} of ${ytProgress.total}…`
-                      : `Generate ${searchSelectedCount > 0 ? searchSelectedCount : ""} Exercise${searchSelectedCount === 1 ? "" : "s"}`
+                      : searchSelectedCount > 0 ? `Generate ${pluralize(searchSelectedCount, "exercise")}` : "Generate exercises"
                     }
                   </Button>
                 </div>
@@ -920,7 +926,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           </div>
 
           <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
-            <Search className="mt-0.5 h-4 w-4 shrink-0" />
+            <Search className="mt-0.5 size-4 shrink-0" />
             <p>
               Search results aren&apos;t curated — expect some irrelevant videos mixed in (vlogs, interviews, nutrition content). Nothing is pre-selected; review titles and channels before checking the ones worth importing.
             </p>
@@ -934,7 +940,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-lg font-semibold">
-                Review & Edit — {rows.length} Exercise{rows.length === 1 ? "" : "s"}
+                Review and edit — {pluralize(rows.length, "exercise")}
               </h3>
               <p className="text-sm text-muted-foreground">
                 AI-filled fields are editable. At minimum each exercise needs a name, body region, and difficulty.
@@ -948,10 +954,10 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               className="flex flex-col gap-3 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-foreground sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-2">
-                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                 <p>
                   <span className="font-semibold">
-                    {duplicateCount} duplicate{duplicateCount === 1 ? "" : "s"} found.
+                    {pluralize(duplicateCount, "duplicate")} found.
                   </span>{" "}
                   {duplicateCount === 1 ? "It's" : "They're"} already in your library or repeated in this list. Remove {duplicateCount === 1 ? "it" : "them"} to publish.
                 </p>
@@ -959,7 +965,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
               <div className="flex gap-2 *:flex-1 sm:*:flex-none">
                 <Button variant="outline" size="sm" onClick={jumpToFirstDuplicate}>Jump to first</Button>
                 <Button variant="destructive" size="sm" onClick={removeAllDuplicates}>
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <Trash2 className="mr-1.5 size-3.5" />
                   Remove all duplicates
                 </Button>
               </div>
@@ -991,7 +997,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                 </p>
                 {duplicateCount > 0 ? (
                   <p className="text-xs text-danger-foreground">
-                    Remove {duplicateCount} duplicate{duplicateCount === 1 ? "" : "s"} to publish
+                    Remove {pluralize(duplicateCount, "duplicate")} to publish
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
@@ -1003,10 +1009,10 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
                 <Button variant="outline" onClick={() => router.back()} disabled={publishing}>Cancel</Button>
                 <Button onClick={handlePublish} disabled={publishing || readyCount === 0 || ytProcessing || duplicateCount > 0}>
                   {publishing
-                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    : <CheckCircle2 className="mr-2 h-4 w-4" />
+                    ? <Loader2 className="mr-2 size-4 animate-spin" />
+                    : <CheckCircle2 className="mr-2 size-4" />
                   }
-                  Publish {readyCount > 0 ? readyCount : ""} Exercise{readyCount === 1 ? "" : "s"}
+                  {readyCount > 0 ? `Publish ${pluralize(readyCount, "exercise")}` : "Publish exercises"}
                 </Button>
               </div>
             </div>
@@ -1044,22 +1050,22 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
     >
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
           {index + 1}
         </span>
         {isYT ? (
-          <Youtube className="h-4 w-4 shrink-0 text-danger" />
+          <Youtube className="size-4 shrink-0 text-danger" />
         ) : (
-          <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Video className="size-4 shrink-0 text-muted-foreground" />
         )}
         <p className="flex-1 truncate text-sm text-muted-foreground">{row.videoFileName || row.videoUrl}</p>
         {isDuplicate ? (
           <StatusBadge status="DUPLICATE" label="Duplicate" role="danger" dot={false} size="sm" />
         ) : (
-          isReady && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          isReady && <CheckCircle2 className="size-4 shrink-0 text-success" />
         )}
         {row.isAssessment && (
-          <StatusBadge status="ASSESSMENT" label="Assessment" role="info" dot={false} size="sm" />
+          <StatusBadge status="ASSESSMENT" label="Assessment" role="brand" dot={false} size="sm" />
         )}
         {row.aiStatus === "done" && (
           <StatusBadge status="AI_FILLED" label="AI filled" role="brand" dot={false} size="sm" />
@@ -1073,7 +1079,7 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           className="rounded p-2 text-muted-foreground hover:text-foreground sm:p-1"
           aria-label={row.expanded ? "Collapse row" : "Expand row"}
         >
-          {row.expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          {row.expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
         </button>
         <button
           type="button"
@@ -1081,13 +1087,13 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           className="rounded p-2 text-muted-foreground hover:text-destructive sm:p-1"
           aria-label="Remove row"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="size-4" />
         </button>
       </div>
 
       {isDuplicate && (
         <div className="flex items-center gap-3 border-t border-danger-border bg-danger-soft px-4 py-2.5 text-sm text-danger-foreground">
-          <TriangleAlert className="h-4 w-4 shrink-0" />
+          <TriangleAlert className="size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             {conflicts!.map((message) => <p key={message}>{message}</p>)}
           </div>
@@ -1114,8 +1120,8 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           className="shrink-0"
         >
           {row.aiStatus === "loading"
-            ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            : <Sparkles className="mr-2 h-4 w-4" />}
+            ? <Loader2 className="mr-2 size-4 animate-spin" />
+            : <Sparkles className="mr-2 size-4" />}
           {row.aiStatus === "loading" ? "Generating…" : row.aiStatus === "done" ? "Regenerate" : "AI Generate"}
         </Button>
       </div>
@@ -1149,10 +1155,18 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Difficulty *</Label>
-              <select value={row.difficultyLevel} onChange={(e) => onUpdate({ difficultyLevel: e.target.value })} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-base sm:h-9 sm:text-sm">
-                <option value="">Select…</option>
-                {DIFFICULTY_LEVELS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
+              <Select
+                items={DIFFICULTY_ITEMS}
+                value={row.difficultyLevel || null}
+                onValueChange={(v) => onUpdate({ difficultyLevel: v ?? "" })}
+              >
+                <SelectTrigger aria-label="Difficulty">
+                  <SelectValue placeholder="Select…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DIFFICULTY_LEVELS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-3">
               <Label className="text-xs font-medium">Phase(s)</Label>
@@ -1192,7 +1206,7 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
             />
             <div className="space-y-0.5">
               <Label htmlFor={`isAssessment-${row.rowId}`} className="flex items-center gap-1.5 text-xs font-medium">
-                <ClipboardCheck className="h-3.5 w-3.5 text-info" />
+                <ClipboardCheck className="size-3.5 text-info" />
                 Assessment exercise
               </Label>
               <p className="text-xs text-muted-foreground">
@@ -1230,7 +1244,7 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           />
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Equipment Required</Label>
+            <Label className="text-xs font-medium">Equipment required</Label>
             {/* An exercise lists what it needs (empty = bodyweight), so no setups here. */}
             <EquipmentPicker
               value={row.equipmentRequired}
@@ -1246,7 +1260,7 @@ export function ExerciseRowCard({ row, index, conflicts, onUpdate, onRemove, onG
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Common Mistakes</Label>
+            <Label className="text-xs font-medium">Common mistakes</Label>
             <Textarea rows={2} value={row.commonMistakes} onChange={(e) => onUpdate({ commonMistakes: e.target.value })} placeholder="Frequent form errors and corrections" />
           </div>
         </div>

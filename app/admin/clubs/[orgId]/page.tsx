@@ -1,11 +1,13 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { format } from "date-fns";
 import { BellRing, Clock, CreditCard, ExternalLink, Percent, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getOrgType } from "@/lib/org-capabilities";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { LocalDate } from "@/components/shared/local-date";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
@@ -33,7 +35,11 @@ interface PageProps {
   params: Promise<{ orgId: string }>;
 }
 
+export const metadata = { title: "Club" };
+
 export default async function AdminClubDetailPage({ params }: PageProps) {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const { orgId } = await params;
   const org = await prisma.organization.findUnique({ where: { clerkOrgId: orgId } });
   if (!org || getOrgType(org) !== "CLUB") notFound();
@@ -51,7 +57,7 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
     }),
     prisma.memberSubscription.findMany({
       where: { clerkOrgId: orgId },
-      include: { user: { select: { firstName: true, lastName: true, email: true } } },
+      include: { user: { select: { firstName: true, lastName: true, email: true, imageUrl: true } } },
       orderBy: { createdAt: "desc" },
       take: CLUB_MEMBER_LIST_LIMIT,
     }),
@@ -86,11 +92,12 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
         const name = [m.user.firstName, m.user.lastName].filter(Boolean).join(" ");
         return (
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="size-8">
-              <AvatarFallback className="bg-brand-soft text-xs font-semibold text-brand-foreground">
-                {initials(name || m.user.email)}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar
+              imageUrl={m.user.imageUrl}
+              firstName={m.user.firstName}
+              lastName={m.user.lastName}
+              email={m.user.email}
+            />
             <div className="min-w-0">
               <p className="truncate font-medium text-foreground">{name || "—"}</p>
               <p className="truncate text-caption">{m.user.email}</p>
@@ -110,9 +117,11 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
             className: "hidden md:table-cell",
             render: (m: Member) => (
               <span className="text-caption">
-                {awaitingFirstCheckout({ ...m, trialEndsAt: new Date(m.trialEndsAt), stripeSubscriptionId: m.stripeSubscriptionId ?? null })
-                  ? "Awaiting checkout"
-                  : format(new Date(m.trialEndsAt), "MMM d, yyyy")}
+                {awaitingFirstCheckout({ ...m, trialEndsAt: new Date(m.trialEndsAt), stripeSubscriptionId: m.stripeSubscriptionId ?? null }) ? (
+                  "Awaiting checkout"
+                ) : (
+                  <LocalDate value={m.trialEndsAt} />
+                )}
               </span>
             ),
           } satisfies Column<Member>,
@@ -169,11 +178,12 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
       <PageHeader
         breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Clubs", href: "/admin/clubs" }, { label: org.name }]}
         title={org.name}
-        back={{ label: "Back to clubs", href: "/admin/clubs" }}
         meta={
           <>
             <StatusBadge status={clubState.label} label={clubState.label} role={clubState.role} />
-            <span>Created {format(org.createdAt, "MMM d, yyyy")}</span>
+            <span>
+              Created <LocalDate value={org.createdAt} />
+            </span>
           </>
         }
         secondaryActions={
@@ -195,7 +205,7 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
           role={attention > 0 ? "danger" : undefined}
         />
         <StatCard size="compact" label="Members" value={memberTotal} icon={Users} />
-        <StatCard size="compact" label="On trial" value={trialing} icon={Clock} role="warning" />
+        <StatCard size="compact" label="On trial" value={trialing} icon={Clock} />
         <StatCard size="compact" label="Paying" value={paying} icon={CreditCard} role="success" />
         <StatCard size="compact" label="Trial conversion" value={conversion} icon={Percent} role="info" />
       </div>
@@ -274,15 +284,10 @@ export default async function AdminClubDetailPage({ params }: PageProps) {
           columns={columns}
           data={members}
           keyExtractor={(m) => m.id}
-          emptyMessage="No members have joined yet."
+          emptyState={<EmptyState size="compact" icon={Users} title="No members yet" description="Members appear here once they join." />}
           className="rounded-none border-t border-border shadow-none ring-0"
         />
       </SectionCard>
     </PageShell>
   );
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }

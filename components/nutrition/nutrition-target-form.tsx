@@ -116,9 +116,9 @@ export function NutritionTargetForm({ clientId, role, target, onSaved }: Nutriti
                     title={editableFields.includes(field) ? "Client can edit" : "Coach only"}
                   >
                     {editableFields.includes(field) ? (
-                      <Unlock className="h-3 w-3" />
+                      <Unlock className="size-3" />
                     ) : (
-                      <Lock className="h-3 w-3" />
+                      <Lock className="size-3" />
                     )}
                   </button>
                 )}
@@ -138,8 +138,8 @@ export function NutritionTargetForm({ clientId, role, target, onSaved }: Nutriti
       </div>
 
       <Button type="submit" disabled={isPending} size="sm">
-        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Save Goals
+        {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+        Save goals
       </Button>
     </form>
   );

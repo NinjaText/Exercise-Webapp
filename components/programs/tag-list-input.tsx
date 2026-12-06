@@ -57,7 +57,7 @@ export function TagListInput({ values, onChange, placeholder, suggestions, sugge
                 aria-label={`Remove ${value}`}
                 className="ml-0.5 rounded-full hover:bg-muted-foreground/20 p-0.5"
               >
-                <X className="h-3 w-3" />
+                <X className="size-3" />
               </button>
             </Badge>
           ))}

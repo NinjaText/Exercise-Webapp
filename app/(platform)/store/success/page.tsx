@@ -97,10 +97,10 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
           <span
             className={cn(
               "flex size-14 items-center justify-center rounded-full",
-              view.ready ? ROLE_CLASSES.success.soft : ROLE_CLASSES.info.soft
+              view.ready ? ROLE_CLASSES.success.soft : ROLE_CLASSES.brand.soft
             )}
           >
-            <Icon className={cn("size-7", view.ready ? ROLE_CLASSES.success.text : ROLE_CLASSES.info.text)} aria-hidden />
+            <Icon className={cn("size-7", view.ready ? ROLE_CLASSES.success.text : ROLE_CLASSES.brand.text)} aria-hidden />
           </span>
           <div className="flex flex-col gap-1.5">
             <h1 className="text-title text-foreground">{view.title}</h1>

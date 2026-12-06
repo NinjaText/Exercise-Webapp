@@ -27,6 +27,7 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/lib/services/user-deletion.service', () => ({
   deleteUserData: vi.fn(),
   findDeletionBlockers: vi.fn(),
+  cancelTrainerBillingForDeletion: vi.fn(),
 }))
 
 vi.mock('@/lib/services/club-member.service', () => ({ ensureMemberSubscription: vi.fn() }))
@@ -43,7 +44,7 @@ vi.mock('@/lib/services/branding.service', () => ({
 process.env.CLERK_WEBHOOK_SECRET = 'test_secret'
 
 import { prisma } from '@/lib/prisma'
-import { deleteUserData, findDeletionBlockers } from '@/lib/services/user-deletion.service'
+import { deleteUserData, findDeletionBlockers, cancelTrainerBillingForDeletion } from '@/lib/services/user-deletion.service'
 import { revalidateTag } from 'next/cache'
 import { clerkClient } from '@clerk/nextjs/server'
 import { ensureMemberSubscription } from '@/lib/services/club-member.service'
@@ -198,6 +199,29 @@ describe('user.deleted webhook event', () => {
     expect(res.status).toBe(500)
   })
 
+  it('cancels the trainer platform subscription before deleting any data', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'user_1' } as never)
+    mockDeleteUserData.mockResolvedValue(undefined)
+
+    const res = await POST(makeRequest({ type: 'user.deleted', data: { id: 'clerk_1' } }))
+
+    expect(res.status).toBe(200)
+    expect(cancelTrainerBillingForDeletion).toHaveBeenCalledWith('user_1')
+    expect(vi.mocked(cancelTrainerBillingForDeletion).mock.invocationCallOrder[0]).toBeLessThan(
+      mockDeleteUserData.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('deletes nothing and returns 500 when the trainer subscription cancel fails', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'user_1' } as never)
+    vi.mocked(cancelTrainerBillingForDeletion).mockRejectedValueOnce(new Error('stripe down'))
+
+    const res = await POST(makeRequest({ type: 'user.deleted', data: { id: 'clerk_1' } }))
+
+    expect(mockDeleteUserData).not.toHaveBeenCalled()
+    expect(res.status).toBe(500)
+  })
+
   it('returns 500 when the blocker lookup itself fails, so Svix retries', async () => {
     mockFindUnique.mockResolvedValue({ id: 'user_1' } as never)
     mockFindBlockers.mockRejectedValue(new Error('db down'))
@@ -287,6 +311,7 @@ describe('organizationMembership.created webhook event (club backup path)', () =
     } as never)
     vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 'u1', role: 'CLIENT' } as never)
     vi.mocked(prisma.user.findFirst).mockResolvedValue(null as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never)
   })
 
   it('ensures a member subscription for a club org', async () => {
@@ -305,6 +330,61 @@ describe('organizationMembership.created webhook event (club backup path)', () =
     await POST(makeRequest(membershipEvent))
 
     expect(ensureMemberSubscription).not.toHaveBeenCalled()
+  })
+})
+
+describe('organizationMembership.created never re-homes an existing account', () => {
+  const membershipEvent = {
+    type: 'organizationMembership.created',
+    data: { organization: { id: 'org_inviter' }, public_user_data: { user_id: 'clerk_1' } },
+  }
+
+  beforeEach(() => {
+    vi.mocked(clerkClient).mockResolvedValue({
+      users: {
+        getUser: vi.fn().mockResolvedValue({
+          emailAddresses: [{ id: 'e1', emailAddress: 'x@example.com' }],
+          primaryEmailAddressId: 'e1',
+          firstName: 'X',
+          lastName: 'Y',
+          imageUrl: '',
+          publicMetadata: {},
+        }),
+      },
+      organizations: { getOrganizationInvitationList: vi.fn().mockResolvedValue({ data: [] }) },
+    } as never)
+    vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 'u1', role: 'CLIENT' } as never)
+    vi.mocked(prisma.user.findFirst).mockResolvedValue(null as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue(null as never)
+  })
+
+  it.each([
+    ['a trainer of another org', { id: 'u1', role: 'TRAINER', clerkOrgId: 'org_other' }],
+    ['a trainer with no org', { id: 'u1', role: 'TRAINER', clerkOrgId: null }],
+    ['a client of another org', { id: 'u1', role: 'CLIENT', clerkOrgId: 'org_other' }],
+  ])('leaves %s where they are', async (_label, row) => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(row as never)
+
+    const res = await POST(makeRequest(membershipEvent))
+
+    expect(res.status).toBe(200)
+    expect(prisma.user.upsert).not.toHaveBeenCalled()
+    expect(applyPendingAssignmentsForNewClient).not.toHaveBeenCalled()
+    expect(ensureMemberSubscription).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['an org-less client', { id: 'u1', role: 'CLIENT', clerkOrgId: null }],
+    ['a client already in this org', { id: 'u1', role: 'CLIENT', clerkOrgId: 'org_inviter' }],
+    ['a brand-new user', null],
+  ])('links %s to the inviting org', async (_label, row) => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(row as never)
+
+    await POST(makeRequest(membershipEvent))
+
+    expect(prisma.user.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ clerkOrgId: 'org_inviter' }) })
+    )
   })
 })
 

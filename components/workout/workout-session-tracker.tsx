@@ -45,6 +45,7 @@ import {
 } from "./workout-tokens";
 import { cn } from "@/lib/utils";
 import { ROLE_CLASSES } from "@/lib/ui/status";
+import { formatBlockType, pluralize } from "@/lib/utils/formatting";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
 import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
 import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
@@ -155,7 +156,7 @@ function buildFlatItems(blocks: WorkoutBlock[]): FlatItem[] {
   for (const block of blocks) {
     const circuit = isCircuitBlock(block.type);
     const rounds = circuit ? Math.max(1, block.rounds || 1) : 1;
-    const blockName = block.name || block.type;
+    const blockName = block.name || formatBlockType(block.type);
 
     if (circuit) {
       for (let r = 0; r < rounds; r++) {
@@ -619,7 +620,7 @@ export function WorkoutSessionTracker({
       setTimerActive(true);
       advanceToNext();
     } catch {
-      toast.error("Couldn't skip this exercise. Try again.");
+      toast.error("Couldn't skip this exercise — try again");
     } finally {
       setIsSkipping(false);
     }
@@ -632,7 +633,7 @@ export function WorkoutSessionTracker({
     const result = await completeSessionV2Action(session.id, rpe, notes, timer / 60);
     if (result.success) {
       writeStoredTimer(session.id, null);
-      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed! Great work!");
+      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed — great work");
       router.push("/dashboard");
     }
     else toast.error(result.error ?? "Failed to complete session");
@@ -653,7 +654,7 @@ export function WorkoutSessionTracker({
             <div>
               <h2 className="text-title text-foreground">Guided workout</h2>
               <p className="mt-1 text-body text-muted-foreground">
-                {distinctExerciseCount} {distinctExerciseCount === 1 ? "exercise" : "exercises"}
+                {pluralize(distinctExerciseCount, "exercise")}
                 {totalExerciseItems !== distinctExerciseCount && ` · ${totalExerciseItems} steps`}
                 {" · Let's go!"}
               </p>
@@ -679,7 +680,7 @@ export function WorkoutSessionTracker({
               disabled={isLoading}
             >
               {isLoading ? <Loader2 className="mr-2 size-5 animate-spin" /> : <PlayCircle className="mr-2 size-5" />}
-              Start Session
+              Start session
             </Button>
           </div>
         </Card>
@@ -803,10 +804,10 @@ export function WorkoutSessionTracker({
       {/* Rest card */}
       {currentItem?.kind === "rest" && (
         <Card className="relative">
-          <div className={`absolute inset-x-0 top-0 h-1 ${ROLE_CLASSES.info.dot}`} aria-hidden />
+          <div className={`absolute inset-x-0 top-0 h-1 ${ROLE_CLASSES.brand.dot}`} aria-hidden />
           <CardContent className="space-y-4 py-3 text-center">
-            <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl ${ROLE_CLASSES.info.soft}`}>
-              <Timer className={`h-8 w-8 ${ROLE_CLASSES.info.text}`} />
+            <div className={`mx-auto flex size-16 items-center justify-center rounded-2xl ${ROLE_CLASSES.brand.soft}`}>
+              <Timer className={`size-8 ${ROLE_CLASSES.brand.text}`} />
             </div>
             <div>
               <p className="text-label text-muted-foreground">
@@ -817,7 +818,7 @@ export function WorkoutSessionTracker({
                 After round {currentItem.afterRound + 1} of {currentItem.totalRounds}
               </p>
             </div>
-            <div className={`text-5xl font-semibold tabular-nums ${ROLE_CLASSES.info.text}`} aria-live="polite">
+            <div className={`text-5xl font-semibold tabular-nums ${ROLE_CLASSES.brand.text}`} aria-live="polite">
               {restCountdown !== null ? formatTime(restCountdown) : formatTime(currentItem.restSeconds)}
             </div>
           </CardContent>
@@ -856,7 +857,7 @@ export function WorkoutSessionTracker({
                     )}
                     {isRunType && (
                       <Badge variant="outline" className={`${WORKOUT_STATE.current.soft} ${WORKOUT_STATE.current.text} ${WORKOUT_STATE.current.border}`}>
-                        {activityType === "INTERVAL_RUN" ? "Interval Run" : "Run"}
+                        {activityType === "INTERVAL_RUN" ? "Interval run" : "Run"}
                       </Badge>
                     )}
                   </div>
@@ -864,12 +865,12 @@ export function WorkoutSessionTracker({
                 </div>
                 {isCompleted && (
                   <Badge className={`${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text} ${WORKOUT_STATE.completed.border} border shrink-0`}>
-                    <Check className="mr-1 h-3 w-3" /> Done
+                    <Check className="mr-1 size-3" /> Done
                   </Badge>
                 )}
                 {isSkipped && (
                   <Badge className={`${WORKOUT_STATE.partial.soft} ${WORKOUT_STATE.partial.text} ${WORKOUT_STATE.partial.border} border shrink-0`}>
-                    <SkipForward className="mr-1 h-3 w-3" /> Skipped
+                    <SkipForward className="mr-1 size-3" /> Skipped
                   </Badge>
                 )}
               </div>
@@ -932,7 +933,7 @@ export function WorkoutSessionTracker({
                   <p className="text-label text-muted-foreground">Log set</p>
                   <div className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${activeSetLogs[0]?.completed ? `${WORKOUT_STATE.completed.border} ${WORKOUT_STATE.completed.soft}` : "border-border bg-surface"}`}>
                     <div className={`flex size-9 shrink-0 items-center justify-center rounded-full text-label tabular-nums ${activeSetLogs[0]?.completed ? `${WORKOUT_STATE.completed.dot} text-white` : "bg-primary/10 text-primary"}`}>
-                      {activeSetLogs[0]?.completed ? <Check className="h-4 w-4" /> : round + 1}
+                      {activeSetLogs[0]?.completed ? <Check className="size-4" /> : round + 1}
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
                       {isRunType && prescriptionSummary(targetSet) && (
@@ -1002,7 +1003,7 @@ export function WorkoutSessionTracker({
                     return (
                       <div key={set.id} className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${isSetDone ? `${WORKOUT_STATE.completed.border} ${WORKOUT_STATE.completed.soft}` : "border-border bg-surface"}`}>
                         <div className={`flex size-9 shrink-0 items-center justify-center rounded-full text-label tabular-nums ${isSetDone ? `${WORKOUT_STATE.completed.dot} text-white` : "bg-primary/10 text-primary"}`}>
-                          {isSetDone ? <Check className="h-4 w-4" /> : i + 1}
+                          {isSetDone ? <Check className="size-4" /> : i + 1}
                         </div>
                         <div className="min-w-0 flex-1 space-y-2">
                           {isRunType && (label || prescriptionSummary(set)) && (
@@ -1164,12 +1165,12 @@ export function WorkoutSessionTracker({
       <Dialog open={showEndDialog} onOpenChange={setShowEndDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl ${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text}`}>
-              <Trophy className="h-8 w-8" />
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Trophy className="size-8" />
             </div>
-            <DialogTitle className="text-center text-xl">Great work!</DialogTitle>
-            <p className="text-center text-sm text-muted-foreground">
-              You completed {doneCount} of {totalExerciseItems} {totalExerciseItems === 1 ? "step" : "steps"}
+            <DialogTitle className="text-center text-title">Great work!</DialogTitle>
+            <p className="text-center text-body text-muted-foreground">
+              You completed {doneCount} of {pluralize(totalExerciseItems, "step")}
               {skippedCount > 0 && ` (${skippedCount} skipped)`} in {formatTime(timer)}.
             </p>
           </DialogHeader>
@@ -1179,9 +1180,9 @@ export function WorkoutSessionTracker({
                 How hard was this session? <span className="font-normal text-muted-foreground">RPE {rpe}/10</span>
               </Label>
               <div className="mt-3 flex items-center gap-3">
-                <span className="text-xs text-muted-foreground">Easy</span>
+                <span className="text-caption">Easy</span>
                 <input id="session-rpe" type="range" min={0} max={10} value={rpe} onChange={(e) => setRpe(Number(e.target.value))} className="flex-1 accent-primary" />
-                <span className="text-xs text-muted-foreground">Max</span>
+                <span className="text-caption">Max</span>
               </div>
               <div className="mt-2 flex gap-1">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -1190,12 +1191,12 @@ export function WorkoutSessionTracker({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="session-notes" className="font-semibold">Session Notes <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Label htmlFor="session-notes" className="font-semibold">Session notes <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Textarea id="session-notes" placeholder="How did it feel? Any pain or discomfort to flag?" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="resize-none" />
             </div>
             {!clientMemo ? (
               <div className="space-y-1.5">
-                <p className="text-sm font-semibold">
+                <p className="text-label">
                   Leave a voice note{" "}
                   <span className="font-normal text-muted-foreground">(optional)</span>
                 </p>
@@ -1206,20 +1207,20 @@ export function WorkoutSessionTracker({
                 />
               </div>
             ) : (
-              <p className={`text-sm font-semibold ${WORKOUT_STATE.completed.text}`}>Voice note sent ✓</p>
+              <p className={`text-label ${WORKOUT_STATE.completed.text}`}>Voice note sent ✓</p>
             )}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" className="h-11" onClick={leaveSession}>
-              Skip &amp; Exit
+              Skip &amp; exit
             </Button>
             <Button
               className="h-11 flex-1"
               onClick={handleEndSession}
               disabled={isLoading}
             >
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-              Complete Session
+              {isLoading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Check className="mr-2 size-4" />}
+              Complete session
             </Button>
           </DialogFooter>
         </DialogContent>

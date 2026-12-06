@@ -26,10 +26,22 @@ interface TrainerDashboardProps {
   clientProgress: ClientProgressBreakdown;
   /** Pending coaching requests; null for trainer-org trainers (no card). */
   coachingRequests?: CoachingRequestItem[] | null;
+  /** The viewer's IANA timezone (mia_tz cookie) for the greeting. */
+  timeZone?: string | null;
 }
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
+/** Greeting by the hour on the viewer's wall clock; the server's (UTC) clock when the zone is unknown. */
+export function getGreeting(timeZone?: string | null, now: Date = new Date()): string {
+  let hour = now.getHours();
+  if (timeZone) {
+    try {
+      hour = Number(
+        new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now)
+      );
+    } catch {
+      // Unknown zone string — keep the server hour.
+    }
+  }
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
@@ -53,10 +65,11 @@ export function TrainerDashboard({
   recentMessages = [],
   clientProgress,
   coachingRequests = null,
+  timeZone = null,
 }: TrainerDashboardProps) {
   return (
     <TrainerDashboardClient
-      greeting={getGreeting()}
+      greeting={getGreeting(timeZone)}
       pendingFeedback={pendingFeedback}
       unreadMessages={unreadMessages}
       clientsNeedingAttention={clientsNeedingAttention}

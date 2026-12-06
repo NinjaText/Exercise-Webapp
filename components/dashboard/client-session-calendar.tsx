@@ -26,6 +26,7 @@ import {
   getSessionStatusDot,
   getSessionStatusLabel,
 } from "@/lib/constants/session-status";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 interface CalendarSession {
   id: string;
@@ -121,7 +122,7 @@ export function ClientSessionCalendar({ sessions, selectedDate, onSelectDate }: 
               >
                 <div className="min-w-0">
                   <p className={cn("text-caption", isSelected && "text-primary-foreground/80")}>
-                    {format(date, "EEE, MMM d")}
+                    {formatWeekdayDate(date)}
                   </p>
                   <p className="truncate text-body font-medium">{s.workout?.name ?? "Workout"}</p>
                 </div>

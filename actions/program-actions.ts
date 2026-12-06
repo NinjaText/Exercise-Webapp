@@ -381,7 +381,8 @@ export async function deleteProgramAction(programId: string) {
 /**
  * Undoes deleteProgramAction. An archived library program goes back to DRAFT
  * (the status every library program carries); an archived client copy goes
- * back to ACTIVE so it shows on the client's side again.
+ * back to ACTIVE so it shows on the client's side again (see
+ * programService.restoreProgram).
  */
 export async function restoreProgramAction(programId: string) {
   const user = await getTrainerUser();
@@ -399,9 +400,8 @@ export async function restoreProgramAction(programId: string) {
   }
 
   try {
-    await programService.updateProgram(programId, {
-      status: program.clientId ? "ACTIVE" : "DRAFT",
-    });
+    // Also puts a client copy's remaining schedule back on their calendar.
+    await programService.restoreProgram(programId);
     await logUserAudit(user, () => ({
       action: AUDIT_ACTIONS.PROGRAM_RESTORED,
       targetType: "Program",
@@ -881,6 +881,9 @@ export async function generateProgramAction(
       ...params,
       weekPlan: params.weekPlan,
       durationWeeks: params.durationWeeks,
+      // Set after the spread so the payload can't pick another org's library
+      // or clients: the pool is UNIVERSAL plus the trainer's own org.
+      callerOrgId: user.clerkOrgId,
     } as Parameters<typeof generateProgram>[0]);
     const program = await createProgramFromGeneratedPlan({
       aiPlan,
@@ -1041,7 +1044,7 @@ export async function matchProgramExercisesAction(input: {
     const { orgId } = await auth();
     const preview = await buildProgramPreviewFromBlueprint({
       ...params,
-      organizationId: orgId ?? user.clerkOrgId ?? null,
+      organizationId: user.clerkOrgId ?? orgId ?? null,
     });
 
     return {

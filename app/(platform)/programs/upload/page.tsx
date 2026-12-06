@@ -35,7 +35,7 @@ export default async function ProgramBriefUploadPage({
     redirect("/dashboard");
   }
 
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
 
   const { clientId } = await searchParams;
 

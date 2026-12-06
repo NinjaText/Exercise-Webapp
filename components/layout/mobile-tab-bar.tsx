@@ -27,7 +27,7 @@ interface MobileTabBarProps {
 // Full-height cells (56px tab bar) clear the 44px mobile target. The active tab
 // gets the primary colour plus a short marker on the top edge.
 const tabClass =
-  "relative flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-medium outline-none transition-colors motion-reduce:transition-none focus-visible:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "relative flex size-full flex-col items-center justify-center gap-1 text-xs leading-none font-medium outline-none transition-colors motion-reduce:transition-none focus-visible:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 const activeMarker =
   "before:absolute before:left-1/2 before:top-0 before:h-0.5 before:w-8 before:-translate-x-1/2 before:rounded-b-full before:bg-primary";
@@ -58,7 +58,7 @@ export function MobileTabBar({
     href === "/messages" && unreadMessageCount > 0 ? (
       <Badge
         variant="destructive"
-        className="absolute top-1 right-1/2 h-4 min-w-4 translate-x-4 px-1 text-[10px] font-semibold tabular-nums"
+        className="absolute top-1 right-1/2 h-4 min-w-4 translate-x-4 px-1 text-xs font-semibold tabular-nums"
       >
         {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
       </Badge>

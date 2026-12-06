@@ -22,6 +22,7 @@ import { auth } from '@clerk/nextjs/server'
 import { prisma } from '@/lib/prisma'
 import { getClientIdsForTrainer } from '@/lib/services/client.service'
 import * as workoutPlanService from '@/lib/services/workout-plan.service'
+import * as aiService from '@/lib/services/ai.service'
 import {
   createPlanAction,
   generatePlanAction,
@@ -77,6 +78,23 @@ describe('generatePlanAction ownership', () => {
     expect(result.success).toBe(false)
     expect(mockCreatePlan).not.toHaveBeenCalled()
   })
+
+  it("scopes the exercise pool to the trainer's own org", async () => {
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue({ ...dbTrainer, clerkOrgId: 'org_1' } as never)
+    const mockGenerate = vi.mocked(aiService.generateWorkoutPlan)
+    mockGenerate.mockRejectedValueOnce(new Error('stop here'))
+
+    await generatePlanAction({
+      focusAreas: ['strength'],
+      durationMinutes: 45,
+      daysPerWeek: 3,
+      difficultyLevel: 'BEGINNER',
+      callerOrgId: 'org_victim',
+    } as never)
+
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ callerOrgId: 'org_1' }))
+  })
 })
 
 describe('updatePlanExerciseAction ownership', () => {
@@ -88,6 +106,32 @@ describe('updatePlanExerciseAction ownership', () => {
     const result = await updatePlanExerciseAction('plan_exercise_1', { sets: 4 })
 
     expect(result.success).toBe(false)
+    expect(mockUpdatePlanExercise).not.toHaveBeenCalled()
+  })
+
+  it('strips relation ids so the row cannot be moved into another plan', async () => {
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue(dbTrainer as never)
+    mockPlanExerciseFind.mockResolvedValue({ plan: { createdById: 'trainer_1' } } as never)
+    mockUpdatePlanExercise.mockResolvedValue({} as never)
+
+    const result = await updatePlanExerciseAction('plan_exercise_1', {
+      sets: 4,
+      planId: 'victim_plan',
+      exerciseId: 'private_exercise',
+    } as never)
+
+    expect(result.success).toBe(true)
+    expect(mockUpdatePlanExercise).toHaveBeenCalledWith('plan_exercise_1', { sets: 4 })
+  })
+
+  it('rejects out-of-range or mistyped values', async () => {
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue(dbTrainer as never)
+    mockPlanExerciseFind.mockResolvedValue({ plan: { createdById: 'trainer_1' } } as never)
+
+    expect((await updatePlanExerciseAction('plan_exercise_1', { sets: -1 })).success).toBe(false)
+    expect((await updatePlanExerciseAction('plan_exercise_1', { notes: 5 } as never)).success).toBe(false)
     expect(mockUpdatePlanExercise).not.toHaveBeenCalled()
   })
 })

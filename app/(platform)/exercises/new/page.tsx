@@ -10,8 +10,8 @@ export default async function NewExercisePage() {
     <PageShell width="narrow">
       <PageHeader
         back={{ label: "Back to exercises", href: "/exercises" }}
-        breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: "New Exercise" }]}
-        title="New Exercise"
+        breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: "New exercise" }]}
+        title="New exercise"
       />
       <ExerciseForm />
     </PageShell>

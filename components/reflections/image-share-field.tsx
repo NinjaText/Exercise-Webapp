@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { pluralize } from "@/lib/utils/formatting";
 
 export interface ShareableDay {
   dayNumber: number;
@@ -109,8 +110,8 @@ export function ImageShareField({
 
           <p className="text-caption text-muted-foreground" aria-live="polite">
             {value.scope === "all"
-              ? `The image will also show on ${days.length} other day${days.length === 1 ? "" : "s"}.`
-              : `${value.days.length} other day${value.days.length === 1 ? "" : "s"} selected.`}{" "}
+              ? `The image will also show on ${pluralize(days.length, "other day")}.`
+              : `${pluralize(value.days.length, "other day")} selected.`}{" "}
             Days without a reflection aren&apos;t listed.
           </p>
         </div>

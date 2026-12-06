@@ -4,7 +4,7 @@ import { getClientsForTrainer } from "@/lib/services/client.service";
 import { getTrainerCoachingStatuses } from "@/lib/clubs/trainer-coaching";
 import { COACHING_BADGE } from "@/lib/ui/status";
 import { getOrgInvitations } from "@/lib/services/invitation.service";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Users } from "lucide-react";
@@ -19,9 +19,10 @@ import { DataList, type Column } from "@/components/shared/data-list";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InvitationsTable } from "@/components/shared/invitations-table";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 import { LastActive } from "@/components/activity/last-active";
 
 interface Props {
@@ -37,12 +38,7 @@ function buildClientColumns(coaching: Record<string, string> | null): Column<Cli
     header: "Client",
     render: (c) => (
       <div className="flex min-w-0 max-w-full items-center gap-3">
-        <Avatar className="size-8 shrink-0">
-          <AvatarImage src={c.imageUrl || undefined} />
-          <AvatarFallback className="bg-brand-soft text-xs font-semibold text-brand-foreground">
-            {getInitials(c)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar imageUrl={c.imageUrl} firstName={c.firstName} lastName={c.lastName} email={c.email} />
         <div className="min-w-0">
           <p className={cn("truncate text-label text-foreground", c.isActive === false && "text-muted-foreground")}>
             {getDisplayName(c)}
@@ -82,7 +78,7 @@ function buildClientColumns(coaching: Record<string, string> | null): Column<Cli
     key: "joined",
     header: "Joined",
     align: "right",
-    render: (c) => format(c.createdAt, "MMM d, yyyy"),
+    render: (c) => formatDate(c.createdAt),
   },
   {
     key: "actions",
@@ -125,7 +121,7 @@ export default async function ClientsPage({ searchParams }: Props) {
       <Tabs defaultValue="clients" className="gap-6">
         <PageHeader
           title="Clients"
-          description={`${scopedClients.length} ${showArchived ? "inactive" : "active"} client${scopedClients.length !== 1 ? "s" : ""} in your organization`}
+          description={`${pluralize(scopedClients.length, showArchived ? "inactive client" : "active client")} in your organization`}
           primaryAction={<AddClientDialog />}
           tabs={
             <TabsList variant="line">
@@ -165,7 +161,7 @@ export default async function ClientsPage({ searchParams }: Props) {
                     ? `No results for "${q}". Try a different name or email.`
                     : showArchived
                     ? "Clients marked inactive will show up here."
-                    : 'Click "Invite Client" above to send an invitation. The client will receive an email to join your organization.'
+                    : 'Click "Invite client" above to send an invitation. The client will receive an email to join your organization.'
                 }
               />
             }

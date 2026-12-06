@@ -10,6 +10,19 @@ import * as aiService from "@/lib/services/ai.service";
 import { aiErrorMessage } from "@/lib/ai/usage";
 import { getClientIdsForTrainer } from "@/lib/services/client.service";
 import type { PlanStatus } from "@prisma/client";
+import { z } from "zod";
+
+// Editable scalar fields of a plan exercise. Unknown keys (planId, exerciseId…)
+// are stripped so a payload can't re-parent the row into another plan.
+const updatePlanExerciseDataSchema = z.object({
+  sets: z.number().int().min(0).max(100).optional(),
+  reps: z.number().int().min(0).max(10_000).optional(),
+  durationSeconds: z.number().int().min(0).max(86_400).optional(),
+  restSeconds: z.number().int().min(0).max(86_400).optional(),
+  notes: z.string().max(5_000).optional(),
+  isActive: z.boolean().optional(),
+  orderIndex: z.number().int().min(0).max(10_000).optional(),
+});
 
 export async function createPlanAction(input: {
   clientId?: string | null;
@@ -79,7 +92,7 @@ export async function generatePlanAction(input: {
   }
 
   try {
-    const generated = await aiService.generateWorkoutPlan(input);
+    const generated = await aiService.generateWorkoutPlan({ ...input, callerOrgId: dbUser.clerkOrgId });
 
     const plan = await workoutPlanService.createPlan({
       clientId: input.clientId,
@@ -164,8 +177,11 @@ export async function updatePlanExerciseAction(
     return { success: false as const, error: "Forbidden" };
   }
 
+  const parsed = updatePlanExerciseDataSchema.safeParse(data);
+  if (!parsed.success) return { success: false as const, error: "Invalid exercise values" };
+
   try {
-    await workoutPlanService.updatePlanExercise(planExerciseId, data);
+    await workoutPlanService.updatePlanExercise(planExerciseId, parsed.data);
     revalidatePath("/workout-plans");
     return { success: true as const };
   } catch (error) {

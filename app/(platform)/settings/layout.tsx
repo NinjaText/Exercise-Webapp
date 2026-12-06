@@ -17,8 +17,9 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   ];
 
   return (
-    // One centered column: the header, tabs and every card share the same edges.
-    <PageShell className="max-w-5xl">
+    // Same width and left edge as every other platform page (UI standard 13);
+    // the tab body caps its own card column (SettingsPanels) for readable forms.
+    <PageShell>
       <SettingsHeader role={user.role} hiddenHrefs={hiddenHrefs} />
       {children}
     </PageShell>

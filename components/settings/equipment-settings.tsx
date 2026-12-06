@@ -16,6 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SettingsPanel, SettingsPanels } from "@/components/settings/settings-section";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
+import { pluralize } from "@/lib/utils/formatting";
 import { EquipmentPicker } from "@/components/equipment/equipment-picker";
 import {
   deleteEquipmentProfileAction,
@@ -32,7 +35,7 @@ function sameItems(a: string[], b: string[]) {
 
 function countLabel(items: readonly string[]) {
   const n = equipmentCount(items);
-  return n === 0 ? "No equipment" : `${n} piece${n === 1 ? "" : "s"} of equipment`;
+  return n === 0 ? "No equipment" : `${pluralize(n, "piece")} of equipment`;
 }
 
 export function EquipmentSettings({
@@ -125,7 +128,7 @@ function ProfilesPanel({ profiles }: { profiles: EquipmentProfileView[] }) {
       toast.error(res.error);
       return;
     }
-    toast.success(`Deleted "${deleting.name}"`);
+    toast.success(`"${deleting.name}" deleted`);
     setDeleting(null);
     router.refresh();
   }
@@ -141,10 +144,12 @@ function ProfilesPanel({ profiles }: { profiles: EquipmentProfileView[] }) {
       }
     >
       {profiles.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-5">
-          <Bookmark className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="text-body text-muted-foreground">No saved profiles yet.</p>
-        </div>
+        <EmptyState
+          size="compact"
+          icon={Bookmark}
+          title="No saved profiles yet"
+          description="Save a named list of equipment to reuse it in any equipment picker."
+        />
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {profiles.map((profile) => (
@@ -186,24 +191,17 @@ function ProfilesPanel({ profiles }: { profiles: EquipmentProfileView[] }) {
         />
       )}
 
-      <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete “{deleting?.name}”?</DialogTitle>
-            <DialogDescription>
-              Only the saved profile is removed. Equipment already given to clients or programs doesn&apos;t change.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleting(null)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirmDelete()}>
-              {busy ? "Deleting…" : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete “${deleting?.name ?? ""}”?`}
+        description="Only the saved profile is removed. Equipment already given to clients or programs doesn't change."
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        variant="destructive"
+        pending={busy}
+        onConfirm={() => void confirmDelete()}
+      />
     </SettingsPanel>
   );
 }
@@ -229,7 +227,7 @@ function ProfileEditorDialog({
       toast.error(res.error);
       return;
     }
-    toast.success(profile ? "Profile updated" : `Saved "${res.data.name}"`);
+    toast.success(profile ? "Profile updated" : `"${res.data.name}" saved`);
     onSaved();
   }
 

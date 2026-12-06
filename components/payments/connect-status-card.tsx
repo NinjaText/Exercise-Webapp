@@ -1,5 +1,6 @@
 "use client";
 
+import { pluralize } from "@/lib/utils/formatting";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -123,7 +124,7 @@ export function ConnectStatusCard({
             <Flag ok={chargesEnabled} label={chargesEnabled ? "Payments enabled" : "Payments not enabled yet"} />
             <Flag ok={payoutsEnabled} label={payoutsEnabled ? "Payouts enabled" : "Payouts not enabled yet"} />
             {requirementsDueCount > 0 && (
-              <Flag ok={false} label={`${requirementsDueCount} item${requirementsDueCount === 1 ? "" : "s"} due in Stripe`} />
+              <Flag ok={false} label={`${pluralize(requirementsDueCount, "item")} due in Stripe`} />
             )}
           </div>
         )}

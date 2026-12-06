@@ -157,7 +157,9 @@ export async function generateGlobalProgramAction(params: {
   const admin = await requireSuperAdmin();
 
   try {
-    const aiPlan = await generateProgram(params as Parameters<typeof generateProgram>[0]);
+    // callerOrgId null: a global program draws on UNIVERSAL exercises only,
+    // never one org's private library.
+    const aiPlan = await generateProgram({ ...params, callerOrgId: null } as Parameters<typeof generateProgram>[0]);
 
     const categorization = await categorizeGeneratedProgram(
       aiPlan,

@@ -11,7 +11,7 @@ import { DIFFICULTY_LEVELS, REHAB_GOALS, PERFORMANCE_GOALS } from "@/lib/utils/c
 import { generateProgramAction } from "@/actions/program-actions";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { NATIVE_SELECT_CLASS } from "@/lib/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronDown, ChevronUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { getDistinctEquipmentAction } from "@/actions/program-actions";
 import { PlanReviewStep } from "@/components/programs/plan-review-step";
@@ -26,6 +26,7 @@ import { EquipmentPicker } from "@/components/equipment/equipment-picker";
 import { SchedulingTypeSelector } from "@/components/programs/scheduling-type-selector";
 import type { ProgramSchedulingTypeValue } from "@/lib/utils/program-scheduling";
 import type { ClinicalPlan, ProgramMode } from "@/lib/ai/types/program-generation";
+import { pluralize } from "@/lib/utils/formatting";
 
 export type { ClientSummary };
 
@@ -38,17 +39,33 @@ interface CircuitConfig {
   restBetweenRounds: number | null;
 }
 
+const PROGRAM_TYPE_ITEMS: Record<string, string> = {
+  PERFORMANCE: "Performance / Athletic",
+  CLINICAL: "Rehab / Clinical",
+};
+const DAY_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const SESSION_LENGTH_OPTIONS = [15, 20, 25, 30, 45, 60];
+const SESSION_LENGTH_ITEMS: Record<string, string> = Object.fromEntries(
+  SESSION_LENGTH_OPTIONS.map((m) => [String(m), `${m} minutes`])
+);
+const NO_CLIENT_VALUE = "__none__";
+
+type FieldErrors = { goals?: string; startDate?: string; weekdays?: string };
+
 const CIRCUIT_FOCUS_OPTIONS = [
-  { value: "WARMUP", label: "Warm Up" },
+  { value: "WARMUP", label: "Warm-up" },
   { value: "LOWER_BODY", label: "Lower Body" },
   { value: "UPPER_BODY", label: "Upper Body" },
   { value: "CORE", label: "Core" },
   { value: "FULL_BODY", label: "Full Body" },
   { value: "BALANCE", label: "Balance" },
   { value: "FLEXIBILITY", label: "Flexibility / Mobility" },
-  { value: "COOLDOWN", label: "Cool Down" },
+  { value: "COOLDOWN", label: "Cool-down" },
   { value: "CARDIO", label: "Cardio" },
 ];
+const CIRCUIT_FOCUS_ITEMS: Record<string, string> = Object.fromEntries(
+  CIRCUIT_FOCUS_OPTIONS.map((o) => [o.value, o.label])
+);
 
 export type GenerateExercisesHandler = (params: {
   clientId: string | null;
@@ -101,6 +118,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
   const [equipmentTouched, setEquipmentTouched] = useState(false);
   const [equipmentOptions, setEquipmentOptions] = useState<string[]>([]);
   const [startDate, setStartDate] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   // Scheduled = a dated program with generated sessions; On-Demand = an
   // anytime "Resource" with no schedule at all.
   const [schedulingType, setSchedulingType] =
@@ -126,9 +144,9 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
   const [trainerPrompt, setTrainerPrompt] = useState("");
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [circuits, setCircuits] = useState<CircuitConfig[]>([
-    { id: "1", name: "Warm Up", focusType: "WARMUP", exerciseCount: 4, rounds: 1, restBetweenRounds: null },
-    { id: "2", name: "Main Circuit", focusType: "FULL_BODY", exerciseCount: 6, rounds: 3, restBetweenRounds: 60 },
-    { id: "3", name: "Cool Down", focusType: "COOLDOWN", exerciseCount: 3, rounds: 1, restBetweenRounds: null },
+    { id: "1", name: "Warm-up", focusType: "WARMUP", exerciseCount: 4, rounds: 1, restBetweenRounds: null },
+    { id: "2", name: "Main circuit", focusType: "FULL_BODY", exerciseCount: 6, rounds: 3, restBetweenRounds: 60 },
+    { id: "3", name: "Cool-down", focusType: "COOLDOWN", exerciseCount: 3, rounds: 1, restBetweenRounds: null },
   ]);
 
   // A Resource has no schedule — no start date, no weekdays. Its weeks and days
@@ -181,6 +199,10 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
     );
   }, [selectedClientDetails, equipmentOptions, equipmentTouched]);
 
+  const clientItems: Record<string, string> = {
+    [NO_CLIENT_VALUE]: "No client (template)",
+    ...Object.fromEntries(clients.map((p) => [p.id, `${p.firstName} ${p.lastName}`])),
+  };
   const goalOptions = programMode === "CLINICAL" ? REHAB_GOALS : PERFORMANCE_GOALS;
 
   // Drop any previously selected goal that doesn't belong to the current
@@ -191,12 +213,14 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
   }, [programMode]);
 
   function toggleGoal(goal: string) {
+    setFieldErrors((prev) => ({ ...prev, goals: undefined }));
     setSelectedGoals(prev =>
       prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]
     );
   }
 
   function toggleWeekday(day: string) {
+    setFieldErrors((prev) => ({ ...prev, weekdays: undefined }));
     setSelectedWeekdays((prev) => {
       if (prev.includes(day)) {
         const next = prev.filter((d) => d !== day);
@@ -246,18 +270,17 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
 
   async function handleRequestPlan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (selectedGoals.length === 0) {
-      toast.error('Please select at least one program goal');
-      return;
-    }
     // A resource has no schedule, so neither a start date nor training days
     // apply — even when a client is pre-selected.
-    if (!isOnDemand && selectedClient && !startDate) {
-      toast.error('Please select a start date for this client');
-      return;
-    }
-    if (!isOnDemand && selectedWeekdays.length === 0) {
-      toast.error('Please select at least one training day');
+    const nextErrors: FieldErrors = {};
+    if (selectedGoals.length === 0) nextErrors.goals = "Select at least one program goal";
+    if (!isOnDemand && selectedClient && !startDate) nextErrors.startDate = "Select a start date for this client";
+    if (!isOnDemand && selectedWeekdays.length === 0) nextErrors.weekdays = "Select at least one training day";
+    setFieldErrors(nextErrors);
+    if (nextErrors.goals || nextErrors.startDate || nextErrors.weekdays) {
+      const firstId = nextErrors.goals ? "generate-goals" : nextErrors.startDate ? "startDate" : "generate-weekdays";
+      const el = document.getElementById(firstId);
+      (el?.matches("input") ? el : el?.querySelector<HTMLElement>("button"))?.focus();
       return;
     }
 
@@ -292,13 +315,13 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
       if (!res.ok) {
         // 429 = AI allowance used up: show the server's message (reset date, upgrade hint).
         const body = res.status === 429 ? await res.json().catch(() => null) : null;
-        throw new Error(typeof body?.error === 'string' ? body.error : 'Failed to generate program plan. Please try again.');
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Failed to generate program plan — try again');
       }
       const json = await res.json();
       setClinicalPlan(json.data);
       setGenerateState('REVIEWING');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to generate program plan. Please try again.');
+      toast.error(err instanceof Error ? err.message : 'Failed to generate program plan — try again');
       setGenerateState('CONFIGURE');
     }
   }
@@ -332,7 +355,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
     if (onGenerateExercises) {
       const result = await onGenerateExercises(genParams);
       if (result.success) {
-        toast.success('Program generated successfully!');
+        toast.success('Program generated');
         const fallback = result.data ? `/programs/${result.data}` : '/programs';
         router.push(
           typeof redirectTo === 'function'
@@ -352,7 +375,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
     });
 
     if (result.success) {
-      toast.success('Program generated successfully!');
+      toast.success('Program generated');
       router.push(`/programs/${result.data}`);
     } else {
       toast.error(result.error);
@@ -370,7 +393,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-brand" />
+              <Sparkles className="size-5 text-brand" />
               {clinicalPlan.programMode === 'PERFORMANCE' ? 'Review training plan' : 'Review clinical plan'}
             </CardTitle>
           </CardHeader>
@@ -386,20 +409,18 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
       </div>
     );
   }
-
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const clientName = selectedClientDetails
     ? `${selectedClientDetails.firstName} ${selectedClientDetails.lastName}`
     : "No client (template)";
   const scheduleLine = isOnDemand
-    ? `On-demand · ${plural(effectiveDurationWeeks, "week")} · ${plural(effectiveDaysPerWeek, "workout")}${effectiveDurationWeeks > 1 ? "/week" : ""}`
-    : `${plural(effectiveDurationWeeks, "week")} · ${plural(daysPerWeek, "day")}/week`;
+    ? `On-demand · ${pluralize(effectiveDurationWeeks, "week")} · ${pluralize(effectiveDaysPerWeek, "workout")}${effectiveDurationWeeks > 1 ? "/week" : ""}`
+    : `${pluralize(effectiveDurationWeeks, "week")} · ${pluralize(daysPerWeek, "day")}/week`;
   const difficultyLabel = DIFFICULTY_LEVELS.find((d) => d.value === difficulty)?.label ?? difficulty;
   const summaryRows: { label: string; value: string; muted?: boolean }[] = [
     { label: "Client", value: clientName, muted: !selectedClientDetails },
     { label: "Type", value: programMode === "CLINICAL" ? "Rehab / Clinical" : "Performance / Athletic" },
     { label: "Schedule", value: scheduleLine },
-    { label: "Sessions", value: `${duration} min · ${plural(totalExercises, "exercise")}` },
+    { label: "Sessions", value: `${duration} min · ${pluralize(totalExercises, "exercise")}` },
     { label: "Level", value: difficultyLabel },
     {
       label: "Goals",
@@ -408,7 +429,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
     },
     {
       label: "Equipment",
-      value: selectedEquipment.length ? plural(selectedEquipment.length, "item") : "Any",
+      value: selectedEquipment.length ? pluralize(selectedEquipment.length, "item") : "Any",
       muted: selectedEquipment.length === 0,
     },
   ];
@@ -425,19 +446,23 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
             {/* Client selector — hidden when no clients available (e.g. admin context). */}
             {clients.length > 0 && (
               <FormField label="Client" htmlFor="generate-client" hint="Optional. Leave empty to build a reusable template.">
-                <select
-                  id="generate-client"
-                  className={NATIVE_SELECT_CLASS}
-                  value={selectedClient}
-                  onChange={(e) => setSelectedClient(e.target.value)}
+                <Select
+                  items={clientItems}
+                  value={selectedClient || NO_CLIENT_VALUE}
+                  onValueChange={(v) => setSelectedClient(!v || v === NO_CLIENT_VALUE ? "" : v)}
                 >
-                  <option value="">No client (template)</option>
-                  {clients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.firstName} {p.lastName}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="generate-client" aria-describedby="generate-client-hint">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_CLIENT_VALUE}>No client (template)</SelectItem>
+                    {clients.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.firstName} {p.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </FormField>
             )}
             <FormField
@@ -445,24 +470,37 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
               htmlFor="generate-program-type"
               hint={selectedClient && !programModeTouched ? "Suggested from the client's profile." : undefined}
             >
-              <select
-                id="generate-program-type"
-                aria-describedby={selectedClient && !programModeTouched ? "generate-program-type-hint" : undefined}
-                className={NATIVE_SELECT_CLASS}
+              <Select
+                items={PROGRAM_TYPE_ITEMS}
                 value={programMode}
-                onChange={(e) => {
-                  setProgramMode(e.target.value as ProgramMode);
+                onValueChange={(v) => {
+                  if (!v) return;
+                  setProgramMode(v as ProgramMode);
                   setProgramModeTouched(true);
                 }}
               >
-                <option value="PERFORMANCE">Performance / Athletic</option>
-                <option value="CLINICAL">Rehab / Clinical</option>
-              </select>
+                <SelectTrigger
+                  id="generate-program-type"
+                  aria-describedby={selectedClient && !programModeTouched ? "generate-program-type-hint" : undefined}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PERFORMANCE">{PROGRAM_TYPE_ITEMS.PERFORMANCE}</SelectItem>
+                  <SelectItem value="CLINICAL">{PROGRAM_TYPE_ITEMS.CLINICAL}</SelectItem>
+                </SelectContent>
+              </Select>
             </FormField>
           </div>
 
-          <FormField label="Goals" required>
-            <div role="group" aria-label="Program goals" className="flex flex-wrap gap-2">
+          <FormField label="Goals" htmlFor="generate-goals" required error={fieldErrors.goals}>
+            <div
+              id="generate-goals"
+              role="group"
+              aria-label="Program goals"
+              aria-describedby={fieldErrors.goals ? "generate-goals-error" : undefined}
+              className="flex flex-wrap gap-2"
+            >
               {goalOptions.map((goal) => (
                 <ChoiceChip key={goal} selected={selectedGoals.includes(goal)} onClick={() => toggleGoal(goal)}>
                   {goal}
@@ -497,12 +535,17 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
 
           {/* Start Date — shown only for a scheduled program with a client */}
           {selectedClient && !isOnDemand && (
-            <FormField label="Start date" htmlFor="startDate" required className="sm:max-w-xs">
+            <FormField label="Start date" htmlFor="startDate" required error={fieldErrors.startDate} className="sm:max-w-xs">
               <Input
                 id="startDate"
                 type="date"
                 value={startDate}
-                onChange={e => setStartDate(e.target.value)}
+                aria-invalid={!!fieldErrors.startDate}
+                aria-describedby={fieldErrors.startDate ? "startDate-error" : undefined}
+                onChange={e => {
+                  setStartDate(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, startDate: undefined }));
+                }}
                 min={new Date().toISOString().split("T")[0]}
               />
             </FormField>
@@ -540,13 +583,11 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
               htmlFor="generate-days"
               hint={isOnDemand ? "The client picks when to do each one." : undefined}
             >
-              <select
-                id="generate-days"
-                aria-describedby={isOnDemand ? "generate-days-hint" : undefined}
-                className={NATIVE_SELECT_CLASS}
-                value={isOnDemand ? onDemandSessionCount : daysPerWeek}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
+              <Select
+                value={String(isOnDemand ? onDemandSessionCount : daysPerWeek)}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  const val = Number(v);
                   if (isOnDemand) {
                     setOnDemandSessionCount(val);
                   } else {
@@ -555,24 +596,33 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                   }
                 }}
               >
-                {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="generate-days" aria-describedby={isOnDemand ? "generate-days-hint" : undefined}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DAY_COUNT_OPTIONS.map((d) => (
+                    <SelectItem key={d} value={String(d)}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
             <FormField label="Session length" htmlFor="generate-session-duration">
-              <select
-                id="generate-session-duration"
-                className={NATIVE_SELECT_CLASS}
-                value={duration}
-                onChange={(e) => setDuration(Number(e.target.value))}
+              <Select
+                items={SESSION_LENGTH_ITEMS}
+                value={String(duration)}
+                onValueChange={(v) => v && setDuration(Number(v))}
               >
-                {[15, 20, 25, 30, 45, 60].map((m) => (
-                  <option key={m} value={m}>{m} minutes</option>
-                ))}
-              </select>
+                <SelectTrigger id="generate-session-duration">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SESSION_LENGTH_OPTIONS.map((m) => (
+                    <SelectItem key={m} value={String(m)}>{SESSION_LENGTH_ITEMS[String(m)]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
           </div>
 
@@ -580,13 +630,21 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
           {!isOnDemand && (
             <FormField
               label="Training days"
+              htmlFor="generate-weekdays"
+              error={fieldErrors.weekdays}
               hint={
                 selectedWeekdays.length === daysPerWeek
                   ? undefined
-                  : `Pick ${daysPerWeek} day${daysPerWeek === 1 ? "" : "s"} (${selectedWeekdays.length} selected).`
+                  : `Pick ${pluralize(daysPerWeek, "day")} (${selectedWeekdays.length} selected).`
               }
             >
-              <div role="group" aria-label="Training days" className="flex flex-wrap gap-2">
+              <div
+                id="generate-weekdays"
+                role="group"
+                aria-label="Training days"
+                aria-describedby={fieldErrors.weekdays ? "generate-weekdays-error" : undefined}
+                className="flex flex-wrap gap-2"
+              >
                 {weekDays.map((day) => (
                   <ChoiceChip
                     key={day}
@@ -652,7 +710,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
               <span>
                 <span className="block text-label text-foreground">Advanced</span>
                 <span className="block text-caption text-muted-foreground">
-                  Session structure ({plural(circuits.length, "circuit")}, {plural(totalExercises, "exercise")}) and extra notes
+                  Session structure ({pluralize(circuits.length, "circuit")}, {pluralize(totalExercises, "exercise")}) and extra notes
                 </span>
               </span>
               <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -663,7 +721,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                   <div>
                     <p className="text-label text-foreground">Session structure</p>
                     <p className="mt-0.5 text-caption">
-                      Each circuit&apos;s focus and exercise count. Total: <span className="font-medium text-foreground">{plural(totalExercises, "exercise")}</span> per session.
+                      Each circuit&apos;s focus and exercise count. Total: <span className="font-medium text-foreground">{pluralize(totalExercises, "exercise")}</span> per session.
                     </p>
                   </div>
                   <Button type="button" variant="outline" size="sm" onClick={addCircuit} className="shrink-0">
@@ -688,7 +746,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                           aria-label={`Move circuit ${index + 1} up`}
                           className="flex size-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4"
                         >
-                          <ChevronUp className="h-3 w-3" />
+                          <ChevronUp className="size-3" />
                         </button>
                         <button
                           type="button"
@@ -697,7 +755,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                           aria-label={`Move circuit ${index + 1} down`}
                           className="flex size-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4"
                         >
-                          <ChevronDown className="h-3 w-3" />
+                          <ChevronDown className="size-3" />
                         </button>
                       </div>
 
@@ -709,18 +767,25 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                         className="h-10 min-w-0 flex-1 text-base sm:h-8 sm:text-body"
                       />
 
-                      <select
+                      <Select
+                        items={CIRCUIT_FOCUS_ITEMS}
                         value={circuit.focusType}
-                        onChange={(e) => updateCircuit(circuit.id, { focusType: e.target.value })}
-                        aria-label={`Circuit ${index + 1} focus`}
-                        className={cn(NATIVE_SELECT_CLASS, "h-10 min-w-0 flex-1 px-2 max-sm:order-2 max-sm:basis-full sm:h-8")}
+                        onValueChange={(v) => v && updateCircuit(circuit.id, { focusType: v })}
                       >
-                        {CIRCUIT_FOCUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger
+                          aria-label={`Circuit ${index + 1} focus`}
+                          className="h-10 min-w-0 flex-1 max-sm:order-2 max-sm:basis-full sm:h-8"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CIRCUIT_FOCUS_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
 
                       <CircuitNumber
                         label={`Circuit ${index + 1} exercise count`}
@@ -756,7 +821,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                         onClick={() => removeCircuit(circuit.id)}
                         aria-label={`Remove circuit ${index + 1}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="size-4" />
                       </Button>
                     </div>
                   ))}

@@ -19,10 +19,10 @@ export function ClientContextSheet({ client, data }: ClientContextSheetProps) {
           <Button variant="ghost" size="icon" className="size-10 shrink-0 sm:size-8 xl:hidden" aria-label="Client info" />
         }
       >
-        <Info className="h-4 w-4" />
+        <Info className="size-4" />
       </SheetTrigger>
       <SheetContent side="right" className="w-[85vw] max-w-80 p-0">
-        <SheetTitle className="sr-only">Client Info</SheetTitle>
+        <SheetTitle className="sr-only">Client info</SheetTitle>
         <ClientContextPanel client={client} data={data} />
       </SheetContent>
     </Sheet>

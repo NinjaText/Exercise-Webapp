@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { listPlans } from "@/lib/referrals/admin";
 import { describeCommission, describeRetention } from "@/lib/referrals/terms";
 import { ReferralsTabs, formatDate } from "../ui";
+import { pluralize } from "@/lib/utils/formatting";
 import { PlanDialog } from "./plan-dialog";
 import { ArchivePlanButton } from "./archive-plan-button";
 
@@ -24,7 +25,7 @@ export default async function CommissionPlansPage() {
         <div className="min-w-0">
           <h3 className="truncate font-semibold text-foreground">{p.name}</h3>
           <p className="text-caption">
-            {p.contractorCount} contractor{p.contractorCount === 1 ? "" : "s"} · updated {formatDate(p.updatedAt)}
+            {pluralize(p.contractorCount, "contractor")} · updated {formatDate(p.updatedAt)}
           </p>
         </div>
         {p.archivedAt && <StatusBadge status="archived" role="neutral" size="sm" label="Archived" />}
@@ -93,7 +94,7 @@ export default async function CommissionPlansPage() {
 
       {archived.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">Archived</h2>
+          <h2 className="text-heading text-foreground">Archived</h2>
           <p className="text-caption">
             Archived plans can&apos;t be assigned to new contractors. Contractors already on one keep earning under it.
           </p>

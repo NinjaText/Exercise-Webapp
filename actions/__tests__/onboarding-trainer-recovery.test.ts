@@ -97,16 +97,18 @@ describe("completeTrainerOnboarding failure recovery", () => {
     expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { onboarded: true } });
   });
 
-  it("does not reuse an org the user is only a client of", async () => {
+  it("refuses a CLIENT outright (never reuses or creates an org for them)", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "u1", role: "CLIENT", clerkOrgId: "org_trainer" } as any);
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(
       getUserCapabilities({ orgType: "TRAINER", role: "CLIENT", coachingActive: false })
     );
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: "org_trainer" } as any);
 
-    await expect(completeTrainerOnboarding(trainerForm)).rejects.toThrow(/^REDIRECT:\/billing$/);
+    const result = await completeTrainerOnboarding(trainerForm);
 
-    expect(clerk.createOrganization).toHaveBeenCalled();
+    expect(result).toEqual({ success: false, error: "This account is a client account." });
+    expect(clerk.createOrganization).not.toHaveBeenCalled();
+    expect(prisma.user.upsert).not.toHaveBeenCalled();
   });
 
   it("creates no free trial window: the row waits for Stripe Checkout (NO_LOCAL_TRIAL)", async () => {

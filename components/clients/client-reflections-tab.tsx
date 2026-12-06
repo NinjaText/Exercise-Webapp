@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { format } from "date-fns";
 import { CalendarClock, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/shared/section-card";
@@ -7,6 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { REFLECTION_KIND_LABELS, type ReflectionKind } from "@/lib/reflections/constants";
 import { SharedReflectionsList, type SharedReflectionView } from "@/components/reflections/shared-reflections-list";
+import { formatShortDate } from "@/lib/utils/dates";
 
 export interface ClientUpcomingReflection {
   id: string;
@@ -54,7 +54,7 @@ export function ClientReflectionsTab({
             {upcoming.map((reflection) => (
               <li key={reflection.id} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="w-16 shrink-0 text-label text-muted-foreground tabular-nums">
-                  {reflection.date ? format(toLocalCalendarDate(reflection.date), "MMM d") : ""}
+                  {reflection.date ? formatShortDate(toLocalCalendarDate(reflection.date)) : ""}
                 </span>
                 <div className="min-w-0">
                   <p className="text-caption font-medium text-muted-foreground">

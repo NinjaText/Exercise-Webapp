@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
+import { pluralize } from "@/lib/utils/formatting";
 
 /**
  * The two things a trainer can hand a client, and the distinction this picker
@@ -54,17 +55,17 @@ export const ASSIGN_KIND_COPY: Record<
   { title: string; blurb: string; pill: string; listLabel: string; searchPlaceholder: string }
 > = {
   SCHEDULED: {
-    title: "Scheduled Program",
+    title: "Scheduled program",
     blurb: "A multi-week program with a set schedule on their calendar.",
-    pill: "SCHEDULED",
-    listLabel: "Select a Scheduled Program",
+    pill: "Scheduled",
+    listLabel: "Select a scheduled program",
     searchPlaceholder: "Search scheduled programs...",
   },
   ON_DEMAND: {
-    title: "On-Demand Resource",
+    title: "On-demand resource",
     blurb: "Available anytime, with no schedule and no effect on adherence.",
-    pill: "ON-DEMAND",
-    listLabel: "Select an On-Demand Resource",
+    pill: "On-demand",
+    listLabel: "Select an on-demand resource",
     searchPlaceholder: "Search on-demand resources...",
   },
 };
@@ -167,10 +168,10 @@ function toTime(value: string | Date | null | undefined): number {
 export function formatProgramCadence(program: PickerProgram): string | null {
   const parts: string[] = [];
   if (program.durationWeeks) {
-    parts.push(`${program.durationWeeks} ${program.durationWeeks === 1 ? "week" : "weeks"}`);
+    parts.push(`${pluralize(program.durationWeeks, "week")}`);
   }
   if (program.daysPerWeek) {
-    parts.push(`${program.daysPerWeek} ${program.daysPerWeek === 1 ? "day" : "days"}/week`);
+    parts.push(`${pluralize(program.daysPerWeek, "day")}/week`);
   }
   return parts.length ? parts.join(" · ") : null;
 }
@@ -182,14 +183,14 @@ export function ProgramTile({ kind, className }: { kind: AssignKind; className?:
     <span
       aria-hidden="true"
       className={cn(
-        "flex h-14 w-14 shrink-0 items-center justify-center rounded-md",
+        "flex size-14 shrink-0 items-center justify-center rounded-md",
         kind === "ON_DEMAND"
           ? "bg-success-soft text-success-foreground"
           : "bg-primary/10 text-primary",
         className
       )}
     >
-      <Icon className="h-6 w-6" />
+      <Icon className="size-6" />
     </span>
   );
 }
@@ -244,7 +245,7 @@ export function AssignKindSelector({
                 : "border-border hover:border-border hover:bg-muted/50"
             )}
           >
-            <ProgramTile kind={kind} className="h-9 w-9 rounded-full [&>svg]:h-4 [&>svg]:w-4" />
+            <ProgramTile kind={kind} className="size-9 rounded-full [&>svg]:h-4 [&>svg]:w-4" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold">
                 {copy.title}
@@ -311,7 +312,7 @@ export function ProgramPicker({
       <p className="text-sm font-medium">{copy.listLabel}</p>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -455,7 +456,7 @@ export function ProgramRow({
 
       <SchedulingPill kind={kind} />
       <ChevronRight
-        className={cn("h-4 w-4 shrink-0", selected ? "text-primary" : "text-muted-foreground")}
+        className={cn("size-4 shrink-0", selected ? "text-primary" : "text-muted-foreground")}
         aria-hidden="true"
       />
     </button>

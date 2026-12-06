@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -34,14 +34,6 @@ const FILTERS: { value: ProgressFilter; label: string }[] = [
   { value: "atRisk", label: PROGRESS_STATUS_LABEL.atRisk },
   { value: "onTrack", label: PROGRESS_STATUS_LABEL.onTrack },
 ];
-
-/** Display names fall back to email for clients with no name on file — those get one letter. */
-function initialsFromName(name: string): string {
-  if (name.includes("@")) return (name[0] ?? "?").toUpperCase();
-  const parts = name.split(/\s+/).filter(Boolean);
-  const initials = parts.length > 1 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : (parts[0]?.[0] ?? "?");
-  return initials.toUpperCase();
-}
 
 /**
  * Lists every client with their progress status so the trainer can pick one
@@ -81,7 +73,7 @@ export function ClientProgressPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 p-0 sm:max-w-xl">
         <DialogHeader className="gap-1 px-5 pt-5 pb-4">
-          <DialogTitle className="text-lg font-semibold">Client Progress Reports</DialogTitle>
+          <DialogTitle>Client progress reports</DialogTitle>
           <DialogDescription>Choose a client to open their progress report.</DialogDescription>
         </DialogHeader>
 
@@ -147,15 +139,10 @@ export function ClientProgressPickerDialog({
                     onClick={() => onSelect(client)}
                     className="group flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                   >
-                    <Avatar className="size-9 shrink-0">
-                      <AvatarImage src={client.imageUrl ?? undefined} alt="" />
-                      <AvatarFallback className="bg-muted text-xs font-medium text-muted-foreground">
-                        {initialsFromName(client.clientName)}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar imageUrl={client.imageUrl} name={client.clientName} className="size-9" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{client.clientName}</p>
-                      <p className="truncate text-xs text-muted-foreground">
+                      <p className="truncate text-label text-foreground">{client.clientName}</p>
+                      <p className="truncate text-caption">
                         {client.reason ?? "No issues flagged recently"}
                       </p>
                     </div>

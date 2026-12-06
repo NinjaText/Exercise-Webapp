@@ -51,3 +51,23 @@ describe("ConfirmDialog", () => {
     expect(btn).not.toContain("bg-destructive");
   });
 });
+
+describe("ConfirmDialog pending + children", () => {
+  it("shows the pending label and disables the confirm button while pending", () => {
+    const btn = confirmButton(
+      renderToStaticMarkup(<ConfirmDialog {...base} pending pendingLabel="Deleting…" />)
+    );
+    expect(btn).toContain("disabled");
+    const html = renderToStaticMarkup(<ConfirmDialog {...base} pending pendingLabel="Deleting…" />);
+    expect(html).toContain("Deleting…");
+  });
+
+  it("renders extra content between the description and the buttons", () => {
+    const html = renderToStaticMarkup(
+      <ConfirmDialog {...base}>
+        <p>Extra field</p>
+      </ConfirmDialog>
+    );
+    expect(html).toContain("Extra field");
+  });
+});

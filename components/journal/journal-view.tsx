@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { formatWith } from "@/lib/utils/dates";
 import { BookOpen, CalendarSearch, MoreHorizontal, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +26,7 @@ import {
   updateJournalEntryAction,
 } from "@/actions/journal-actions";
 import { describeRange, JournalDateFilter, type JournalRangeKeys } from "./journal-date-filter";
+import { pluralize } from "@/lib/utils/formatting";
 
 export interface JournalEntryView {
   id: string;
@@ -148,7 +150,7 @@ export function JournalView({
             <p className="text-caption text-muted-foreground" aria-live="polite">
               {limitReached
                 ? `Showing the ${entries.length} most recent entries${rangeLabel ? ` · ${rangeLabel}` : ""}. Narrow the dates to see older ones.`
-                : `${entries.length} entr${entries.length === 1 ? "y" : "ies"}${rangeLabel ? ` · ${rangeLabel}` : ""}`}
+                : `${pluralize(entries.length, "entry", "entries")}${rangeLabel ? ` · ${rangeLabel}` : ""}`}
             </p>
             <JournalDateFilter range={range} />
           </div>
@@ -203,7 +205,7 @@ function JournalEntryCard({ entry }: { entry: JournalEntryView }) {
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <time dateTime={entry.entryDate} className="text-label text-foreground">
-            {format(toLocalCalendarDate(entry.entryDate), "EEEE, MMM d, yyyy")}
+            {formatWith(toLocalCalendarDate(entry.entryDate), "EEE, MMM d, yyyy")}
           </time>
           {isPrivate ? (
             <StatusBadge status="PRIVATE" label="Private" role="neutral" size="sm" dot={false} />

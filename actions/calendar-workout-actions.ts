@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/types";
 import { getClientIdsForTrainer } from "@/lib/services/client.service";
+import { z } from "zod";
 
 // ---------------------------------------------------------------------------
 // Auth helper
@@ -18,6 +19,41 @@ async function getTrainerUser() {
   if (!dbUser || dbUser.role !== "TRAINER") return null;
   return dbUser;
 }
+
+// ---------------------------------------------------------------------------
+// Update payload schemas
+// ---------------------------------------------------------------------------
+// The update actions below only check ownership of the row being edited, so
+// their payloads must never reach Prisma as-is: a relation id (blockExerciseId,
+// blockId, workoutId, exerciseId) slipped into `data` would move the row into
+// another program. These schemas list the editable scalar fields only; unknown
+// keys are stripped and each Prisma `data` object is built field by field.
+
+const optionalInt = (max: number) => z.number().int().min(0).max(max).nullable().optional();
+
+const updateSetSchema = z.object({
+  targetReps: optionalInt(10_000),
+  targetPercentage1RM: z.number().min(0).max(1_000).nullable().optional(),
+  tempo: z.string().max(50).nullable().optional(),
+  targetWeight: z.number().min(0).max(100_000).nullable().optional(),
+  targetDuration: optionalInt(86_400),
+  targetDurationUnit: z.enum(["SEC", "MIN"]).nullable().optional(),
+  targetRPE: optionalInt(10),
+  restAfter: optionalInt(86_400),
+});
+
+const updateBlockExerciseSchema = z.object({
+  notes: z.string().max(5_000).nullable().optional(),
+  orderIndex: z.number().int().min(0).max(10_000).optional(),
+});
+
+const updateBlockSchema = z.object({
+  name: z.string().max(200).nullable().optional(),
+  type: z.enum(["NORMAL", "WARMUP", "COOLDOWN", "SUPERSET", "CIRCUIT", "AMRAP", "EMOM"]).optional(),
+  rounds: z.number().int().min(1).max(1_000).optional(),
+  timeCap: optionalInt(86_400),
+  restBetweenRounds: optionalInt(86_400),
+});
 
 function revalidateClient(clientId: string) {
   revalidatePath(`/clients/${clientId}`);
@@ -280,9 +316,22 @@ export async function updateSet(
       return { success: false, error: "Forbidden" };
     }
 
+    const parsed = updateSetSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Invalid set values" };
+    const v = parsed.data;
+
     await prisma.exerciseSet.update({
       where: { id: setId },
-      data,
+      data: {
+        targetReps: v.targetReps,
+        targetPercentage1RM: v.targetPercentage1RM,
+        tempo: v.tempo,
+        targetWeight: v.targetWeight,
+        targetDuration: v.targetDuration,
+        targetDurationUnit: v.targetDurationUnit,
+        targetRPE: v.targetRPE,
+        restAfter: v.restAfter,
+      },
     });
 
     return { success: true, data: { id: setId } };
@@ -424,9 +473,12 @@ export async function updateBlockExercise(
       return { success: false, error: "Forbidden" };
     }
 
+    const parsed = updateBlockExerciseSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Invalid exercise values" };
+
     const updated = await prisma.blockExerciseV2.update({
       where: { id: blockExerciseId },
-      data,
+      data: { notes: parsed.data.notes, orderIndex: parsed.data.orderIndex },
       select: { id: true, notes: true, orderIndex: true },
     });
 
@@ -606,9 +658,19 @@ export async function updateBlock(
       return { success: false, error: "Forbidden" };
     }
 
+    const parsed = updateBlockSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Invalid block values" };
+    const v = parsed.data;
+
     const updated = await prisma.workoutBlockV2.update({
       where: { id: blockId },
-      data,
+      data: {
+        name: v.name,
+        type: v.type,
+        rounds: v.rounds,
+        timeCap: v.timeCap,
+        restBetweenRounds: v.restBetweenRounds,
+      },
     });
 
     return {

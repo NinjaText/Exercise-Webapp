@@ -11,8 +11,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
 }));
 
-vi.mock("@clerk/nextjs", () => ({
-  UserButton: () => null,
+// The account menu needs Clerk + router context; the shell tests don't.
+vi.mock("@/components/layout/user-menu", () => ({
+  UserMenu: () => null,
 }));
 
 const UNBRANDED = toViewModel(DEFAULT_BRANDING);
@@ -74,7 +75,7 @@ describe("Sidebar shell (spec §2.2)", () => {
   it("drawer variant is a full-height flex column; desktop variant is hidden below lg", () => {
     mockPathname = "/dashboard";
     const drawer = renderTrainer({ mobileMode: true }).match(/<aside[^>]*>/)?.[0] ?? "";
-    expect(drawer).toContain("flex h-full");
+    expect(drawer).toContain("flex size-full");
     expect(drawer).not.toContain("hidden");
     const desktop = renderTrainer().match(/<aside[^>]*>/)?.[0] ?? "";
     expect(desktop).toContain("hidden");
@@ -104,7 +105,7 @@ describe("AdminSidebar shell", () => {
   it("drawer variant is a full-height flex column", () => {
     mockPathname = "/admin";
     const html = renderToStaticMarkup(<AdminSidebar userName="Admin" userEmail="a@b.c" mobileMode />);
-    expect(html.match(/<aside[^>]*>/)?.[0]).toContain("flex h-full");
+    expect(html.match(/<aside[^>]*>/)?.[0]).toContain("flex size-full");
     expect(anchor(html, "/admin")).toContain('aria-current="page"');
   });
 });

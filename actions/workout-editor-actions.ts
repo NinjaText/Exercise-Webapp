@@ -233,7 +233,7 @@ export async function moveWorkoutAction(
 // ---------------------------------------------------------------------------
 
 export async function getExercisesForPickerAction() {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) {
     return { success: false as const, error: "Unauthorized", data: [] };
   }
@@ -243,8 +243,9 @@ export async function getExercisesForPickerAction() {
     return { success: false as const, error: "Unauthorized", data: [] };
   }
 
-  // UNIVERSAL plus the caller's own org — never another org's library.
-  const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+  // UNIVERSAL plus the caller's own (DB) org — never another org's library,
+  // and never the Clerk session org.
+  const organizationOrgId = dbUser.clerkOrgId ?? null;
   const exercises = await prisma.exercise.findMany({
     where: { isActive: true, isAssessment: false, ...visibleExercisesWhere(organizationOrgId) },
     select: {

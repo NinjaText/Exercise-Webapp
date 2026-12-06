@@ -52,7 +52,7 @@ const threeSetBlockExercise = {
   orderIndex: 0,
   activityType: 'STRENGTH',
   sets: [{ id: 's1' }, { id: 's2' }, { id: 's3' }],
-  block: { type: 'NORMAL', rounds: 1 },
+  block: { type: 'NORMAL', rounds: 1, workoutId: 'workout_1' },
 }
 
 beforeEach(() => {
@@ -244,7 +244,7 @@ describe('updateSetLogV2Action', () => {
   function arrangeSetLog() {
     mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
     mockUserFind.mockResolvedValue(dbClient as never)
-    mockSessionFind.mockResolvedValue({ id: 'session_1', status: 'IN_PROGRESS' } as never)
+    mockSessionFind.mockResolvedValue({ id: 'session_1', workoutId: 'workout_1', status: 'IN_PROGRESS' } as never)
     mockSessionUpdate.mockResolvedValue({} as never)
     mockBlockExerciseFind.mockResolvedValue(threeSetBlockExercise as never)
     mockExerciseLogFind.mockResolvedValue({ id: 'log_1' } as never)
@@ -255,7 +255,7 @@ describe('updateSetLogV2Action', () => {
 
   it('transitions a MISSED session to IN_PROGRESS with startedAt on first interaction', async () => {
     arrangeSetLog()
-    mockSessionFind.mockResolvedValue({ id: 'session_1', status: 'MISSED' } as never)
+    mockSessionFind.mockResolvedValue({ id: 'session_1', workoutId: 'workout_1', status: 'MISSED' } as never)
     mockExerciseLogFind.mockResolvedValue(null as never)
     mockExerciseLogCreate.mockResolvedValue({ id: 'log_1' } as never)
 
@@ -312,6 +312,84 @@ describe('updateSetLogV2Action', () => {
       where: { id: 'log_1' },
       data: { status: 'SKIPPED', completedAt: null },
     })
+  })
+})
+
+describe('updateSetLogV2Action payload hardening', () => {
+  function arrange() {
+    mockAuth.mockResolvedValue({ userId: 'clerk_1' } as never)
+    mockUserFind.mockResolvedValue(dbClient as never)
+    mockSessionFind.mockResolvedValue({ id: 'session_1', workoutId: 'workout_1', status: 'IN_PROGRESS' } as never)
+    mockBlockExerciseFind.mockResolvedValue(threeSetBlockExercise as never)
+    mockExerciseLogFind.mockResolvedValue({ id: 'log_1' } as never)
+    mockExerciseLogUpdate.mockResolvedValue({} as never)
+    mockSetLogFind.mockResolvedValue(null as never)
+    mockSetLogFindMany.mockResolvedValue([] as never)
+    mockSetLogCreate.mockResolvedValue({ id: 'setlog_1' } as never)
+  }
+
+  it('never writes a smuggled sessionExerciseLogId or unknown keys', async () => {
+    arrange()
+
+    const result = await updateSetLogV2Action('session_1', 'be_1', 0, {
+      actualReps: 10,
+      sessionExerciseLogId: 'victim_log',
+      completed: true,
+    } as never)
+
+    expect(result.success).toBe(true)
+    const data = mockSetLogCreate.mock.calls[0][0].data as Record<string, unknown>
+    expect(data.sessionExerciseLogId).toBe('log_1')
+    expect(data).not.toHaveProperty('completed')
+    expect(data.actualReps).toBe(10)
+  })
+
+  it('strips relation ids on update too', async () => {
+    arrange()
+    mockSetLogFind.mockResolvedValue({ id: 'setlog_1' } as never)
+    const mockSetLogUpdate = vi.mocked(prisma.setLog.update)
+    mockSetLogUpdate.mockResolvedValue({ id: 'setlog_1' } as never)
+
+    await updateSetLogV2Action('session_1', 'be_1', 0, { actualReps: 5, sessionExerciseLogId: 'victim_log' } as never)
+
+    const data = mockSetLogUpdate.mock.calls[0][0].data as Record<string, unknown>
+    expect(data).not.toHaveProperty('sessionExerciseLogId', 'victim_log')
+    expect(data.sessionExerciseLogId).toBeUndefined()
+  })
+
+  it('rejects a block exercise from another workout', async () => {
+    arrange()
+    mockBlockExerciseFind.mockResolvedValue({
+      ...threeSetBlockExercise,
+      block: { type: 'NORMAL', rounds: 1, workoutId: 'other_workout' },
+    } as never)
+
+    const result = await updateSetLogV2Action('session_1', 'be_other', 0, { actualReps: 10 })
+
+    expect(result.success).toBe(false)
+    expect(mockExerciseLogCreate).not.toHaveBeenCalled()
+    expect(mockSetLogCreate).not.toHaveBeenCalled()
+    expect(mockSessionUpdate).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unknown block exercise', async () => {
+    arrange()
+    mockBlockExerciseFind.mockResolvedValue(null as never)
+
+    const result = await updateSetLogV2Action('session_1', 'be_missing', 0, { actualReps: 10 })
+
+    expect(result.success).toBe(false)
+    expect(mockSetLogCreate).not.toHaveBeenCalled()
+  })
+
+  it('rejects out-of-range values and a bad set index', async () => {
+    arrange()
+
+    expect((await updateSetLogV2Action('session_1', 'be_1', 0, { actualReps: -1 })).success).toBe(false)
+    expect((await updateSetLogV2Action('session_1', 'be_1', 0, { actualRPE: 11 })).success).toBe(false)
+    expect((await updateSetLogV2Action('session_1', 'be_1', -1, { actualReps: 5 })).success).toBe(false)
+    expect((await updateSetLogV2Action('session_1', 'be_1', 0, { notes: 42 } as never)).success).toBe(false)
+    expect(mockSetLogCreate).not.toHaveBeenCalled()
   })
 })
 

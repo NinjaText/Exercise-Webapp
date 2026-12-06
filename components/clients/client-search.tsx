@@ -41,7 +41,7 @@ export function ClientSearch() {
 
   return (
     <div className="relative w-full sm:max-w-sm">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
       <Input
         placeholder="Search clients..."
         defaultValue={searchParams.get("q") ?? ""}
@@ -51,7 +51,7 @@ export function ClientSearch() {
       />
       {busy && (
         <Loader2
-          className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none"
+          className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none"
           aria-label="Searching"
         />
       )}

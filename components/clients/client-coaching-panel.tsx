@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +26,7 @@ import {
 import { coachingPanelActions } from "@/lib/clubs/coaching-state";
 import { COACHING_BADGE } from "@/lib/ui/status";
 import type { ClientCoachingPanelData } from "@/lib/clubs/trainer-coaching";
+import { formatDate } from "@/lib/utils/dates";
 
 const NOTE_MAX = 1000;
 
@@ -74,7 +74,7 @@ export function ClientCoachingPanel({ coaching }: { coaching: ClientCoachingPane
       <div className="flex flex-col items-start gap-3">
         <p className="text-body text-muted-foreground">
           {status && STATUS_COPY[status] ? STATUS_COPY[status] : "No active coaching request."}
-          {cancelAtPeriodEnd && periodEnd ? ` Coaching ends ${format(periodEnd, "MMM d, yyyy")}.` : ""}
+          {cancelAtPeriodEnd && periodEnd ? ` Coaching ends ${formatDate(periodEnd)}.` : ""}
         </p>
         {showNote && (
           <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3 text-body">{coaching.note}</p>
@@ -144,7 +144,7 @@ export function ClientCoachingPanel({ coaching }: { coaching: ClientCoachingPane
         title="End coaching?"
         description={
           periodEnd
-            ? `Coaching stays active until ${format(periodEnd, "MMM d, yyyy")}, then the member's coaching subscription ends.`
+            ? `Coaching stays active until ${formatDate(periodEnd)}, then the member's coaching subscription ends.`
             : "The member's coaching subscription will end."
         }
         confirmLabel="End coaching"

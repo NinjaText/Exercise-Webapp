@@ -67,7 +67,7 @@ export default async function ClientDetailPage({ params, searchParams }: Props) 
     requireRole("TRAINER"),
     auth(),
   ]);
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
   const clientIds = await getClientIdsForTrainer(user.id);
   if (!clientIds.includes(id)) notFound();
   const client = await getClientDetail(id);

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PricingCards } from "@/components/billing/pricing-cards";
 import { ManageSubscriptionButton } from "@/components/billing/subscription-status";
-import { format } from "date-fns";
+import { formatDate, formatShortDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 import { cookies } from "next/headers";
 import { getCapabilitiesForUser, getOrgForUser } from "@/lib/org-capabilities.server";
 import { getOrgCapabilities } from "@/lib/org-capabilities";
@@ -117,7 +118,7 @@ export default async function BillingPage({
                 </a>
               }
             >
-              You have {legacyTrialDays} day{legacyTrialDays !== 1 ? "s" : ""} left in your free trial. Subscribing
+              You have {pluralize(legacyTrialDays, "day")} left in your free trial. Subscribing
               now keeps the rest of it — you&apos;re first charged when it ends.
             </StatusBanner>
           )}
@@ -129,13 +130,13 @@ export default async function BillingPage({
           </h1>
           <p className="mt-3 text-body text-muted-foreground">
             {trialEligible
-              ? `Card required. You won't be charged until your trial ends on ${format(trialEndPreview, "MMMM d")} — cancel any time before then and you pay nothing.`
+              ? `Card required. You won't be charged until your trial ends on ${formatShortDate(trialEndPreview)} — cancel any time before then and you pay nothing.`
               : "Plans differ only in how many active clients you can coach."}
           </p>
           {highlightPlan && trialEligible && (
             <p className="mt-2 text-caption">
               {TIER_CONFIG[highlightPlan].label}: first charge of {formatTierPrice(TIER_CONFIG[highlightPlan].priceInCents)} on{" "}
-              {format(trialEndPreview, "MMMM d, yyyy")}.
+              {formatDate(trialEndPreview)}.
             </p>
           )}
         </div>

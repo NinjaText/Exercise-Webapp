@@ -6,6 +6,11 @@ import {
   ROLE_CLASSES,
   STATUS_ROLES,
   COACHING_BADGE,
+  ROLE_CSS_VAR,
+  SESSION_STATUS_STYLE,
+  sessionStatusStyle,
+  statusBadgeClasses,
+  statusDotColor,
 } from "../status";
 
 describe("normalizeStatus", () => {
@@ -19,16 +24,16 @@ describe("normalizeStatus", () => {
 
 describe("statusRole", () => {
   it.each([
-    ["SCHEDULED", "info"],
-    ["IN_PROGRESS", "info"],
-    ["DRAFT", "info"],
+    ["SCHEDULED", "brand"],
+    ["IN_PROGRESS", "warning"],
+    ["DRAFT", "neutral"],
     ["STARTING_SOON", "info"],
     ["EARLY", "info"],
     ["COMPLETED", "success"],
     ["ACTIVE", "success"],
     ["ON_TRACK", "success"],
     ["ON_TIME", "success"],
-    ["MISSED", "warning"],
+    ["MISSED", "danger"],
     ["PAUSED", "warning"],
     ["ON_HOLD", "warning"],
     ["AT_RISK", "warning"],
@@ -41,6 +46,7 @@ describe("statusRole", () => {
     ["CANCELED", "danger"],
     ["UNPAID", "danger"],
     ["SKIPPED", "neutral"],
+    ["CANCELLED", "neutral"],
     ["ARCHIVED", "neutral"],
     ["RESOURCE", "neutral"],
     ["TEMPLATE", "neutral"],
@@ -103,5 +109,31 @@ describe("COACHING_BADGE", () => {
       ACTIVE: { label: "Coaching", role: "success" },
       PAST_DUE: { label: "Coaching paused", role: "danger" },
     });
+  });
+});
+
+describe("session status helpers", () => {
+  it("uses theme CSS vars, never hex", () => {
+    for (const { dot } of Object.values(SESSION_STATUS_STYLE)) {
+      expect(dot).toMatch(/^var\(--[a-z]+\)$/);
+    }
+    expect(Object.values(ROLE_CSS_VAR).every((v) => v.startsWith("var(--"))).toBe(true);
+  });
+
+  it("follows the standard: scheduled bronze, completed success, missed danger, skipped muted", () => {
+    expect(statusDotColor("SCHEDULED")).toBe("var(--brand)");
+    expect(statusDotColor("COMPLETED")).toBe("var(--success)");
+    expect(statusDotColor("MISSED")).toBe("var(--danger)");
+    expect(statusDotColor("SKIPPED")).toBe("var(--neutral)");
+  });
+
+  it("labels in sentence case and falls back to Scheduled", () => {
+    expect(sessionStatusStyle("IN_PROGRESS").label).toBe("In progress");
+    expect(sessionStatusStyle("WHATEVER")).toEqual(SESSION_STATUS_STYLE.SCHEDULED);
+    expect(sessionStatusStyle(null)).toEqual(SESSION_STATUS_STYLE.SCHEDULED);
+  });
+
+  it("builds soft badge classes from ROLE_CLASSES", () => {
+    expect(statusBadgeClasses("ACTIVE")).toBe("bg-success-soft text-success-foreground border-success-border");
   });
 });

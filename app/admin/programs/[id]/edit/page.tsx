@@ -10,6 +10,8 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
+export const metadata = { title: "Edit program" };
+
 export default async function AdminProgramEditPage({ params }: Props) {
   await requireSuperAdmin();
   const { id } = await params;
@@ -26,7 +28,7 @@ export default async function AdminProgramEditPage({ params }: Props) {
       <BreadcrumbRegistrar
         crumbs={[
           { label: "Admin", href: "/admin" },
-          { label: "Programs", href: "/admin/programs" },
+          { label: "All programs", href: "/admin/programs" },
           { label: program.name as string, href: `/admin/programs/${id}` },
           { label: "Edit" },
         ]}

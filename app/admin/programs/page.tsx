@@ -1,5 +1,6 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import { getAllPrograms } from "@/lib/services/admin.service";
-import { format } from "date-fns";
+import { LocalDate } from "@/components/shared/local-date";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -118,7 +119,7 @@ const columns: Column<ProgramRow>[] = [
     key: "created",
     header: "Created",
     render: (prog) => (
-      <span className="text-caption">{format(new Date(prog.createdAt), "MMM d, yyyy")}</span>
+      <LocalDate value={prog.createdAt} className="text-caption" />
     ),
   },
   {
@@ -135,12 +136,16 @@ const columns: Column<ProgramRow>[] = [
   },
 ];
 
+export const metadata = { title: "All programs" };
+
 export default async function AdminProgramsPage({ searchParams }: PageProps) {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const params = await searchParams;
   const search = params.search ?? "";
   const status = params.status ?? "ALL";
   const visibility = params.visibility ?? "ALL";
-  const page = parseInt(params.page ?? "1", 10);
+  const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
   const { items: programs, total, totalPages } = await getAllPrograms({ page, pageSize: 25, search, status, visibility });
   const filtered = Boolean(search) || status !== "ALL" || visibility !== "ALL";
@@ -148,8 +153,8 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
   return (
     <PageShell>
       <PageHeader
-        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Programs" }]}
-        title="Programs"
+        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "All programs" }]}
+        title="All programs"
         description={
           filtered
             ? `${pluralize(total, "program")} ${total === 1 ? "matches" : "match"} the current filters.`
@@ -160,7 +165,7 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
       <PageToolbar>
         <form method="GET" className="flex w-full flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input name="search" defaultValue={search} placeholder="Search programs…" className="h-10 w-full pl-9 sm:h-9 sm:w-64" />
           </div>
           {/* `items` gives SelectValue the label for the selected key (otherwise Base UI prints "ALL"). */}
@@ -197,7 +202,7 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
         data={programs}
         keyExtractor={(prog) => prog.id}
         rowHref={(prog) => `/admin/programs/${prog.id}`}
-        emptyState={<EmptyState size="compact" icon={Library} title="No programs found." />}
+        emptyState={<EmptyState size="compact" icon={Library} title="No programs found" />}
       />
 
       {totalPages > 1 && (
@@ -206,7 +211,7 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
           pageSize={25}
           total={total}
           itemLabel="programs"
-          buildHref={(p) => `?search=${search}&status=${status}&visibility=${visibility}&page=${p}`}
+          buildHref={(p) => `?${new URLSearchParams({ search, status, visibility, page: String(p) }).toString()}`}
         />
       )}
     </PageShell>

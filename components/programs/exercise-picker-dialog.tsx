@@ -37,6 +37,8 @@ import { createOrganizationExerciseAction } from "@/actions/exercise-actions";
 import { isYouTubeUrl, hasRealVideoUrl, parseYoutubeUrls } from "@/lib/utils/video";
 import { toast } from "sonner";
 import { resolvePickerTabs, mergeExercisesForPicker, type ExerciseSourcePreference } from "@/lib/utils/exercise-picker";
+import { pluralize, formatBodyRegion, formatDifficulty, formatExercisePhase } from "@/lib/utils/formatting";
+import { EmptyState } from "@/components/shared/empty-state";
 
 interface Exercise {
   id: string;
@@ -93,6 +95,13 @@ const DIFFICULTY_COLORS: Record<string, string> = {
   ADVANCED:     "bg-danger-soft text-danger-foreground border-danger-border",
 };
 
+const DIFFICULTY_ITEMS: Record<string, string> = {
+  UNSET: "Not set",
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+};
+
 const MAX_BATCH_SIZE = 15;
 
 interface FilterBarProps {
@@ -115,7 +124,7 @@ function FilterBar({ search, setSearch, phase, setPhase, bodyRegions, setRegions
       {/* Phones: each chip group is one scrolling row so the filters don't
           push the exercise list out of the dialog. */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
         <Input
           placeholder="Search exercises..."
           value={search}
@@ -124,7 +133,7 @@ function FilterBar({ search, setSearch, phase, setPhase, bodyRegions, setRegions
         />
       </div>
       <div>
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Category</p>
+        <p className="text-caption font-semibold text-muted-foreground uppercase tracking-wide mb-1">Category</p>
         <div className="-mx-4 flex scrollbar-none gap-1 overflow-x-auto px-4 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {PHASES.map((p) => (
             <button key={p.value} type="button" onClick={() => setPhase(p.value)}
@@ -137,7 +146,7 @@ function FilterBar({ search, setSearch, phase, setPhase, bodyRegions, setRegions
         </div>
       </div>
       <div>
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Body Region</p>
+        <p className="text-caption font-semibold text-muted-foreground uppercase tracking-wide mb-1">Body region</p>
         <div className="-mx-4 flex scrollbar-none gap-1 overflow-x-auto px-4 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {REGIONS.map((r) => (
             <button key={r.value} type="button" onClick={() => toggleRegion(r.value)}
@@ -150,7 +159,7 @@ function FilterBar({ search, setSearch, phase, setPhase, bodyRegions, setRegions
         </div>
       </div>
       <div>
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Muscle Group</p>
+        <p className="text-caption font-semibold text-muted-foreground uppercase tracking-wide mb-1">Muscle group</p>
         <MultiSelectFacet
           allLabel="All muscle groups"
           values={muscleGroups}
@@ -191,7 +200,7 @@ function ExerciseList({
 }: ExerciseListProps) {
   return (
     <div className="flex-1 overflow-y-auto px-4 py-2">
-      <p className="text-[11px] text-muted-foreground mb-1">{list.length} exercise{list.length !== 1 ? "s" : ""}</p>
+      <p className="text-caption text-muted-foreground mb-1">{pluralize(list.length, "exercise")}</p>
       <div className="space-y-0.5">
         {list.map((ex) => {
           const isSelected = selectedIds.has(ex.id);
@@ -209,21 +218,21 @@ function ExerciseList({
             <div className="flex items-start justify-between gap-2">
               <div
                 className={cn(
-                  "mt-0.5 h-4 w-4 shrink-0 rounded-sm border flex items-center justify-center",
+                  "mt-0.5 size-4 shrink-0 rounded-sm border flex items-center justify-center",
                   isSelected ? "bg-primary border-primary text-primary-foreground" : "border-input"
                 )}
               >
-                {isSelected && <Check className="h-3 w-3" />}
+                {isSelected && <Check className="size-3" />}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-medium text-sm">{ex.name}</span>
                   {hasRealVideoUrl(ex.videoUrl) && (
                     <span
-                      className="inline-flex items-center gap-0.5 text-[10px] bg-info-soft text-info-foreground border border-info-border px-1.5 py-0.5 rounded-sm font-medium shrink-0 hover:bg-info-border cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-caption bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded-sm font-medium shrink-0 hover:bg-primary/15 cursor-pointer"
                       onClick={(e) => { e.stopPropagation(); onPreview(ex); }}
                     >
-                      <Play className="h-2.5 w-2.5" /> Video
+                      <Play className="size-2.5" /> Video
                     </span>
                   )}
                 </div>
@@ -232,18 +241,18 @@ function ExerciseList({
                 )}
                 <div className="flex flex-wrap gap-1 mt-1">
                   {ex.bodyRegion.map((region) => (
-                    <Badge key={region} variant="secondary" className="text-[10px] px-1.5 py-0">
-                      {region.replace(/_/g, " ")}
+                    <Badge key={region} variant="secondary" className="text-caption px-1.5 py-0">
+                      {formatBodyRegion(region)}
                     </Badge>
                   ))}
                   {ex.difficultyLevel && (
-                    <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0", DIFFICULTY_COLORS[ex.difficultyLevel])}>
-                      {ex.difficultyLevel}
+                    <Badge variant="outline" className={cn("text-caption px-1.5 py-0", DIFFICULTY_COLORS[ex.difficultyLevel])}>
+                      {formatDifficulty(ex.difficultyLevel)}
                     </Badge>
                   )}
                   {ex.exercisePhases?.filter((p) => p !== "STRENGTHENING").map((p) => (
-                    <Badge key={p} variant="outline" className="text-[10px] px-1.5 py-0 bg-brand-soft text-brand-foreground border-brand-border">
-                      {p.charAt(0) + p.slice(1).toLowerCase()}
+                    <Badge key={p} variant="outline" className="text-caption px-1.5 py-0 bg-brand-soft text-brand-foreground border-brand-border">
+                      {formatExercisePhase(p)}
                     </Badge>
                   ))}
                 </div>
@@ -254,15 +263,20 @@ function ExerciseList({
         })}
 
         {list.length === 0 && (
-          <div className="text-center py-10">
-            <p className="text-sm text-muted-foreground">No exercises found.</p>
-            {(phase !== "all" || bodyRegions.length > 0 || muscleGroups.length > 0) && (
-              <Button variant="ghost" size="sm" className="mt-2 text-xs"
-                onClick={() => { setPhase("all"); setRegions([]); setMuscleGroups([]); }}>
-                Clear filters
-              </Button>
-            )}
-          </div>
+          <EmptyState
+            size="compact"
+            icon={Search}
+            title="No exercises found"
+            description="Try a different search or filter."
+            action={
+              phase !== "all" || bodyRegions.length > 0 || muscleGroups.length > 0 ? (
+                <Button variant="outline" size="sm"
+                  onClick={() => { setPhase("all"); setRegions([]); setMuscleGroups([]); }}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
     </div>
@@ -365,7 +379,7 @@ function CreateExerciseFields({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs font-semibold">Body Region</Label>
+        <Label className="text-xs font-semibold">Body region</Label>
         <div className="flex flex-wrap gap-1.5">
           {REGIONS.map((r) => {
             const active = form.bodyRegion.includes(r.value);
@@ -399,7 +413,7 @@ function CreateExerciseFields({
 
       <div className="space-y-1.5">
         <Label className="text-xs font-semibold">Difficulty</Label>
-        <Select value={form.difficultyLevel || "UNSET"} onValueChange={(v) => setForm((f) => ({ ...f, difficultyLevel: (v === "UNSET" ? "" : v) as string }))}>
+        <Select items={DIFFICULTY_ITEMS} value={form.difficultyLevel || "UNSET"} onValueChange={(v) => setForm((f) => ({ ...f, difficultyLevel: (v === "UNSET" ? "" : v) as string }))}>
           <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select..." /></SelectTrigger>
           <SelectContent>
             <SelectItem value="UNSET">Not set</SelectItem>
@@ -473,30 +487,36 @@ function DraftExerciseCard({
   return (
     <div className={cn("rounded-lg border bg-background transition-colors", isReady && "border-success-border")}>
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-semibold text-foreground">
           {index + 1}
         </span>
         <p className="flex-1 truncate text-sm font-medium">{draft.name || "Untitled exercise"}</p>
         {draft.videoUrl && (
-          <Badge variant="secondary" className="shrink-0 gap-1 text-[10px]">
-            <Play className="h-2.5 w-2.5" /> Video
+          <Badge variant="secondary" className="shrink-0 gap-1 text-caption">
+            <Play className="size-2.5" /> Video
           </Badge>
         )}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={draft.expanded ? "Collapse" : "Expand"}
           onClick={() => onUpdate((f) => ({ ...f, expanded: !f.expanded }))}
-          className="rounded p-1 text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground"
         >
-          {draft.expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
-        <button
+          {draft.expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Remove exercise"
           onClick={onRemove}
           disabled={removeDisabled}
-          className="rounded p-1 text-muted-foreground hover:text-destructive disabled:opacity-30 disabled:pointer-events-none"
+          className="text-muted-foreground hover:text-destructive"
         >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+          <Trash2 className="size-3.5" />
+        </Button>
       </div>
       {draft.expanded && (
         <div className="space-y-4 border-t px-3 py-3">
@@ -537,8 +557,8 @@ function VideoMultiSelectGrid({
           <span className="font-medium text-foreground">{selectedIds.size}</span> of {videos.length} selected
         </p>
         <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={onSelectAll}>Select all</Button>
-          <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={onDeselectAll}>Deselect all</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-caption" onClick={onSelectAll}>Select all</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-caption" onClick={onDeselectAll}>Deselect all</Button>
         </div>
       </div>
       <div className="max-h-56 overflow-y-auto rounded-lg border divide-y">
@@ -562,10 +582,10 @@ function VideoMultiSelectGrid({
               )}
             >
               <div className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors",
+                "flex size-4 shrink-0 items-center justify-center rounded border-2 transition-colors",
                 selected ? "border-primary bg-primary text-primary-foreground" : "border-border"
               )}>
-                {selected && <Check className="h-2.5 w-2.5" />}
+                {selected && <Check className="size-2.5" />}
               </div>
               <button
                 type="button"
@@ -575,17 +595,17 @@ function VideoMultiSelectGrid({
               >
                 {v.thumbnailUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={v.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                  <img src={v.thumbnailUrl} alt="" className="size-full object-cover" />
                 ) : (
-                  <div className="h-full w-full bg-muted" />
+                  <div className="size-full bg-muted" />
                 )}
                 <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/40">
-                  <Play className="h-3.5 w-3.5 text-white opacity-0 transition-opacity group-hover:opacity-100" />
+                  <Play className="size-3.5 text-white opacity-0 transition-opacity group-hover:opacity-100" />
                 </span>
               </button>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">{v.title}</p>
-                <p className="truncate text-[10px] text-muted-foreground">{v.channelTitle}</p>
+                <p className="truncate text-caption text-muted-foreground">{v.channelTitle}</p>
               </div>
             </div>
           );
@@ -782,7 +802,7 @@ export function ExercisePickerDialog({
     setAiProgress({ done: 0, total: 0 });
 
     if (successCount > 0) {
-      toast.success(`${successCount} exercise${successCount === 1 ? "" : "s"} generated — review below`);
+      toast.success(`${pluralize(successCount, "exercise")} generated — review below`);
       setAiSearchVideos([]);
       setAiSelectedVideoIds(new Set());
       setAiSearchQuery("");
@@ -896,7 +916,7 @@ export function ExercisePickerDialog({
         setLocalExercises((prev) => [...prev, ...created.map((c) => c.exercise)]);
         created.forEach((c) => onSelect(c.exercise, c.createdFrom ? { createdFrom: c.createdFrom } : undefined));
         toast.success(
-          `${created.length} exercise${created.length === 1 ? "" : "s"} created and added to program` +
+          `${pluralize(created.length, "exercise")} created and added to program` +
           (failureCount ? ` (${failureCount} failed)` : "")
         );
         handleClose();
@@ -919,26 +939,28 @@ export function ExercisePickerDialog({
           <DialogHeader className="px-4 pt-4 pb-3 border-b shrink-0">
             <div className="flex items-center justify-between gap-2">
               {view === "create" ? (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setView("list")}
-                  className="flex items-center gap-1.5 text-sm font-semibold hover:text-primary transition-colors"
+                  className="-ml-2 gap-1.5 text-sm font-semibold"
                 >
-                  <ArrowLeft className="h-4 w-4" />
-                  Create New Exercise
-                </button>
+                  <ArrowLeft className="size-4" />
+                  Create new exercise
+                </Button>
               ) : (
-                <DialogTitle>Add Exercise</DialogTitle>
+                <DialogTitle>Add exercise</DialogTitle>
               )}
               <div className="flex items-center gap-1.5 shrink-0">
                 {view === "list" && organizationOrganizationId && (
                   <Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-xs sm:h-7" onClick={() => setView("create")}>
-                    <Plus className="h-3.5 w-3.5" />
-                    Create New
+                    <Plus className="size-3.5" />
+                    Create new
                   </Button>
                 )}
                 <Button type="button" variant="ghost" size="icon-sm" className="max-sm:size-10" onClick={handleClose}>
-                  <X className="h-4 w-4" />
+                  <X className="size-4" />
                   <span className="sr-only">Close</span>
                 </Button>
               </div>
@@ -950,15 +972,15 @@ export function ExercisePickerDialog({
               <div className="flex-1 overflow-y-auto px-4 py-4">
                 <Tabs value={createTab} onValueChange={(v) => setCreateTab(v as "ai" | "manual")}>
                   <TabsList className="grid grid-cols-2 mb-4">
-                    <TabsTrigger value="ai">AI Generate</TabsTrigger>
+                    <TabsTrigger value="ai">AI generate</TabsTrigger>
                     <TabsTrigger value="manual">Manual</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="ai" className="mt-0 space-y-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Exercise Context</Label>
+                      <Label className="text-xs font-semibold">Exercise context</Label>
                       <ExerciseContextSelector value={aiContexts} onChange={setAiContexts} compact />
-                      <p className="text-[11px] text-muted-foreground">Select one or both.</p>
+                      <p className="text-caption text-muted-foreground">Select one or both.</p>
                     </div>
 
                     <div className="space-y-1.5">
@@ -981,7 +1003,7 @@ export function ExercisePickerDialog({
                               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runAiSearch(); } }}
                             />
                             <Button type="button" size="sm" className="h-10 shrink-0 text-xs sm:h-8" disabled={aiSearchLoading} onClick={runAiSearch}>
-                              <Search className="h-3.5 w-3.5 mr-1" />
+                              <Search className="size-3.5 mr-1" />
                               {aiSearchLoading ? "Searching..." : "Search"}
                             </Button>
                           </div>
@@ -1006,7 +1028,7 @@ export function ExercisePickerDialog({
                           />
                           <p className="text-xs text-muted-foreground">
                             {aiPastedUrls.length > 0
-                              ? <span className="text-foreground font-medium">{aiPastedUrls.length} valid YouTube URL{aiPastedUrls.length === 1 ? "" : "s"} detected</span>
+                              ? <span className="text-foreground font-medium">{pluralize(aiPastedUrls.length, "valid YouTube URL")} detected</span>
                               : "One URL per line"}
                           </p>
                         </TabsContent>
@@ -1023,10 +1045,10 @@ export function ExercisePickerDialog({
                         disabled={aiSelectedCount === 0 || aiSelectedCount > MAX_BATCH_SIZE || aiGenerating}
                         onClick={handleGenerateWithAi}
                       >
-                        {aiGenerating ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
+                        {aiGenerating ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Sparkles className="mr-1.5 size-3.5" />}
                         {aiGenerating
                           ? `Generating ${aiProgress.done + 1} of ${aiProgress.total}…`
-                          : `Generate ${aiSelectedCount > 0 ? aiSelectedCount : ""} Exercise${aiSelectedCount === 1 ? "" : "s"} with AI`}
+                          : aiSelectedCount > 0 ? `Generate ${pluralize(aiSelectedCount, "exercise")} with AI` : "Generate exercises with AI"}
                       </Button>
                       {aiGenerating && (
                         <Progress value={aiProgress.total > 0 ? Math.round((aiProgress.done / aiProgress.total) * 100) : 0} className="h-1.5" />
@@ -1036,7 +1058,7 @@ export function ExercisePickerDialog({
                     {aiDrafts.length > 0 && (
                       <div className="space-y-2 pt-2 border-t">
                         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                          {aiDrafts.length} exercise{aiDrafts.length === 1 ? "" : "s"} to review
+                          {pluralize(aiDrafts.length, "exercise")} to review
                         </p>
                         <div className="space-y-2">
                           {aiDrafts.map((draft, index) => (
@@ -1065,8 +1087,8 @@ export function ExercisePickerDialog({
                       />
                     ))}
                     <Button type="button" variant="outline" size="sm" className="w-full h-8 text-xs gap-1" onClick={addManualDraft}>
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Another Exercise
+                      <Plus className="size-3.5" />
+                      Add another exercise
                     </Button>
                   </TabsContent>
                 </Tabs>
@@ -1084,7 +1106,7 @@ export function ExercisePickerDialog({
                 <Button type="button" className="h-10 flex-1 text-xs sm:h-8" disabled={isPending || readyCount === 0} onClick={handleSubmitCurrentTab}>
                   {isPending
                     ? "Creating..."
-                    : `Create ${readyCount > 0 ? readyCount : ""} Exercise${readyCount === 1 ? "" : "s"} & Add to Program`}
+                    : readyCount > 0 ? `Create ${pluralize(readyCount, "exercise")} and add to program` : "Create exercises and add to program"}
                 </Button>
               </div>
             </div>
@@ -1120,7 +1142,7 @@ export function ExercisePickerDialog({
                   disabled={selectedExerciseIds.size === 0}
                   onClick={handleAddSelected}
                 >
-                  Add {selectedExerciseIds.size > 0 ? selectedExerciseIds.size : ""} Exercise{selectedExerciseIds.size === 1 ? "" : "s"}
+                  {selectedExerciseIds.size > 0 ? `Add ${pluralize(selectedExerciseIds.size, "exercise")}` : "Add exercises"}
                 </Button>
               </div>
             </>
@@ -1132,9 +1154,9 @@ export function ExercisePickerDialog({
         <DialogContent className="sm:max-w-2xl gap-0 p-0 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b">
             <p className="font-semibold text-sm truncate pr-4">{videoPreview?.name}</p>
-            <button onClick={() => setVideoPreview(null)} className="shrink-0 rounded-md p-1 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-              <X className="h-4 w-4" />
-            </button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={() => setVideoPreview(null)} className="shrink-0 text-muted-foreground">
+              <X className="size-4" />
+            </Button>
           </div>
           <div className="w-full bg-black">
             {videoPreview?.videoUrl && (
@@ -1148,9 +1170,9 @@ export function ExercisePickerDialog({
         <DialogContent className="sm:max-w-2xl gap-0 p-0 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b">
             <p className="font-semibold text-sm truncate pr-4">{videoUrlPreview?.title}</p>
-            <button onClick={() => setVideoUrlPreview(null)} className="shrink-0 rounded-md p-1 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-              <X className="h-4 w-4" />
-            </button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={() => setVideoUrlPreview(null)} className="shrink-0 text-muted-foreground">
+              <X className="size-4" />
+            </Button>
           </div>
           <div className="w-full bg-black">
             {videoUrlPreview?.url && (

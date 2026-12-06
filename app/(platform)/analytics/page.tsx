@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card } from "@/components/ui/card";
 import { PageShell } from "@/components/shared/page-shell";
 import { StatCard } from "@/components/shared/stat-card";
+import { formatStripeAmount } from "@/lib/utils/money";
 import { SectionCard } from "@/components/shared/section-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DollarSign, UserPlus, Repeat, CalendarCheck, Package, Users, Building2 } from "lucide-react";
@@ -25,48 +26,37 @@ export default async function AnalyticsPage() {
     auth(),
   ]);
 
-  // Prefer the live session orgId; fall back to the DB record for accounts
-  // created before Clerk Organizations were configured (mirrors the exercises page).
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  // DB org first (a session can be switched to another org the user belongs to);
+  // the session org covers accounts created before Clerk Organizations were configured.
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
 
   const metrics = await getBusinessMetrics({ orgId: organizationOrgId });
 
-  const currencyFormatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  });
-
   const statCards = [
     {
-      label: "Revenue This Month",
-      value: currencyFormatter.format(metrics.revenueThisMonthCents / 100),
+      label: "Revenue this month",
+      value: formatStripeAmount(metrics.revenueThisMonthCents, "usd"),
       icon: DollarSign,
-      role: "brand" as const,
     },
     {
-      label: "New Clients",
-      value: metrics.newClientsThisMonth.toString(),
+      label: "New clients",
+      value: metrics.newClientsThisMonth.toLocaleString(),
       icon: UserPlus,
-      role: "info" as const,
     },
     {
       label: "Retention",
       value: metrics.retentionRate === null ? "—" : `${metrics.retentionRate}%`,
       icon: Repeat,
-      role: "success" as const,
     },
     {
-      label: "Average Attendance",
+      label: "Average attendance",
       value: `${metrics.averageAttendanceRate}%`,
       icon: CalendarCheck,
-      role: "info" as const,
     },
     {
-      label: "Programs Sold",
-      value: metrics.programsSold.toString(),
+      label: "Programs sold",
+      value: metrics.programsSold.toLocaleString(),
       icon: Package,
-      role: "neutral" as const,
     },
   ];
 
@@ -79,12 +69,12 @@ export default async function AnalyticsPage() {
 
       {!metrics.hasOrganization && (
         <Card className="py-0">
-        <EmptyState
-          size="compact"
-          icon={Building2}
-          title="No organization yet"
-          description="Your account isn't linked to an organization yet, so there's no data to report. Metrics will populate once your organization is set up."
-        />
+          <EmptyState
+            size="compact"
+            icon={Building2}
+            title="No organization yet"
+            description="Your account isn't linked to an organization yet, so there's no data to report. Metrics will populate once your organization is set up."
+          />
         </Card>
       )}
 
@@ -95,7 +85,8 @@ export default async function AnalyticsPage() {
             label={card.label}
             value={card.value}
             icon={card.icon}
-            role={card.role}
+            role="brand"
+            size="compact"
           />
         ))}
       </div>

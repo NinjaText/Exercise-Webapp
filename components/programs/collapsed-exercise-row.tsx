@@ -54,7 +54,7 @@ export function CollapsedExerciseRow({
         className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground sm:size-6"
         {...dragHandleProps}
       >
-        <GripVertical className="h-4 w-4" />
+        <GripVertical className="size-4" />
       </button>
       <button
         type="button"
@@ -62,7 +62,7 @@ export function CollapsedExerciseRow({
         aria-label={`Expand ${name}`}
         className="flex size-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground sm:size-6"
       >
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="size-4" />
       </button>
       <button
         type="button"
@@ -71,7 +71,7 @@ export function CollapsedExerciseRow({
       >
         <span className="truncate text-sm font-medium">{name}</span>
         {hasVideo && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-info-foreground">
+          <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-primary">
             <Play className="size-3" />
             Video
           </span>

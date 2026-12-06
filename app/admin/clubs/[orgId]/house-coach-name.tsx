@@ -5,21 +5,10 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { renameHouseCoachAction } from "@/actions/admin-club-actions";
 
 const MAX = 80;
-
-function initials(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .filter((w) => /[A-Za-z0-9]/.test(w[0] ?? ""))
-      .slice(0, 2)
-      .map((w) => w[0]!.toUpperCase())
-      .join("") || "?"
-  );
-}
 
 /** House coach avatar + name, with an inline editor for the display name. */
 export function HouseCoachName({
@@ -51,18 +40,14 @@ export function HouseCoachName({
         setEditing(false);
         router.refresh();
       } catch {
-        setError("Couldn't save the name. Please try again.");
+        setError("Couldn't save the name. Try again.");
       }
     });
 
   if (!editing) {
     return (
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar className="size-10">
-          <AvatarFallback className="bg-brand-soft text-sm font-semibold text-brand-foreground">
-            {initials(name)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar name={name} size="md" />
         <p className="min-w-0 flex-1 truncate text-body font-medium text-foreground">{name}</p>
         <Button
           type="button"

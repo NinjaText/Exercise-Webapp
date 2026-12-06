@@ -1,3 +1,4 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import { Activity, ShieldAlert, UserRound, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import {
@@ -20,7 +21,11 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+export const metadata = { title: "Audit log" };
+
 export default async function AdminAuditLogPage({ searchParams }: PageProps) {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const filters = parseAuditFilters(await searchParams);
   const query = { ...auditQueryFromFilters(filters), pageSize: PAGE_SIZE };
 
@@ -40,8 +45,8 @@ export default async function AdminAuditLogPage({ searchParams }: PageProps) {
   return (
     <PageShell>
       <PageHeader
-        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Audit Log" }]}
-        title="Audit Log"
+        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Audit log" }]}
+        title="Audit log"
         description="Every sign-in, change and client action across all organizations. Click a row for full details."
       />
 

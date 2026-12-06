@@ -99,7 +99,20 @@ export async function updatePlanExercise(
     orderIndex: number;
   }>
 ) {
-  return prisma.planExercise.update({ where: { id }, data });
+  // Built field by field: never spread a caller's object into Prisma, or a
+  // relation id (planId, exerciseId) could ride along and re-parent the row.
+  return prisma.planExercise.update({
+    where: { id },
+    data: {
+      sets: data.sets,
+      reps: data.reps,
+      durationSeconds: data.durationSeconds,
+      restSeconds: data.restSeconds,
+      notes: data.notes,
+      isActive: data.isActive,
+      orderIndex: data.orderIndex,
+    },
+  });
 }
 
 export async function swapExercise(planExerciseId: string, newExerciseId: string) {

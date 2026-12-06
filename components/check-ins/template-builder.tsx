@@ -44,10 +44,10 @@ const FREQUENCY_ITEMS: Record<Frequency, string> = {
   MONTHLY: "Monthly",
 };
 const QUESTION_TYPE_ITEMS: Record<QuestionType, string> = {
-  TEXT: "Text Answer",
-  SCALE: "1-10 Scale",
+  TEXT: "Text answer",
+  SCALE: "1-10 scale",
   BOOLEAN: "Yes / No",
-  MULTIPLE_CHOICE: "Multiple Choice",
+  MULTIPLE_CHOICE: "Multiple choice",
 };
 
 interface QuestionDraft {
@@ -102,13 +102,7 @@ function uid() {
 }
 
 function questionTypeLabel(type: QuestionType): string {
-  const map: Record<QuestionType, string> = {
-    TEXT: "Text Answer",
-    SCALE: "1-10 Scale",
-    BOOLEAN: "Yes / No",
-    MULTIPLE_CHOICE: "Multiple Choice",
-  };
-  return map[type];
+  return QUESTION_TYPE_ITEMS[type];
 }
 
 function emptyQuestion(): QuestionDraft {
@@ -170,6 +164,7 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
     initial ? toDrafts(initial) : [emptyQuestion()]
   );
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; questions?: string }>({});
 
   // ── Question mutation helpers ──
 
@@ -234,18 +229,24 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
     // The starter row is a prompt to type, not a question: a suggestion
     // takes its place rather than leaving a blank card above itself.
     setQuestions((prev) => [...prev.filter((existing) => !isUntouched(existing)), q]);
+    setErrors((prev) => ({ ...prev, questions: undefined }));
   }
 
   // ── Save ──
 
   async function handleSave() {
-    if (!name.trim()) {
-      toast.error("Template name is required");
+    const validQuestions = questions.filter((q) => q.questionText.trim());
+    const found: { name?: string; questions?: string } = {};
+    if (!name.trim()) found.name = "Enter a template name";
+    if (validQuestions.length === 0) found.questions = "Add at least one question";
+    setErrors(found);
+    if (found.name) {
+      document.getElementById("name")?.focus();
       return;
     }
-    const validQuestions = questions.filter((q) => q.questionText.trim());
-    if (validQuestions.length === 0) {
-      toast.error("Add at least one question");
+    if (found.questions) {
+      const first = questions[0];
+      document.getElementById(first ? `question-${first.id}` : "add-question")?.focus();
       return;
     }
 
@@ -270,7 +271,7 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
       );
 
       if (result.success) {
-        toast.success(editing ? "Template saved" : "Template created successfully");
+        toast.success(editing ? "Template saved" : "Template created");
         router.push("/check-ins");
         router.refresh();
       } else {
@@ -286,13 +287,12 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
   return (
     <PageShell width="narrow">
       <PageHeader
-        title={editing ? "Edit Check-in Template" : "New Check-in Template"}
+        title={editing ? "Edit check-in template" : "New check-in template"}
         description={
           editing
             ? "Changes apply to every client this template is assigned to. Past answers stay with their questions."
             : "Build a reusable questionnaire to send to clients on a schedule."
         }
-        back={{ label: "Back to check-ins", href: "/check-ins" }}
         breadcrumb={[
           { label: "Check-ins", href: "/check-ins" },
           { label: editing ? "Edit template" : "New template" },
@@ -300,14 +300,19 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
       />
 
       {/* Template info */}
-      <SectionCard title="Template Details">
+      <SectionCard title="Template details">
         <div className="flex flex-col gap-4">
-          <FormField label="Template Name" htmlFor="name">
+          <FormField label="Template name" htmlFor="name" error={errors.name}>
             <Input
               id="name"
-              placeholder="e.g. Weekly Pain & Recovery Check-in"
+              placeholder="e.g. Weekly pain & recovery check-in"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+              }}
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? "name-error" : undefined}
             />
           </FormField>
 
@@ -341,7 +346,7 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
       </SectionCard>
 
       {/* Quick suggestions */}
-      <SectionCard title="Quick Add Suggestions" icon={Sparkles}>
+      <SectionCard title="Quick add suggestions" icon={Sparkles}>
           <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map((s) => (
               <button
@@ -368,9 +373,14 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
           </h2>
           <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
             <Plus />
-            Add Question
+            Add question
           </Button>
         </div>
+        {errors.questions && (
+          <p id="checkin-questions-error" role="alert" className="-mt-2 text-caption text-danger-foreground">
+            {errors.questions}
+          </p>
+        )}
 
         <div className="flex flex-col gap-3">
           {questions.map((q, idx) => (
@@ -379,24 +389,28 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
                 {/* Row: order controls + type badge + delete */}
                 <div className="flex items-center gap-2">
                   <div className="flex flex-col">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-sm"
                       onClick={() => moveQuestion(idx, "up")}
                       disabled={idx === 0}
                       aria-label="Move question up"
-                      className="inline-flex size-8 items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+                      className="text-muted-foreground hover:text-foreground"
                     >
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
+                      <ChevronUp className="size-3.5" />
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-sm"
                       onClick={() => moveQuestion(idx, "down")}
                       disabled={idx === questions.length - 1}
                       aria-label="Move question down"
-                      className="inline-flex size-8 items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+                      className="text-muted-foreground hover:text-foreground"
                     >
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    </button>
+                      <ChevronDown className="size-3.5" />
+                    </Button>
                   </div>
 
                   <span className="w-4 text-center text-caption tabular-nums">
@@ -448,15 +462,18 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
                     id={`question-${q.id}`}
                     placeholder="Enter your question..."
                     value={q.questionText}
-                    onChange={(e) =>
-                      updateQuestion(q.id, { questionText: e.target.value })
-                    }
+                    onChange={(e) => {
+                      updateQuestion(q.id, { questionText: e.target.value });
+                      if (errors.questions) setErrors((prev) => ({ ...prev, questions: undefined }));
+                    }}
+                    aria-invalid={errors.questions && idx === 0 ? true : undefined}
+                    aria-describedby={errors.questions && idx === 0 ? "checkin-questions-error" : undefined}
                   />
                 </div>
 
                 {/* Question type */}
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`type-${q.id}`}>Answer Type</Label>
+                  <Label htmlFor={`type-${q.id}`}>Answer type</Label>
                   <Select
                     value={q.questionType}
                     items={QUESTION_TYPE_ITEMS}
@@ -472,11 +489,11 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="TEXT">Text Answer</SelectItem>
-                      <SelectItem value="SCALE">1-10 Scale</SelectItem>
+                      <SelectItem value="TEXT">Text answer</SelectItem>
+                      <SelectItem value="SCALE">1-10 scale</SelectItem>
                       <SelectItem value="BOOLEAN">Yes / No</SelectItem>
                       <SelectItem value="MULTIPLE_CHOICE">
-                        Multiple Choice
+                        Multiple choice
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -517,7 +534,7 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
                         className="w-fit text-muted-foreground hover:text-foreground"
                       >
                         <Plus />
-                        Add Option
+                        Add option
                       </Button>
                     </div>
                   </div>
@@ -528,13 +545,14 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
         </div>
 
         <Button
+          id="add-question"
           type="button"
           variant="outline"
           className="w-full border-dashed"
           onClick={addQuestion}
         >
           <Plus />
-          Add Another Question
+          Add another question
         </Button>
       </section>
 
@@ -544,7 +562,7 @@ export function TemplateBuilder({ initial }: { initial?: TemplateInitial }) {
           <Link href="/check-ins">Cancel</Link>
         </Button>
         <Button onClick={handleSave} disabled={saving}>
-          {saving ? "Saving..." : editing ? "Save Changes" : "Save Template"}
+          {saving ? "Saving..." : editing ? "Save changes" : "Save template"}
         </Button>
       </div>
     </PageShell>

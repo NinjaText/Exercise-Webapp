@@ -45,8 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { format } from "date-fns";
-import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
+import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
 import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
 import { clientProgramName } from "@/lib/utils/program-name";
@@ -64,7 +63,8 @@ import {
   dayNumberFromIndices,
   formatDuration,
 } from "@/lib/utils/follow-along";
-import { pluralize } from "@/lib/utils/formatting";
+import { pluralize, formatDifficulty, formatBlockType } from "@/lib/utils/formatting";
+import { formatDate, formatWeekdayDate, formatShortDate } from "@/lib/utils/dates";
 
 
 interface ProgramDetailViewProps {
@@ -79,6 +79,8 @@ interface ProgramDetailViewProps {
   adminMode?: boolean;
   editHref?: string;
   initialWorkoutId?: string;
+  /** The viewer's calendar day (UTC-anchored, from getViewerToday) — picks "Up next" vs "Catch up". */
+  viewerToday?: Date;
   // startDate is optional because an on-demand Resource has no schedule —
   // the action resolves the program's type and enforces the requirement.
   assignAction?: (input: {
@@ -98,6 +100,7 @@ export function ProgramDetailView({
   trainerName: trainerNameProp,
   adminMode = false,
   editHref,
+  viewerToday,
   initialWorkoutId,
   assignAction,
 }: ProgramDetailViewProps) {
@@ -221,11 +224,13 @@ export function ProgramDetailView({
   const durationWeeks = program.durationWeeks as number | null | undefined;
   const daysPerWeek = program.daysPerWeek as number | null | undefined;
   const level = program.level as string | null | undefined;
-  // Clients (coached or self-serve members alike) start from here. When the
-  // schedule has slipped into the past the earliest unfinished day is offered
-  // as a catch-up rather than leaving the program with no way in.
+  // Clients (coached or self-serve members alike) start from here, using the
+  // same rule as the dashboard's "Up next" (lib/utils/session-picker.ts): a
+  // still-open past day is a catch-up; a Missed one lives in the Schedule tab.
   const canStartSessions = !isTrainer && !isResource;
-  const startablePick = canStartSessions ? pickStartableSessionWithContext(sessions, new Date()) : null;
+  const startablePick = canStartSessions
+    ? pickStartableSessionWithContext(sessions, viewerToday ?? toUtcCalendarDate(new Date()))
+    : null;
   const startableSession = startablePick?.session ?? null;
 
   const [voiceMemoWorkout, setVoiceMemoWorkout] = useState<{ id: string; name: string } | null>(null);
@@ -243,7 +248,7 @@ export function ProgramDetailView({
       }
       toast.error(result.error);
     } catch {
-      toast.error("Could not start this resource. Please try again.");
+      toast.error("Couldn't start this resource — try again");
     } finally {
       setStartingWorkoutId(null);
     }
@@ -362,11 +367,11 @@ export function ProgramDetailView({
               <StatusBadge status={program.status as string} size="sm" />
               {!isResource && !!durationWeeks && (
                 <span>
-                  {durationWeeks} {durationWeeks === 1 ? "week" : "weeks"}
-                  {!!daysPerWeek && ` · ${daysPerWeek} ${daysPerWeek === 1 ? "day" : "days"}/week`}
+                  {pluralize(durationWeeks, "week")}
+                  {!!daysPerWeek && ` · ${pluralize(daysPerWeek, "day")}/week`}
                 </span>
               )}
-              {!!level && <span>{level.charAt(0) + level.slice(1).toLowerCase()}</span>}
+              {!!level && <span>{formatDifficulty(level)}</span>}
               {/* A client doesn't need to be told the program is assigned to them. */}
               {client && (isTrainer || adminMode) && (
                 <span>
@@ -375,7 +380,7 @@ export function ProgramDetailView({
               )}
               {!!program.startDate && (
                 <span>
-                  Starts {format(toLocalCalendarDate(program.startDate as string), "MMM d, yyyy")}
+                  Starts {formatDate(toLocalCalendarDate(program.startDate as string))}
                 </span>
               )}
               {adminMode && trainerName && <span>Owned by {trainerName}</span>}
@@ -408,7 +413,7 @@ export function ProgramDetailView({
               </p>
               <p className="text-body text-muted-foreground">
                 {startablePick?.overdue && "Scheduled "}
-                {format(toLocalCalendarDate(startableSession.scheduledDate as string | Date), "EEEE, MMM d")}
+                {formatWeekdayDate(toLocalCalendarDate(startableSession.scheduledDate as string | Date))}
                 {startablePick?.overdue && " — you can still do it today"}
               </p>
             </div>
@@ -460,13 +465,13 @@ export function ProgramDetailView({
                         onClick={() => toggleWeek(weekIdx)}
                       >
                         {isWeekExpanded ? (
-                          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <ChevronDown className="size-4 text-muted-foreground shrink-0" />
                         ) : (
-                          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <ChevronRight className="size-4 text-muted-foreground shrink-0" />
                         )}
                         <span className="text-heading text-foreground">Week {weekIdx + 1}</span>
                         <span className="text-body text-muted-foreground tabular-nums">
-                          {sessionCount} session{sessionCount !== 1 ? "s" : ""}
+                          {pluralize(sessionCount, "session")}
                         </span>
                       </button>
                     )}
@@ -500,9 +505,9 @@ export function ProgramDetailView({
                                   onClick={() => toggleWorkout(wId)}
                                 >
                                   {isExpanded ? (
-                                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                                    <ChevronDown className="size-4 text-muted-foreground shrink-0" />
                                   ) : (
-                                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                    <ChevronRight className="size-4 text-muted-foreground shrink-0" />
                                   )}
                                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                     {!(isResource && workouts.length === 1) && (
@@ -518,14 +523,14 @@ export function ProgramDetailView({
                                     </span>
                                     {scheduledDate && (
                                       <span className="text-xs text-muted-foreground shrink-0">
-                                        {format(toLocalCalendarDate(scheduledDate), "MMM d")}
+                                        {formatShortDate(toLocalCalendarDate(scheduledDate))}
                                       </span>
                                     )}
                                   </div>
                                   <div className="flex shrink-0 items-center gap-3 max-sm:basis-full max-sm:pl-7 sm:ml-auto">
                                     {isVideo ? (
-                                      <span className="inline-flex items-center gap-1 rounded-sm bg-info-soft px-1.5 py-0.5 text-xs font-medium text-info-foreground ring-1 ring-info-border">
-                                        <Play className="h-3 w-3 fill-current" aria-hidden />
+                                      <span className="inline-flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-primary/20">
+                                        <Play className="size-3 fill-current" aria-hidden />
                                         {formatDuration(workout.videoDurationSec as number | null) ?? "Video"}
                                       </span>
                                     ) : (
@@ -550,11 +555,11 @@ export function ProgramDetailView({
                                     onClick={() => void handleStartResourceWorkout(wId)}
                                   >
                                     {startingWorkoutId === wId ? (
-                                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                      <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                                     ) : (
-                                      <Play className="mr-1.5 h-3.5 w-3.5 fill-current" />
+                                      <Play className="mr-1.5 size-3.5 fill-current" />
                                     )}
-                                    {startingWorkoutId === wId ? "Starting..." : "Start Session"}
+                                    {startingWorkoutId === wId ? "Starting..." : "Start session"}
                                   </Button>
                                 )}
                                 {isTrainer && (
@@ -565,7 +570,7 @@ export function ProgramDetailView({
                                     aria-label={`Voice note for ${workout.name as string}`}
                                     onClick={() => setVoiceMemoWorkout({ id: wId, name: workout.name as string })}
                                   >
-                                    <Mic className="h-4 w-4" />
+                                    <Mic className="size-4" />
                                   </button>
                                 )}
                               </div>
@@ -593,7 +598,7 @@ export function ProgramDetailView({
                                           </span>
                                           {(block.type as string) !== "NORMAL" && (
                                             <Badge variant="outline" className="text-xs">
-                                              {block.type as string}
+                                              {formatBlockType(block.type as string)}
                                             </Badge>
                                           )}
                                           {(block.rounds as number) > 1 && (
@@ -623,10 +628,10 @@ export function ProgramDetailView({
                                                     {!!(exercise?.videoUrl) && (
                                                       <button
                                                         type="button"
-                                                        className="inline-flex items-center gap-0.5 text-[10px] bg-info-soft text-info-foreground border border-info-border px-1.5 py-0.5 rounded-sm font-medium hover:bg-info-border transition-colors"
+                                                        className="inline-flex items-center gap-0.5 text-caption bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded-sm font-medium hover:bg-primary/15 transition-colors"
                                                         onClick={() => setDetailExercise(exercise)}
                                                       >
-                                                        <Play className="h-2.5 w-2.5" /> Watch
+                                                        <Play className="size-2.5" /> Watch
                                                       </button>
                                                     )}
                                                   </div>
@@ -754,7 +759,7 @@ export function ProgramDetailView({
           <div className="space-y-4 py-2">
             {memoLoading ? (
               <div className="flex justify-center py-6">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <Loader2 className="size-5 animate-spin text-muted-foreground" />
               </div>
             ) : (
               <>

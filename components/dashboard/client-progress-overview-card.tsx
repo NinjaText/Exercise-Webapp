@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ArrowRight, ChevronRight, TrendingUp, Users } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
@@ -18,9 +19,9 @@ import type {
 } from "@/lib/services/dashboard-insights.service";
 
 const SEGMENTS: { key: ClientProgressStatus; label: string; color: string; dot: string }[] = [
-  { key: "onTrack", label: "On Track", color: "var(--success)", dot: ROLE_CLASSES.success.dot },
-  { key: "atRisk", label: "At Risk", color: "var(--warning)", dot: ROLE_CLASSES.warning.dot },
-  { key: "offTrack", label: "Off Track", color: "var(--danger)", dot: ROLE_CLASSES.danger.dot },
+  { key: "onTrack", label: "On track", color: "var(--success)", dot: ROLE_CLASSES.success.dot },
+  { key: "atRisk", label: "At risk", color: "var(--warning)", dot: ROLE_CLASSES.warning.dot },
+  { key: "offTrack", label: "Off track", color: "var(--danger)", dot: ROLE_CLASSES.danger.dot },
 ];
 
 const RADIUS = 52;
@@ -81,18 +82,14 @@ export function ClientProgressOverviewCard({ breakdown }: { breakdown: ClientPro
 
   return (
     <SectionCard
-      title="Client Progress Overview"
+      title="Client progress overview"
       icon={TrendingUp}
       action={
         total > 0 ? (
-          <button
-            type="button"
-            onClick={() => openPicker("all")}
-            className="inline-flex items-center gap-1 rounded-sm text-label text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
+          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => openPicker("all")}>
             View report
             <ArrowRight className="size-3.5" aria-hidden />
-          </button>
+          </Button>
         ) : undefined
       }
     >
@@ -136,7 +133,7 @@ export function ClientProgressOverviewCard({ breakdown }: { breakdown: ClientPro
                 className="group flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-body transition-colors hover:bg-surface-muted motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="flex items-center gap-2 text-muted-foreground">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${arc.dot}`} />
+                  <span className={`size-2.5 shrink-0 rounded-full ${arc.dot}`} />
                   {arc.label}
                 </span>
                 <span className="flex items-center gap-1 font-medium tabular-nums text-foreground">

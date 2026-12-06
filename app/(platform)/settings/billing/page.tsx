@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/current-user";
 import { requireCapability } from "@/lib/org-capabilities.server";
 import { prisma } from "@/lib/prisma";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 import { Check } from "lucide-react";
 import { ManageSubscriptionButton } from "@/components/billing/subscription-status";
 import { PricingCards } from "@/components/billing/pricing-cards";
@@ -71,8 +72,8 @@ export default async function BillingSettingsPage() {
     ? {
         title: `${tierLabel} plan — free trial`,
         text: sub?.cancelAtPeriodEnd
-          ? `Your trial is canceled and ends on ${format(sub.trialEndsAt, "MMMM d, yyyy")}. You won't be charged.`
-          : `Your trial ends on ${sub ? format(sub.trialEndsAt, "MMMM d, yyyy") : ""}, when your card is first charged ${price ?? ""}. Cancel before then in the billing portal and you won't be charged.`,
+          ? `Your trial is canceled and ends on ${formatDate(sub.trialEndsAt)}. You won't be charged.`
+          : `Your trial ends on ${sub ? formatDate(sub.trialEndsAt) : ""}, when your card is first charged ${price ?? ""}. Cancel before then in the billing portal and you won't be charged.`,
       }
     : ({
         ACTIVE: {
@@ -87,7 +88,7 @@ export default async function BillingSettingsPage() {
           title: legacyDays !== null ? "Free trial" : "No active plan",
           text:
             legacyDays !== null
-              ? `You have ${legacyDays} day${legacyDays === 1 ? "" : "s"} left. Choose a plan below to keep access — you're first charged when your trial ends.`
+              ? `You have ${pluralize(legacyDays, "day")} left. Choose a plan below to keep access — you're first charged when your trial ends.`
               : trialEligible
                 ? `Choose a plan below to start your ${TRAINER_TRIAL_DAYS}-day free trial. Card required; you won't be charged until it ends.`
                 : "Your trial has ended. Choose a plan below to keep access.",
@@ -122,22 +123,22 @@ export default async function BillingSettingsPage() {
           <dl className="grid gap-6 border-t border-border pt-6 sm:grid-cols-3">
             {tierLabel && <Fact label="Plan">{tierLabel}</Fact>}
             {price !== undefined && <Fact label="Price">{price} / month</Fact>}
-            {stripeTrial && <Fact label="Trial ends">{format(sub.trialEndsAt, "MMMM d, yyyy")}</Fact>}
+            {stripeTrial && <Fact label="Trial ends">{formatDate(sub.trialEndsAt)}</Fact>}
             {stripeTrial && !sub.cancelAtPeriodEnd && (
               <Fact label="First charge">
-                {price} on {format(sub.trialEndsAt, "MMMM d, yyyy")}
+                {price} on {formatDate(sub.trialEndsAt)}
               </Fact>
             )}
             {!stripeTrial && sub.currentPeriodEnd && (
               <Fact label={sub.cancelAtPeriodEnd ? "Access until" : "Next billing date"}>
-                {format(sub.currentPeriodEnd, "MMMM d, yyyy")}
+                {formatDate(sub.currentPeriodEnd)}
               </Fact>
             )}
           </dl>
         )}
         {sub && legacyDays !== null && (
           <dl className="grid gap-6 border-t border-border pt-6 sm:grid-cols-3">
-            <Fact label="Trial ends">{format(sub.trialEndsAt, "MMMM d, yyyy")}</Fact>
+            <Fact label="Trial ends">{formatDate(sub.trialEndsAt)}</Fact>
           </dl>
         )}
       </SettingsPanel>

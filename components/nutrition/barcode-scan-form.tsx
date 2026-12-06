@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "@/components/ui/dialog";
 import { BarcodeCamera, type CameraFailure } from "./barcode-camera";
+import { pluralize } from "@/lib/utils/formatting";
 
 type MealType = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
 
@@ -73,6 +74,7 @@ export function BarcodeScanForm({
   const [phase, setPhase] = useState<Phase>("camera");
   const [items, setItems] = useState<ScannedItem[]>([]);
   const [typedCode, setTypedCode] = useState("");
+  const [typedError, setTypedError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<{ barcode: string; name: string | null } | null>(null);
   const [cameraNote, setCameraNote] = useState<string | null>(null);
@@ -136,9 +138,11 @@ export function BarcodeScanForm({
     e.preventDefault();
     const barcode = normalizeBarcode(typedCode);
     if (!barcode) {
-      toast.error("Check the number — it should be the 8–14 digits under the barcode");
+      setTypedError("Enter the 8–14 digits under the barcode");
+      document.getElementById("barcode-number")?.focus();
       return;
     }
+    setTypedError(null);
     void lookup(barcode);
   }
 
@@ -182,7 +186,7 @@ export function BarcodeScanForm({
       });
       const result = await createNutritionLogsBulkAction({ clientId, date, mealType, logs });
       if (result.success) {
-        toast.success(`Logged ${logs.length} item${logs.length !== 1 ? "s" : ""}`);
+        toast.success(`Logged ${pluralize(logs.length, "item")}`);
         onSaved();
       } else {
         toast.error(result.error ?? "Failed to log meal");
@@ -198,22 +202,26 @@ export function BarcodeScanForm({
         <div className="space-y-2">
           <BarcodeCamera onDetected={handleDetected} onFailure={handleCameraFailure} />
           <div className="flex items-center justify-between">
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="xs"
               onClick={() => setPhase("typing")}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              className="px-0 font-semibold"
             >
-              <Keyboard className="h-3.5 w-3.5" />
+              <Keyboard className="size-3.5" />
               Type the number instead
-            </button>
+            </Button>
             {items.length > 0 && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => setPhase("review")}
-                className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="font-semibold text-muted-foreground"
               >
                 Done scanning
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -221,15 +229,20 @@ export function BarcodeScanForm({
 
       {phase === "typing" && (
         <form onSubmit={handleTypedSubmit} className="space-y-2 rounded-lg p-3 ring-1 ring-border/50">
-          {cameraNote && <p className="text-xs text-muted-foreground">{cameraNote}</p>}
-          <Label htmlFor="barcode-number" className="text-xs text-muted-foreground">
+          {cameraNote && <p className="text-caption">{cameraNote}</p>}
+          <Label htmlFor="barcode-number" className="text-caption">
             Barcode number
           </Label>
           <div className="flex items-center gap-2">
             <Input
               id="barcode-number"
               value={typedCode}
-              onChange={(e) => setTypedCode(e.target.value)}
+              onChange={(e) => {
+                setTypedCode(e.target.value);
+                if (typedError) setTypedError(null);
+              }}
+              aria-invalid={typedError ? true : undefined}
+              aria-describedby={typedError ? "barcode-number-error" : undefined}
               inputMode="numeric"
               autoComplete="off"
               placeholder="e.g. 5000159407236"
@@ -241,25 +254,34 @@ export function BarcodeScanForm({
               Look up
             </Button>
           </div>
+          {typedError && (
+            <p id="barcode-number-error" role="alert" className="text-caption text-danger-foreground">
+              {typedError}
+            </p>
+          )}
           <div className="flex items-center justify-between">
             {!cameraNote && (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 onClick={() => setPhase("camera")}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                className="px-0 font-semibold"
               >
-                <Camera className="h-3.5 w-3.5" />
+                <Camera className="size-3.5" />
                 Use the camera
-              </button>
+              </Button>
             )}
             {items.length > 0 && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => setPhase("review")}
-                className="ml-auto text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="ml-auto font-semibold text-muted-foreground"
               >
                 Back to items
-              </button>
+              </Button>
             )}
           </div>
         </form>
@@ -267,20 +289,20 @@ export function BarcodeScanForm({
 
       {phase === "looking" && (
         <div className="flex h-28 flex-col items-center justify-center gap-2 rounded-lg ring-1 ring-border/50 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          <span className="text-xs">Looking up {lookingUp}…</span>
+          <Loader2 className="size-5 animate-spin" />
+          <span className="text-caption">Looking up {lookingUp}…</span>
         </div>
       )}
 
       {phase === "review" && notFound && (
         <div className="space-y-3 rounded-lg p-3 ring-1 ring-border/50">
           <div className="flex items-start gap-2">
-            <PackageSearch className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <PackageSearch className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="space-y-0.5">
-              <p className="text-sm font-semibold">
+              <p className="text-label">
                 {notFound.name ? `No nutrition info for ${notFound.name}` : "We couldn't find this product"}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption">
                 Barcode {notFound.barcode}. Some local and store brands aren&apos;t in the database yet.
               </p>
             </div>
@@ -290,7 +312,7 @@ export function BarcodeScanForm({
               Enter manually
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={onUsePhoto}>
-              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              <Sparkles className="mr-1.5 size-3.5" />
               Use AI photo
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={scanAnother}>
@@ -316,15 +338,17 @@ export function BarcodeScanForm({
       )}
 
       {phase === "review" && (
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="xs"
           onClick={scanAnother}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+          className="px-0 font-semibold"
         >
-          <ScanBarcode className="h-3.5 w-3.5" />
+          <ScanBarcode className="size-3.5" />
           {items.length > 0 ? "Scan another item" : "Scan a product"}
-        </button>
+        </Button>
       )}
 
       <DialogFooter className="mt-2">
@@ -332,8 +356,8 @@ export function BarcodeScanForm({
           Cancel
         </Button>
         <Button type="button" onClick={handleSave} disabled={busy || items.length === 0 || !allValid}>
-          {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save {items.length} Item{items.length !== 1 ? "s" : ""}
+          {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Save {pluralize(items.length, "item")}
         </Button>
       </DialogFooter>
     </div>
@@ -376,28 +400,30 @@ function ScannedItemCard({
       <div className="flex items-start gap-3">
         {food.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={food.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-md bg-muted object-contain" />
+          <img src={food.imageUrl} alt="" className="size-12 shrink-0 rounded-md bg-muted object-contain" />
         ) : (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-muted">
-            <ScanBarcode className="h-5 w-5 text-muted-foreground" />
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+            <ScanBarcode className="size-5 text-muted-foreground" />
           </div>
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{food.name}</p>
-          {food.brand && <p className="truncate text-xs text-muted-foreground">{food.brand}</p>}
-          <p className="text-[11px] text-muted-foreground">
+          {food.brand && <p className="truncate text-caption">{food.brand}</p>}
+          <p className="text-caption">
             From the label · {food.source === "usda" ? "USDA" : "Open Food Facts"}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onRemove}
           disabled={disabled}
           aria-label={`Remove ${food.name}`}
-          className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
+          className="text-muted-foreground hover:text-destructive"
         >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+          <Trash2 className="size-3.5" />
+        </Button>
       </div>
 
       <div className="space-y-1.5">
@@ -429,12 +455,12 @@ function ScannedItemCard({
             aria-invalid={quantity === null}
             className="h-9 w-24 max-sm:h-10"
           />
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption">
             {item.mode === "amount" ? food.unit : item.mode === "package" ? "package(s)" : "serving(s)"}
             {amount !== null && item.mode !== "amount" && ` · ${formatNumber(amount)} ${food.unit}`}
           </span>
         </div>
-        <p className="text-[11px] text-muted-foreground">{basisHint}</p>
+        <p className="text-caption text-muted-foreground">{basisHint}</p>
       </div>
 
       {macros ? (
@@ -457,7 +483,7 @@ function MacroCell({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-sm font-semibold tabular-nums">{value}</p>
-      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="text-caption text-muted-foreground">{label}</p>
     </div>
   );
 }

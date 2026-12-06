@@ -11,6 +11,8 @@ import { retryStuckOfferPurchases } from "@/lib/services/offer-purchase.service"
  * longer be signaled to Stripe via a retry. This sweep finds any
  * ProgramPurchase left PENDING or FAILED past a grace period and retries
  * fulfillment — safe to run repeatedly, since fulfillment is idempotent.
+ * Retries are capped: a purchase still failing hours later is parked as
+ * FULFILLMENT_FAILED (terminal) and logged for manual follow-up.
  *
  * Also sweeps trainer-payments (Stripe Connect) OfferPurchases: paid but
  * unfulfilled ones are fulfilled again, and stale PENDING ones are

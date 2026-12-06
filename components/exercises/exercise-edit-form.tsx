@@ -16,6 +16,13 @@ import { CheckCircle2, Loader2, Play, Trash2, X, Plus, ClipboardCheck } from "lu
 import { ExerciseVideoPlayer } from "@/components/exercises/exercise-video-player";
 import { MuscleGroupChips } from "@/components/exercises/muscle-group-chips";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+
+const STATUS_ITEMS: Record<string, string> = {
+  true: "Active — visible to AI",
+  false: "Inactive — hidden from AI",
+};
 
 interface MediaItem {
   id: string;
@@ -44,9 +51,11 @@ interface Exercise {
 
 interface Props {
   exercise: Exercise;
+  /** Where to land after saving. The admin edit page passes /admin/exercises so admins stay in /admin. */
+  returnHref?: string;
 }
 
-export function ExerciseEditForm({ exercise }: Props) {
+export function ExerciseEditForm({ exercise, returnHref }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -70,12 +79,45 @@ export function ExerciseEditForm({ exercise }: Props) {
   const [videoUrl, setVideoUrl] = useState(exercise.videoUrl ?? "");
   const [imageUrl, setImageUrl] = useState(exercise.imageUrl ?? "");
   const [mediaItems, setMediaItems] = useState<MediaItem[]>(exercise.media);
+  const [pendingMediaDelete, setPendingMediaDelete] = useState<MediaItem | null>(null);
+  const [deletingMedia, setDeletingMedia] = useState(false);
+  const [errors, setErrors] = useState<{ regions?: string; difficulty?: string }>({});
+  const regionGroupRef = useRef<HTMLDivElement>(null);
+  const difficultyTriggerRef = useRef<HTMLButtonElement>(null);
+  const difficultyItems: Record<string, string> = Object.fromEntries(
+    DIFFICULTY_LEVELS.map((d) => [d.value, d.label])
+  );
+
+  async function confirmMediaDelete() {
+    if (!pendingMediaDelete) return;
+    setDeletingMedia(true);
+    try {
+      const result = await deleteExerciseMediaAction(exercise.id, pendingMediaDelete.id);
+      if (result.success) {
+        setMediaItems((prev) => prev.filter((m) => m.id !== pendingMediaDelete.id));
+        toast.success("Media removed");
+        setPendingMediaDelete(null);
+      } else {
+        toast.error(result.error);
+      }
+    } finally {
+      setDeletingMedia(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (selectedRegions.length === 0) {
-      toast.error("Please select at least one body region");
+    const nextErrors: { regions?: string; difficulty?: string } = {};
+    if (selectedRegions.length === 0) nextErrors.regions = "Select at least one body region";
+    if (!difficultyLevel) nextErrors.difficulty = "Select a difficulty level";
+    setErrors(nextErrors);
+    if (nextErrors.regions) {
+      regionGroupRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      return;
+    }
+    if (nextErrors.difficulty) {
+      difficultyTriggerRef.current?.focus();
       return;
     }
 
@@ -102,8 +144,8 @@ export function ExerciseEditForm({ exercise }: Props) {
     setLoading(false);
 
     if (result.success) {
-      toast.success("Exercise updated successfully");
-      router.push(`/exercises/${exercise.id}`);
+      toast.success("Exercise updated");
+      router.push(returnHref ?? `/exercises/${exercise.id}`);
       router.refresh();
     } else {
       toast.error(result.error);
@@ -112,6 +154,7 @@ export function ExerciseEditForm({ exercise }: Props) {
 
 
   function toggleRegion(value: string) {
+    setErrors((prev) => ({ ...prev, regions: undefined }));
     setSelectedRegions((prev) =>
       prev.includes(value) ? prev.filter((r) => r !== value) : [...prev, value]
     );
@@ -132,7 +175,7 @@ export function ExerciseEditForm({ exercise }: Props) {
       <SectionCard title={`Edit: ${exercise.name}`} contentClassName="flex flex-col gap-6">
           {/* Name */}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="name">Exercise Name *</Label>
+            <Label htmlFor="name">Exercise name *</Label>
             <Input
               id="name"
               required
@@ -144,14 +187,20 @@ export function ExerciseEditForm({ exercise }: Props) {
           {/* Body Region — multi-select chips */}
           <div className="flex flex-col gap-2">
             <Label>
-              Body Region *
+              Body region *
               {selectedRegions.length > 0 && (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {selectedRegions.length} selected
                 </span>
               )}
             </Label>
-            <div className="flex flex-wrap gap-2">
+            <div
+              ref={regionGroupRef}
+              role="group"
+              aria-label="Body region"
+              aria-describedby={errors.regions ? "exercise-regions-error" : undefined}
+              className="flex flex-wrap gap-2"
+            >
               {BODY_REGIONS.map((r) => {
                 const selected = selectedRegions.includes(r.value);
                 return (
@@ -166,12 +215,17 @@ export function ExerciseEditForm({ exercise }: Props) {
                         : "bg-background text-muted-foreground border-border hover:border-primary/60 hover:text-foreground"
                     )}
                   >
-                    {selected && <CheckCircle2 className="h-3.5 w-3.5" />}
+                    {selected && <CheckCircle2 className="size-3.5" />}
                     {r.label}
                   </button>
                 );
               })}
             </div>
+            {errors.regions && (
+              <p id="exercise-regions-error" role="alert" className="text-caption text-danger-foreground">
+                {errors.regions}
+              </p>
+            )}
           </div>
 
           <MuscleGroupChips value={muscleGroups} onChange={setMuscleGroups} />
@@ -192,30 +246,45 @@ export function ExerciseEditForm({ exercise }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="difficultyLevel">Difficulty *</Label>
-              <select
-                id="difficultyLevel"
-                required
-                value={difficultyLevel}
-                onChange={(e) => setDifficultyLevel(e.target.value)}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-1.5 text-base sm:h-9 sm:text-sm"
+              <Select
+                items={difficultyItems}
+                value={difficultyLevel || null}
+                onValueChange={(v) => {
+                  setDifficultyLevel(v ?? "");
+                  setErrors((prev) => ({ ...prev, difficulty: undefined }));
+                }}
               >
-                <option value="">Select difficulty</option>
-                {DIFFICULTY_LEVELS.map((d) => (
-                  <option key={d.value} value={d.value}>{d.label}</option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id="difficultyLevel"
+                  ref={difficultyTriggerRef}
+                  aria-invalid={!!errors.difficulty}
+                  aria-describedby={errors.difficulty ? "difficultyLevel-error" : undefined}
+                >
+                  <SelectValue placeholder="Select difficulty" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DIFFICULTY_LEVELS.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.difficulty && (
+                <p id="difficultyLevel-error" role="alert" className="text-caption text-danger-foreground">
+                  {errors.difficulty}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="isActive">Status</Label>
-              <select
-                id="isActive"
-                value={isActive}
-                onChange={(e) => setIsActive(e.target.value)}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-1.5 text-base sm:h-9 sm:text-sm"
-              >
-                <option value="true">Active — visible to AI</option>
-                <option value="false">Inactive — hidden from AI</option>
-              </select>
+              <Select items={STATUS_ITEMS} value={isActive} onValueChange={(v) => setIsActive(v ?? "true")}>
+                <SelectTrigger id="isActive">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="true">{STATUS_ITEMS.true}</SelectItem>
+                  <SelectItem value="false">{STATUS_ITEMS.false}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -229,7 +298,7 @@ export function ExerciseEditForm({ exercise }: Props) {
             />
             <div className="space-y-1">
               <Label htmlFor="isAssessment" className="flex items-center gap-1.5 font-medium">
-                <ClipboardCheck className="h-3.5 w-3.5 text-info" />
+                <ClipboardCheck className="size-3.5 text-info" />
                 Assessment exercise
               </Label>
               <p className="text-xs text-muted-foreground">
@@ -242,7 +311,7 @@ export function ExerciseEditForm({ exercise }: Props) {
 
           {/* Equipment */}
           <div className="flex flex-col gap-3">
-            <Label>Equipment Required</Label>
+            <Label>Equipment required</Label>
 
             {/* The equipment catalogue; an exercise lists what it needs (empty = bodyweight). */}
             <EquipmentPicker
@@ -270,7 +339,7 @@ export function ExerciseEditForm({ exercise }: Props) {
                 onClick={addCustomEquipment}
                 className="h-8 gap-1 shrink-0"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="size-3.5" />
                 Add
               </Button>
             </div>
@@ -303,9 +372,9 @@ export function ExerciseEditForm({ exercise }: Props) {
           {/* ── VIDEO ── */}
           <div className="space-y-4 rounded-lg border border-border p-4">
             <div>
-              <h3 className="font-semibold text-foreground">Video Demo</h3>
+              <h3 className="font-semibold text-foreground">Video demo</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Paste a YouTube link — it plays inline in the client&apos;s plan. The <span className="font-medium text-info">YouTube thumbnail auto-becomes the exercise image</span> if no photo is set.
+                Paste a YouTube link — it plays inline in the client&apos;s plan. The <span className="font-medium text-primary">YouTube thumbnail auto-becomes the exercise image</span> if no photo is set.
               </p>
             </div>
 
@@ -323,7 +392,7 @@ export function ExerciseEditForm({ exercise }: Props) {
             {/* Live YouTube preview */}
             {videoUrl && (
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Live Preview</p>
+                <p className="text-xs font-medium text-muted-foreground">Live preview</p>
                 <ExerciseVideoPlayer
                   videoUrl={videoUrl}
                   mediaItems={[]}
@@ -335,11 +404,11 @@ export function ExerciseEditForm({ exercise }: Props) {
             {/* Uploaded video indicator */}
             {videoUrl && !videoUrl.includes("youtube") && !videoUrl.includes("youtu.be") && (
               <div className="flex items-center gap-2 rounded-md bg-success-soft border border-success-border px-3 py-2">
-                <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+                <CheckCircle2 className="size-4 text-success shrink-0" />
                 <span className="text-xs text-success-foreground truncate flex-1">{videoUrl}</span>
-                <button type="button" onClick={() => setVideoUrl("")} aria-label="Clear video URL">
-                  <X className="h-3.5 w-3.5 text-success" />
-                </button>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setVideoUrl("")} aria-label="Clear video URL">
+                  <X className="size-3.5 text-success" />
+                </Button>
               </div>
             )}
           </div>
@@ -347,7 +416,7 @@ export function ExerciseEditForm({ exercise }: Props) {
           {/* ── IMAGE ── */}
           <div className="space-y-4 rounded-lg border border-border p-4">
             <div>
-              <h3 className="font-semibold text-foreground">Exercise Image</h3>
+              <h3 className="font-semibold text-foreground">Exercise image</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Shown as a thumbnail on exercise cards and in the PDF handout
               </p>
@@ -373,19 +442,22 @@ export function ExerciseEditForm({ exercise }: Props) {
                   <img
                     src={imageUrl}
                     alt="Exercise preview"
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).style.display = "none";
                     }}
                   />
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label="Clear image"
                   onClick={() => setImageUrl("")}
-                  className="absolute right-2 top-2 rounded-full bg-surface p-1 shadow-sm ring-1 ring-border"
+                  className="absolute right-2 top-2 rounded-full"
                 >
-                  <X className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
+                  <X className="size-3.5 text-muted-foreground" />
+                </Button>
               </div>
             )}
 
@@ -394,7 +466,7 @@ export function ExerciseEditForm({ exercise }: Props) {
           {/* ── ADDITIONAL MEDIA GALLERY ── */}
           <div className="space-y-4 rounded-lg border border-border p-4">
             <div>
-              <h3 className="font-semibold text-foreground">Additional Media</h3>
+              <h3 className="font-semibold text-foreground">Additional media</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Add multiple photos and videos — shown in a gallery on the exercise detail page
               </p>
@@ -415,25 +487,18 @@ export function ExerciseEditForm({ exercise }: Props) {
                       />
                     ) : (
                       <div className="flex h-28 items-center justify-center bg-muted-foreground/10">
-                        <Play className="h-8 w-8 text-white" />
+                        <Play className="size-8 text-white" />
                       </div>
                     )}
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/50 px-2 py-1">
                       <span className="text-xs text-white capitalize">{item.mediaType}</span>
                       <button
                         type="button"
-                        onClick={async () => {
-                          const result = await deleteExerciseMediaAction(exercise.id, item.id);
-                          if (result.success) {
-                            setMediaItems((prev) => prev.filter((m) => m.id !== item.id));
-                            toast.success("Media removed");
-                          } else {
-                            toast.error(result.error);
-                          }
-                        }}
+                        aria-label="Remove media"
+                        onClick={() => setPendingMediaDelete(item)}
                         className="rounded p-0.5 text-white hover:bg-danger/80"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="size-3.5" />
                       </button>
                     </div>
                   </div>
@@ -441,7 +506,7 @@ export function ExerciseEditForm({ exercise }: Props) {
               </div>
             )}
 
-            <p className="text-sm text-muted-foreground">File upload is temporarily unavailable. Use the URL fields above to add media.</p>
+            <p className="text-sm text-muted-foreground">To add media, paste a video or image URL in the fields above.</p>
           </div>
 
           {/* Actions */}
@@ -450,12 +515,24 @@ export function ExerciseEditForm({ exercise }: Props) {
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Changes
+              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Save changes
             </Button>
           </div>
 
       </SectionCard>
+
+      <ConfirmDialog
+        open={!!pendingMediaDelete}
+        onOpenChange={(open) => !open && setPendingMediaDelete(null)}
+        title={`Remove this ${pendingMediaDelete?.mediaType === "image" ? "photo" : "video"}?`}
+        description="It comes off the exercise's gallery. This cannot be undone."
+        confirmLabel="Remove"
+        pendingLabel="Removing..."
+        pending={deletingMedia}
+        variant="destructive"
+        onConfirm={confirmMediaDelete}
+      />
     </form>
   );
 }

@@ -50,6 +50,7 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [value, setValue] = useState(String(assessment.value));
   const [notes, setNotes] = useState(assessment.notes ?? "");
+  const [missingValue, setMissingValue] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const range = assessmentValueRange(assessment.assessmentType);
@@ -59,17 +60,20 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
   function openEdit() {
     setValue(String(assessment.value));
     setNotes(assessment.notes ?? "");
+    setMissingValue(false);
     setEditOpen(true);
   }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    const fieldId = `assessment-value-${assessment.id}`;
     if (parsedValue === null) {
-      toast.error("Please enter a value");
+      setMissingValue(true);
+      document.getElementById(fieldId)?.focus();
       return;
     }
     if (valueError) {
-      toast.error(valueError);
+      document.getElementById(fieldId)?.focus();
       return;
     }
     startTransition(async () => {
@@ -81,7 +85,7 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
         setEditOpen(false);
         router.refresh();
       } else {
-        toast.error(result.error ?? "Failed to update assessment");
+        toast.error(result.error ?? "Couldn't update the assessment");
       }
     });
   }
@@ -93,7 +97,7 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
         toast.success("Assessment deleted");
         router.refresh();
       } else {
-        toast.error(result.error ?? "Failed to delete assessment");
+        toast.error(result.error ?? "Couldn't delete the assessment");
       }
     });
   }
@@ -128,7 +132,7 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-md">
-          <form onSubmit={handleSave}>
+          <form onSubmit={handleSave} noValidate>
             <DialogHeader>
               <DialogTitle>Edit {assessment.typeLabel.toLowerCase()}</DialogTitle>
               <DialogDescription>Correct the measurement or its notes. The type can&rsquo;t change.</DialogDescription>
@@ -138,7 +142,7 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
                 label={`Value${assessment.unit ? ` (${assessment.unit})` : ""}`}
                 htmlFor={`assessment-value-${assessment.id}`}
                 required
-                error={valueError ?? undefined}
+                error={(missingValue ? "Enter a value" : valueError) ?? undefined}
                 hint={range.max !== null ? `${range.min} to ${range.max}` : undefined}
               >
                 <Input
@@ -148,9 +152,12 @@ export function AssessmentRowActions({ assessment }: AssessmentRowActionsProps) 
                   min={range.min}
                   max={range.max ?? undefined}
                   value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                  aria-invalid={valueError ? true : undefined}
-                  required
+                  onChange={(e) => {
+                    setValue(e.target.value);
+                    setMissingValue(false);
+                  }}
+                  aria-invalid={missingValue || valueError ? true : undefined}
+                  aria-describedby={missingValue || valueError ? `assessment-value-${assessment.id}-error` : undefined}
                   autoFocus
                 />
               </FormField>

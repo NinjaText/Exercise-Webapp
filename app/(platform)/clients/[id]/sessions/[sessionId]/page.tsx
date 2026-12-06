@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 
 import { prisma } from "@/lib/prisma";
@@ -16,7 +16,7 @@ import { ClientNoteReply } from "@/components/sessions/client-note-reply";
 import { UniversalVideoPlayer } from "@/components/exercises/universal-video-player";
 import { formatDuration, getFeelingLabel, isVideoWorkout } from "@/lib/utils/follow-along";
 import { isSkippedSetLog, summarizeSetLogs } from "@/lib/utils/exercise-log-status";
-import { pluralize } from "@/lib/utils/formatting";
+import { formatBlockType, pluralize } from "@/lib/utils/formatting";
 
 // ---------- Types derived from the Prisma query ----------
 
@@ -164,7 +164,6 @@ export default async function SessionReviewPage({ params }: Props) {
   return (
     <PageShell>
       <PageHeader
-        back={{ label: "Back to sessions", href: `/clients/${id}/adherence` }}
         breadcrumb={[
           { label: "Clients", href: "/clients" },
           { label: clientName, href: `/clients/${id}` },
@@ -176,7 +175,7 @@ export default async function SessionReviewPage({ params }: Props) {
         meta={
           <>
             <span className="tabular-nums">
-              {format(toLocalCalendarDate(session.scheduledDate), "MMM d, yyyy")}
+              {formatDate(toLocalCalendarDate(session.scheduledDate))}
             </span>
             <StatusBadge status={session.status} />
             {session.overallRPE != null && (
@@ -199,33 +198,34 @@ export default async function SessionReviewPage({ params }: Props) {
 
       {isVideo ? (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard size="compact" label="Felt" value={feelingLabel ?? "—"} icon={Smile} role="info" />
+          <StatCard size="compact" label="Felt" value={feelingLabel ?? "—"} icon={Smile} role="brand" />
           <StatCard
             size="compact"
             label="Watched"
             value={formatDuration(session.watchedSeconds) ?? "—"}
             icon={PlayCircle}
-            role="success"
+            role="brand"
           />
           <StatCard
             size="compact"
             label="Video length"
             value={formatDuration(session.workout.videoDurationSec) ?? "—"}
             icon={Clock}
+            role="brand"
           />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <StatCard size="compact" label="Exercises done" value={`${exercisesDone}/${totalExercises}`} icon={Dumbbell} />
-          <StatCard size="compact" label="Sets logged" value={setsLogged} icon={ListChecks} role="success" />
+          <StatCard size="compact" label="Exercises done" value={`${exercisesDone}/${totalExercises}`} icon={Dumbbell} role="brand" />
+          <StatCard size="compact" label="Sets logged" value={setsLogged} icon={ListChecks} role="brand" />
           <StatCard
             size="compact"
             label="Couldn't complete"
             value={couldntComplete}
             icon={TriangleAlert}
-            role={couldntComplete > 0 ? "warning" : "neutral"}
+            role={couldntComplete > 0 ? "warning" : "brand"}
           />
-          <StatCard size="compact" label="Overall RPE" value={session.overallRPE ?? "—"} icon={Gauge} />
+          <StatCard size="compact" label="Overall RPE" value={session.overallRPE ?? "—"} icon={Gauge} role="brand" />
         </div>
       )}
 
@@ -247,7 +247,7 @@ export default async function SessionReviewPage({ params }: Props) {
       {session.workout.blocks.map((block) => (
         <section key={block.id} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h2 className="min-w-0 break-words text-heading text-foreground">{block.name || block.type}</h2>
+            <h2 className="min-w-0 break-words text-heading text-foreground">{block.name || formatBlockType(block.type)}</h2>
             {isCircuitBlock(block.type) && (
               <span className="text-caption tabular-nums">· {pluralize(block.rounds ?? 1, "round")}</span>
             )}

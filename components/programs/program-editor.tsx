@@ -52,6 +52,7 @@ import {
   getProgramSchedulingType,
   type ProgramSchedulingTypeValue,
 } from "@/lib/utils/program-scheduling";
+import { pluralize } from "@/lib/utils/formatting";
 
 const BODY_AREA_SUGGESTIONS = ["Shoulder", "Elbow", "Wrist/Hand", "Chest", "Back", "Hip", "Knee", "Ankle/Foot", "Core"];
 const GOAL_SUGGESTIONS = ["Strength", "Mobility", "Endurance", "Weight Loss", "Rehab", "Power"];
@@ -228,6 +229,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
   // A program running for a client needs a start date to be scheduled — its
   // sessions are dated from it. A library program gets one when it's assigned.
   const hasClient = !!program?.clientId;
+  const [startDateError, setStartDateError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(() =>
     format(program?.startDate ? toLocalCalendarDate(program.startDate as Date | string) : new Date(), "yyyy-MM-dd")
   );
@@ -313,7 +315,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
     // land on the program.
     const merged = canonicalEquipmentList([...equipment, ...detected]);
     setEquipment(merged);
-    toast.success(`Equipment updated — ${merged.length} item${merged.length !== 1 ? "s" : ""} listed`);
+    toast.success(`Equipment updated — ${pluralize(merged.length, "item")} listed`);
   }
 
   // Days with no exercises (and no follow-along video) are legal — a rest day
@@ -333,7 +335,8 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
 
   async function saveProgram(data: CreateProgramInput) {
     if (needsStartDate && !startDate) {
-      toast.error("Pick a start date for this scheduled program");
+      setStartDateError("Pick a start date for this scheduled program");
+      document.getElementById("program-start-date")?.focus();
       return;
     }
     setSaving(true);
@@ -418,13 +421,12 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
 
   const heading = title ?? (program ? "Edit program" : "New program");
   const programName = watchedName?.trim();
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   // The bar's subtitle doubles as the live program summary, so there's no
   // separate stats panel to keep in sync.
   const summary = isOnDemand
-    ? `Resource · ${plural(workouts.length, "workout")} · ${plural(totalExercises, "exercise")}`
+    ? `Resource · ${pluralize(workouts.length, "workout")} · ${pluralize(totalExercises, "exercise")}`
     : scheduleSummary.durationWeeks > 0
-      ? `${plural(scheduleSummary.durationWeeks, "week")} · ${plural(scheduleSummary.daysPerWeek, "day")}/week · ${plural(totalExercises, "exercise")}`
+      ? `${pluralize(scheduleSummary.durationWeeks, "week")} · ${pluralize(scheduleSummary.daysPerWeek, "day")}/week · ${pluralize(totalExercises, "exercise")}`
       : "No workouts yet";
   const categoryCount = bodyAreas.length + goals.length + activities.length + tags.length + selectedCollectionIds.length;
 
@@ -456,7 +458,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
             )}
             <div className="min-w-40 flex-1 sm:min-w-0">
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-heading text-foreground">{programName || heading}</h1>
+                <h1 className="truncate text-title text-foreground">{programName || heading}</h1>
                 {isDirty && (
                   <span
                     data-slot="unsaved-indicator"
@@ -618,11 +620,22 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
                       type="date"
                       required
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
+                      aria-invalid={!!startDateError}
+                      aria-describedby={startDateError ? "program-start-date-error" : undefined}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        setStartDateError(null);
+                      }}
                     />
-                    <p className="text-caption text-muted-foreground">
-                      The client&apos;s sessions are dated from this day.
-                    </p>
+                    {startDateError ? (
+                      <p id="program-start-date-error" role="alert" className="text-caption text-danger-foreground">
+                        {startDateError}
+                      </p>
+                    ) : (
+                      <p className="text-caption text-muted-foreground">
+                        The client&apos;s sessions are dated from this day.
+                      </p>
+                    )}
                   </div>
                 )}
                 {!isOnDemand && !hasClient && (
@@ -763,7 +776,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
       <ConfirmDialog
         open={!!emptyDaysPrompt}
         onOpenChange={(open) => !open && setEmptyDaysPrompt(null)}
-        title={`${emptyDayCount} ${emptyDayCount === 1 ? "day has" : "days have"} no exercises`}
+        title={`${pluralize(emptyDayCount, "day has", "days have")} no exercises`}
         description={
           emptyDayCount === 1
             ? "One day in this program has no exercises. Save it as an empty day, or go back and add exercises or remove it."

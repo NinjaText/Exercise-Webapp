@@ -66,7 +66,7 @@ export function YouTubeVideoSearch({ onSelect }: Props) {
           }}
         />
         <Button type="button" size="sm" className="h-8 text-xs shrink-0" disabled={loading} onClick={runSearch}>
-          <Search className="h-3.5 w-3.5 mr-1" />
+          <Search className="size-3.5 mr-1" />
           {loading ? "Searching..." : "Search"}
         </Button>
       </div>
@@ -87,14 +87,14 @@ export function YouTubeVideoSearch({ onSelect }: Props) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={v.thumbnailUrl} alt={v.title} className="w-full aspect-video object-cover" />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/40">
-                    <Play className="h-5 w-5 text-white opacity-0 transition-opacity group-hover:opacity-100" />
+                    <Play className="size-5 text-white opacity-0 transition-opacity group-hover:opacity-100" />
                   </span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => onSelect(v)}
-                className="text-[11px] font-medium px-1.5 py-1 line-clamp-2 text-left hover:bg-muted/60 transition-colors"
+                className="text-caption font-medium text-foreground px-1.5 py-1 line-clamp-2 text-left hover:bg-muted/60 transition-colors"
               >
                 {v.title}
               </button>
@@ -108,7 +108,7 @@ export function YouTubeVideoSearch({ onSelect }: Props) {
           <div className="flex items-center justify-between px-4 py-3 border-b">
             <p className="font-semibold text-sm truncate pr-4">{preview?.title}</p>
             <button onClick={() => setPreview(null)} className="shrink-0 rounded-md p-1 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-              <X className="h-4 w-4" />
+              <X className="size-4" />
             </button>
           </div>
           <div className="w-full bg-black">

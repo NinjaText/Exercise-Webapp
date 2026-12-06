@@ -101,7 +101,7 @@ export function SetEditor({ sets, activityType = "STRENGTH", onChange }: Props) 
               <div className="col-span-2 flex items-center justify-between sm:contents">
                 <span className="text-label text-foreground sm:hidden">Set {si + 1}</span>
                 <Button variant="ghost" size="icon" className={DELETE_BUTTON} onClick={() => removeSet(si)} disabled={sets.length <= 1} aria-label={`Remove set ${si + 1}`}>
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 className="size-3" />
                 </Button>
               </div>
               <Field label="Distance">
@@ -165,7 +165,7 @@ export function SetEditor({ sets, activityType = "STRENGTH", onChange }: Props) 
           ))}
         </div>
         <Button variant="ghost" size="sm" onClick={addSet} className={ADD_BUTTON}>
-          <Plus className="mr-1 h-3 w-3" /> Add set
+          <Plus className="mr-1 size-3" /> Add set
         </Button>
       </div>
     );
@@ -214,7 +214,7 @@ export function SetEditor({ sets, activityType = "STRENGTH", onChange }: Props) 
                 disabled={sets.length <= 1}
                 aria-label={`Remove set ${si + 1}`}
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="size-3" />
               </Button>
             </div>
             <Field label="Reps">
@@ -302,7 +302,7 @@ export function SetEditor({ sets, activityType = "STRENGTH", onChange }: Props) 
         ))}
       </div>
       <Button variant="ghost" size="sm" onClick={addSet} className={ADD_BUTTON}>
-        <Plus className="mr-1 h-3 w-3" /> Add set
+        <Plus className="mr-1 size-3" /> Add set
       </Button>
     </div>
   );
@@ -344,7 +344,7 @@ function IntervalSetEditor({ sets, onChange }: { sets: ExerciseSetInput[]; onCha
     <div className="space-y-1.5">
       {sets.map((set, si) => (
         <div key={si} className="flex flex-wrap items-center gap-2 rounded-md border p-2 sm:flex-nowrap">
-          <span className="text-[10px] font-semibold uppercase text-muted-foreground w-16 shrink-0">
+          <span className="text-caption font-semibold uppercase text-muted-foreground w-16 shrink-0">
             {SEGMENT_LABEL[set.setType] ?? set.setType}
           </span>
           {set.setType === "WORK" && (
@@ -388,22 +388,22 @@ function IntervalSetEditor({ sets, onChange }: { sets: ExerciseSetInput[]; onCha
             />
           )}
           <Button variant="ghost" size="icon" className="ml-auto size-9 text-muted-foreground hover:text-destructive sm:size-7" onClick={() => removeSegment(si)} aria-label="Remove segment">
-            <Trash2 className="h-3 w-3" />
+            <Trash2 className="size-3" />
           </Button>
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => addSegment("WARMUP")} className={ADD_BUTTON}>
-          <Plus className="mr-1 h-3 w-3" /> Warm-up
+          <Plus className="mr-1 size-3" /> Warm-up
         </Button>
         <Button variant="outline" size="sm" onClick={() => addSegment("WORK")} className={ADD_BUTTON}>
-          <Plus className="mr-1 h-3 w-3" /> Work interval
+          <Plus className="mr-1 size-3" /> Work interval
         </Button>
         <Button variant="outline" size="sm" onClick={() => addSegment("RECOVERY")} className={ADD_BUTTON}>
-          <Plus className="mr-1 h-3 w-3" /> Recovery
+          <Plus className="mr-1 size-3" /> Recovery
         </Button>
         <Button variant="outline" size="sm" onClick={() => addSegment("COOLDOWN")} className={ADD_BUTTON}>
-          <Plus className="mr-1 h-3 w-3" /> Cool-down
+          <Plus className="mr-1 size-3" /> Cool-down
         </Button>
       </div>
     </div>

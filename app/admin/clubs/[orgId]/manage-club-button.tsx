@@ -16,7 +16,7 @@ export function ManageClubButton({ clerkOrgId, compact = false }: { clerkOrgId: 
       try {
         res = await enterClubAction(clerkOrgId);
       } catch {
-        setError("Couldn't open the club. Please try again.");
+        setError("Couldn't open the club. Try again.");
         return;
       }
       if (!res.ok) {

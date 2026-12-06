@@ -15,6 +15,8 @@ import { prisma } from '@/lib/prisma'
 import {
   markPastDueSessionsMissed,
   MISSED_SESSION_GRACE_HOURS,
+  STALE_IN_PROGRESS_HOURS,
+  getClientCalendarSessions,
   getClientPastSessions,
   computeAdherenceStats,
   computeScheduleVariance,
@@ -35,6 +37,9 @@ describe('markPastDueSessionsMissed', () => {
   const expectedCutoff = new Date(
     now.getTime() - MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
   )
+  const expectedStaleStart = new Date(
+    now.getTime() - STALE_IN_PROGRESS_HOURS * 60 * 60 * 1000
+  )
 
   it('flips overdue SCHEDULED sessions and stale IN_PROGRESS sessions of scheduled programs to MISSED', async () => {
     mockFindMany.mockResolvedValue([{ id: 's1' }, { id: 's2' }, { id: 's3' }] as never)
@@ -46,10 +51,10 @@ describe('markPastDueSessionsMissed', () => {
       where: {
         scheduledDate: { lt: expectedCutoff },
         OR: [
-          { status: 'SCHEDULED' },
+          { status: 'SCHEDULED', workout: { program: { status: { not: 'ARCHIVED' } } } },
           {
             status: 'IN_PROGRESS',
-            OR: [{ startedAt: null }, { startedAt: { lt: expectedCutoff } }],
+            OR: [{ startedAt: null }, { startedAt: { lt: expectedStaleStart } }],
             workout: {
               program: {
                 OR: [{ schedulingType: 'SCHEDULED' }, { schedulingType: null }, { schedulingType: { isSet: false } }],
@@ -79,6 +84,18 @@ describe('markPastDueSessionsMissed', () => {
     expect(now.getTime() - cutoff.getTime()).toBe(
       MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
     )
+  })
+
+  it("never marks a session missed before its calendar day has ended in every timezone", async () => {
+    mockFindMany.mockResolvedValue([] as never)
+    // Dec 4 is stored as 2026-12-04T00:00Z. At 5 pm Pacific on Dec 4 (Dec 5 01:00Z)
+    // — and even at 11:59 pm in UTC-12 (Dec 5 11:59Z) — it must still be open.
+    for (const at of ['2026-12-05T01:00:00.000Z', '2026-12-05T11:59:00.000Z']) {
+      await markPastDueSessionsMissed(new Date(at))
+      const { where } = mockFindMany.mock.calls.at(-1)![0] as { where: { scheduledDate: { lt: Date } } }
+      const scheduled = new Date('2026-12-04T00:00:00.000Z')
+      expect(scheduled < where.scheduledDate.lt).toBe(false)
+    }
   })
 
   it('returns a zero count and writes nothing when nothing is overdue', async () => {
@@ -180,6 +197,16 @@ describe('computeAdherenceStats', () => {
 })
 
 describe('computeScheduleVariance', () => {
+  it("judges the completion day on the client's clock when a timezone is given", () => {
+    const scheduledDate = new Date('2026-12-04T00:00:00.000Z')
+    // 8 pm Dec 4 in New York is Dec 5 01:00Z — on time, not DELAYED.
+    expect(computeScheduleVariance(scheduledDate, new Date('2026-12-05T01:00:00.000Z'), 'America/New_York')).toBe('ON_TIME')
+    // 2 am Dec 4 in Karachi is Dec 3 21:00Z — on time, not EARLY.
+    expect(computeScheduleVariance(scheduledDate, new Date('2026-12-03T21:00:00.000Z'), 'Asia/Karachi')).toBe('ON_TIME')
+    // Without a zone it falls back to the UTC day.
+    expect(computeScheduleVariance(scheduledDate, new Date('2026-12-05T01:00:00.000Z'))).toBe('DELAYED')
+  })
+
   it('classifies same UTC calendar day as ON_TIME regardless of time of day', () => {
     const scheduledDate = new Date('2026-08-20T00:00:00.000Z')
     const completedAt = new Date('2026-08-20T23:59:59.000Z')
@@ -208,6 +235,21 @@ describe('computeScheduleVariance', () => {
     const scheduledDate = new Date('2026-08-20T00:00:00.000Z')
     const completedAt = new Date('2026-08-25T10:00:00.000Z')
     expect(computeScheduleVariance(scheduledDate, completedAt)).toBe('DELAYED')
+  })
+})
+
+describe('getClientCalendarSessions', () => {
+  it("keeps an archived program's not-started sessions off the calendar", async () => {
+    mockFindMany.mockResolvedValue([] as never)
+    const window = { from: new Date('2026-12-01T00:00:00.000Z'), to: new Date('2026-12-31T00:00:00.000Z') }
+
+    await getClientCalendarSessions('client_1', window)
+
+    const { where } = mockFindMany.mock.calls.at(-1)![0] as { where: Record<string, unknown> }
+    expect(where).toMatchObject({
+      clientId: 'client_1',
+      OR: [{ status: { not: 'SCHEDULED' } }, { workout: { program: { status: { not: 'ARCHIVED' } } } }],
+    })
   })
 })
 

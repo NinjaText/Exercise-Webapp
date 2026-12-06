@@ -58,6 +58,7 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
   const [items, setItems] = useState<FoodItemDraft[]>([]);
   const [isEstimating, setIsEstimating] = useState(false);
   const [isSaving, startSaving] = useTransition();
+  const [itemsError, setItemsError] = useState<{ index: number; message: string } | null>(null);
 
   const busy = isEstimating || isSaving;
   const validItems = items.filter((i) => i.description.trim().length > 0);
@@ -72,7 +73,10 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
-    if (next) setItems(logs.map(toDraft));
+    if (next) {
+      setItems(logs.map(toDraft));
+      setItemsError(null);
+    }
   }
 
   function updateItem(index: number, field: EditableFoodField, value: string) {
@@ -81,10 +85,17 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
       next[index] = { ...next[index], [field]: value };
       return next;
     });
+    if (itemsError && field === "description" && value.trim()) setItemsError(null);
+  }
+
+  function showItemsError(index: number, message: string) {
+    setItemsError({ index, message });
+    document.getElementById(`edit-food-${index}`)?.focus();
   }
 
   function removeItem(index: number) {
     setItems((prev) => prev.filter((_, i) => i !== index));
+    setItemsError(null);
   }
 
   function addItem() {
@@ -93,7 +104,7 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
 
   async function handleEstimate() {
     if (validItems.length === 0) {
-      toast.error("Add at least one food item first");
+      showItemsError(0, "Enter at least one food item");
       return;
     }
 
@@ -136,13 +147,14 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
 
   function handleSave() {
     if (hasBlankedExistingItem) {
-      toast.error(
-        "Item name can't be empty — use the remove (trash) button to delete an item instead of clearing its name."
+      showItemsError(
+        items.findIndex((i) => i.id && i.description.trim().length === 0),
+        "Enter a name, or use the remove (trash) button to delete the item"
       );
       return;
     }
     if (validItems.length === 0) {
-      toast.error("A meal needs at least one item — delete it instead if you want to remove it entirely");
+      showItemsError(0, "Add at least one item, or delete the meal to remove it entirely");
       return;
     }
 
@@ -174,7 +186,7 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
         aria-label={`Edit ${MEAL_LABELS[mealType] ?? mealType}`}
         className="rounded-md p-1 text-muted-foreground hover:text-foreground"
       >
-        <Pencil className="h-3.5 w-3.5" />
+        <Pencil className="size-3.5" />
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
@@ -185,38 +197,55 @@ export function EditMealGroupDialog({ clientId, date, mealType, logs }: EditMeal
 
         <div className="mt-3 space-y-4">
           <div className="flex items-center justify-between">
-            <Label className="text-xs text-muted-foreground">Food items</Label>
-            <button
+            <Label className="text-caption">Food items</Label>
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={handleEstimate}
               disabled={busy || validItems.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+              className="font-semibold text-primary hover:bg-primary/10 hover:text-primary"
             >
-              {isEstimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {isEstimating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
               Re-estimate with AI
-            </button>
+            </Button>
           </div>
 
-          <FoodItemRowList items={items} onChange={updateItem} onRemove={removeItem} disabled={busy} />
+          <FoodItemRowList
+            items={items}
+            onChange={updateItem}
+            onRemove={removeItem}
+            disabled={busy}
+            idPrefix="edit-food"
+            invalidIndex={itemsError?.index ?? null}
+            errorId="edit-food-error"
+          />
+          {itemsError && (
+            <p id="edit-food-error" role="alert" className="-mt-2 text-caption text-danger-foreground">
+              {itemsError.message}
+            </p>
+          )}
 
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="xs"
             onClick={addItem}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+            className="px-0 font-semibold"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-3.5" />
             Add another item
-          </button>
+          </Button>
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
             Cancel
           </Button>
-          <Button type="button" onClick={handleSave} disabled={busy || validItems.length === 0}>
-            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save Changes
+          <Button type="button" onClick={handleSave} disabled={busy}>
+            {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Save changes
           </Button>
         </DialogFooter>
       </DialogContent>

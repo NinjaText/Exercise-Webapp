@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -484,15 +485,12 @@ export function ClubForm(props: Props) {
               ))}
             </ol>
           ) : (
-            <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-5">
-              <ListOrdered className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <p className="text-body text-muted-foreground">No starter programs yet. Add one below.</p>
-            </div>
+            <EmptyState size="compact" icon={ListOrdered} title="No starter programs yet" description="Add one below." />
           )}
           <ProgramPicker
             label="Add starter programs"
             placeholder="Add programs…"
-            emptyLabel="No scheduled Global Programs yet — publish one first"
+            emptyLabel="No scheduled global programs yet — publish one first"
             programs={globalPrograms}
             selected={values.starterProgramIds}
             onChange={(ids) => set("starterProgramIds", ids)}
@@ -526,15 +524,12 @@ export function ClubForm(props: Props) {
               ))}
             </ul>
           ) : (
-            <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-5">
-              <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <p className="text-body text-muted-foreground">No resources yet.</p>
-            </div>
+            <EmptyState size="compact" icon={Layers} title="No resources yet" />
           )}
           <ProgramPicker
             label="Add resources"
             placeholder="Add resources…"
-            emptyLabel="No on-demand Global Programs yet — publish one first"
+            emptyLabel="No on-demand global programs yet — publish one first"
             programs={resourcePrograms}
             selected={values.resourceProgramIds}
             onChange={(ids) => set("resourceProgramIds", ids)}

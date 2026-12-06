@@ -28,7 +28,11 @@ interface StatCardProps {
    */
   onClick?: () => void;
   className?: string;
-  /** Semantic color for the icon badge. Omit for neutral grey. */
+  /**
+   * Icon badge tone. Stat cards use ONE token colour (UI standard 13): every
+   * role renders the bronze brand tint except "warning" and "danger", which
+   * stay semantic so an attention count still reads as one.
+   */
   role?: StatusRole;
   /**
    * "compact" lays the icon, label and value out on one row, uses 16px padding
@@ -63,7 +67,9 @@ export function StatCard({
     <div
       className={cn(
         "flex size-8 shrink-0 items-center justify-center rounded-lg",
-        role ? cn(ROLE_CLASSES[role].soft, ROLE_CLASSES[role].text) : "bg-surface-muted text-muted-foreground",
+        role === "warning" || role === "danger"
+          ? cn(ROLE_CLASSES[role].soft, ROLE_CLASSES[role].text)
+          : cn(ROLE_CLASSES.brand.soft, ROLE_CLASSES.brand.text),
       )}
     >
       <Icon className="size-4" aria-hidden />
@@ -101,14 +107,13 @@ export function StatCard({
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-3">
-              <p className="min-w-0 pt-1.5 text-caption font-medium">{label}</p>
-              <div className="flex shrink-0 items-center gap-2">
-                {linkArrow}
-                {iconBadge}
-              </div>
+            {/* Icon left of the label (UI standard 13). */}
+            <div className="flex items-center gap-3">
+              {iconBadge}
+              <p className="min-w-0 flex-1 text-caption font-medium">{label}</p>
+              {linkArrow}
             </div>
-            <p className="mt-1 text-title tabular-nums text-foreground">{value}</p>
+            <p className="mt-2 text-title tabular-nums text-foreground">{value}</p>
             {description && <p className="mt-1 text-caption">{description}</p>}
             {trend && (
               <div

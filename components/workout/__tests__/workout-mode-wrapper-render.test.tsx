@@ -49,17 +49,16 @@ describe("WorkoutModeWrapper static render", () => {
   it("renders both mode options with no filled-primary Button on the pick screen", () => {
     const html = renderToStaticMarkup(<WorkoutModeWrapper session={makeSession()} />);
 
-    expect(html).toContain("Quick Checklist");
-    expect(html).toContain("Guided Workout");
+    expect(html).toContain("Quick checklist");
+    expect(html).toContain("Guided workout");
 
     // Every exercise is previewable before starting, with its prescription.
     expect(html).toContain("Goblet Squat");
     expect(html).toContain("3 sets × 10 reps");
 
     // The mode-pick screen intentionally has no `variant="default"` Button —
-    // both options are custom cards styled with the success/info roles (see
-    // `workout-tokens.ts`'s WORKOUT_STATE.completed/current), not the
-    // primary/brand color. This asserts that stays true rather than
+    // both options are custom cards with a soft bronze icon tile, not a
+    // filled primary button. This asserts that stays true rather than
     // asserting a filled-primary count that the current design doesn't have.
     const filledButtonMatches = html.match(/bg-primary text-primary-foreground/g) ?? [];
     expect(filledButtonMatches).toHaveLength(0);
@@ -83,8 +82,8 @@ describe("WorkoutModeWrapper static render", () => {
     expect(html).toContain("Felt strong");
     expect(html).toContain("41 min");
     expect(html).toContain("1/1");
-    expect(html).not.toContain("Quick Checklist");
-    expect(html).not.toContain("Guided Workout");
+    expect(html).not.toContain("Quick checklist");
+    expect(html).not.toContain("Guided workout");
     expect(html).not.toContain("Choose how to train");
   });
 

@@ -24,6 +24,11 @@ vi.mock('@/lib/services/audit-log.service', () => ({
 vi.mock('@/lib/services/user-deletion.service', () => ({
   findDeletionBlockers: vi.fn(),
   deleteUserData: vi.fn(),
+  cancelTrainerBillingForDeletion: vi.fn(),
+}))
+const clerkMocks = vi.hoisted(() => ({ deleteUser: vi.fn() }))
+vi.mock('@clerk/nextjs/server', () => ({
+  clerkClient: vi.fn(async () => ({ users: { deleteUser: clerkMocks.deleteUser } })),
 }))
 vi.mock('@/lib/services/member-billing.service', () => ({
   cancelMemberBillingForDeletion: vi.fn(),
@@ -32,7 +37,7 @@ vi.mock('@/lib/services/member-billing.service', () => ({
 import { requireSuperAdmin } from '@/lib/current-user'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/services/audit-log.service'
-import { findDeletionBlockers, deleteUserData } from '@/lib/services/user-deletion.service'
+import { findDeletionBlockers, deleteUserData, cancelTrainerBillingForDeletion } from '@/lib/services/user-deletion.service'
 import { cancelMemberBillingForDeletion } from '@/lib/services/member-billing.service'
 import { archiveUserAction, restoreUserAction, deleteUserAction } from '../admin-actions'
 
@@ -48,7 +53,7 @@ beforeEach(() => {
   mockRequireSuperAdmin.mockResolvedValue({ id: 'admin_1' } as any)
   mockUserFindUnique.mockResolvedValue({
     id: 'user_1', firstName: 'Sam', lastName: 'Client', email: 'sam@example.com',
-    role: 'CLIENT', clerkOrgId: 'org_9',
+    role: 'CLIENT', clerkOrgId: 'org_9', clerkId: 'clerk_1',
   } as any)
   mockFindBlockers.mockResolvedValue([])
   mockDeleteUserData.mockResolvedValue(undefined)
@@ -145,10 +150,42 @@ describe('deleteUserAction', () => {
     const result = await deleteUserAction('user_1')
     expect(result).toEqual({
       success: false,
-      error: "Cannot delete: we couldn't cancel this member's billing with Stripe, so nothing was deleted. Try again.",
+      error: "Cannot delete: we couldn't cancel this user's billing with Stripe, so nothing was deleted. Try again.",
     })
     expect(mockDeleteUserData).not.toHaveBeenCalled()
     expect(mockLogAudit).not.toHaveBeenCalled()
+  })
+
+  it('cancels the trainer platform subscription before deleting any data', async () => {
+    const result = await deleteUserAction('user_1')
+    expect(result.success).toBe(true)
+    expect(cancelTrainerBillingForDeletion).toHaveBeenCalledWith('user_1')
+    expect(vi.mocked(cancelTrainerBillingForDeletion).mock.invocationCallOrder[0]).toBeLessThan(
+      mockDeleteUserData.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('aborts with nothing deleted when the trainer subscription cancel fails', async () => {
+    vi.mocked(cancelTrainerBillingForDeletion).mockRejectedValueOnce(new Error('stripe down'))
+    const result = await deleteUserAction('user_1')
+    expect(result.success).toBe(false)
+    expect(mockDeleteUserData).not.toHaveBeenCalled()
+    expect(clerkMocks.deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('deletes the Clerk user after the data is gone', async () => {
+    const result = await deleteUserAction('user_1')
+    expect(result.success).toBe(true)
+    expect(clerkMocks.deleteUser).toHaveBeenCalledWith('clerk_1')
+    expect(mockDeleteUserData.mock.invocationCallOrder[0]).toBeLessThan(
+      clerkMocks.deleteUser.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('still succeeds (data is gone) when the Clerk delete fails', async () => {
+    clerkMocks.deleteUser.mockRejectedValueOnce(new Error('clerk down'))
+    const result = await deleteUserAction('user_1')
+    expect(result.success).toBe(true)
   })
 
   it('hard deletes the user and returns success', async () => {

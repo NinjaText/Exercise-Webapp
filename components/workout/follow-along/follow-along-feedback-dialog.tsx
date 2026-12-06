@@ -53,7 +53,7 @@ export function FollowAlongFeedbackDialog({
     <Dialog open={open} onOpenChange={() => undefined}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader className="pr-0">
-          <div className="mx-auto mb-2 flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success-foreground">
+          <div className="mx-auto mb-2 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Trophy className="size-7" aria-hidden />
           </div>
           <DialogTitle className="text-center text-title">

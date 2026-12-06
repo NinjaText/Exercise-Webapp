@@ -1,3 +1,4 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import {
   getUserGrowthData,
   getProgramCreationData,
@@ -16,7 +17,11 @@ import { StatCard } from "@/components/shared/stat-card";
 import { SectionCard } from "@/components/shared/section-card";
 import { Users, Library, Activity } from "lucide-react";
 
+export const metadata = { title: "Analytics" };
+
 export default async function AdminAnalyticsPage() {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const [userGrowth, programData, sessionData, stats] = await Promise.all([
     getUserGrowthData(6),
     getProgramCreationData(6),
@@ -37,27 +42,27 @@ export default async function AdminAnalyticsPage() {
     <PageShell>
       <PageHeader
         breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Analytics" }]}
-        title="Platform Analytics"
+        title="Analytics"
         description="Growth and activity trends over the last 6 months."
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="New Users (6 mo)" value={totalNewUsers} icon={Users} role="info" />
-        <StatCard label="Programs Created (6 mo)" value={totalNewPrograms} icon={Library} role="success" />
-        <StatCard label="Sessions Completed (6 mo)" value={totalNewSessions} icon={Activity} role="brand" />
+        <StatCard label="New users (6 mo)" value={totalNewUsers.toLocaleString()} icon={Users} role="info" />
+        <StatCard label="Programs created (6 mo)" value={totalNewPrograms.toLocaleString()} icon={Library} role="success" />
+        <StatCard label="Sessions completed (6 mo)" value={totalNewSessions.toLocaleString()} icon={Activity} role="brand" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <SectionCard title="New User Registrations">
+        <SectionCard title="New user registrations">
           <UserGrowthChart data={userGrowth} />
         </SectionCard>
-        <SectionCard title="User Role Distribution">
+        <SectionCard title="User role distribution">
           <RoleDistributionChart data={roleDistribution} />
         </SectionCard>
-        <SectionCard title="Programs Created per Month">
+        <SectionCard title="Programs created per month">
           <ProgramCreationChart data={programData} />
         </SectionCard>
-        <SectionCard title="Completed Sessions per Month">
+        <SectionCard title="Completed sessions per month">
           <SessionActivityChart data={sessionData} />
         </SectionCard>
       </div>

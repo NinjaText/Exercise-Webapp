@@ -59,4 +59,16 @@ describe('globalSearch', () => {
     expect(result.clients).toHaveLength(0)
     expect(mockUserFindMany).not.toHaveBeenCalled()
   })
+
+  it('scopes clients by the DB org, not the Clerk session org', async () => {
+    mockAuth.mockResolvedValue({ orgId: 'org_other' } as any)
+    mockGetCurrentUser.mockResolvedValue(TRAINER as any)
+    mockUserFindMany.mockResolvedValue([] as any)
+    mockProgramFindMany.mockResolvedValue([] as any)
+    mockExerciseFindMany.mockResolvedValue([] as any)
+
+    await globalSearch('Jane')
+    const where = (mockUserFindMany.mock.calls[0][0] as any).where
+    expect(where.clerkOrgId).toBe('org_1')
+  })
 })

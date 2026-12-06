@@ -12,6 +12,7 @@ import {
 import { useMealPhotoUpload } from "@/hooks/use-meal-photo-upload";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { cn } from "@/lib/utils";
+import { pluralize } from "@/lib/utils/formatting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -108,13 +109,13 @@ export function MealLogDialog({ clientId, date, defaultMealType }: MealLogDialog
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button />}>
-        <Plus className="h-4 w-4" />
+        <Plus className="size-4" />
         Log meal
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Log a Meal</DialogTitle>
+          <DialogTitle>Log a meal</DialogTitle>
           <DialogDescription>
             {isPhone
               ? "Add food manually, from a photo, or by scanning a barcode."
@@ -131,7 +132,7 @@ export function MealLogDialog({ clientId, date, defaultMealType }: MealLogDialog
               mode === "manual" ? "bg-primary text-primary-foreground" : "ring-1 ring-border/50 text-muted-foreground"
             )}
           >
-            Manual Entry
+            Manual entry
           </button>
           <button
             type="button"
@@ -141,8 +142,8 @@ export function MealLogDialog({ clientId, date, defaultMealType }: MealLogDialog
               mode === "ai" ? "bg-primary text-primary-foreground" : "ring-1 ring-border/50 text-muted-foreground"
             )}
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            AI Photo
+            <Sparkles className="size-3.5" />
+            AI photo
           </button>
           {isPhone && (
             <button
@@ -153,7 +154,7 @@ export function MealLogDialog({ clientId, date, defaultMealType }: MealLogDialog
                 mode === "scan" ? "bg-primary text-primary-foreground" : "ring-1 ring-border/50 text-muted-foreground"
               )}
             >
-              <ScanBarcode className="h-3.5 w-3.5" />
+              <ScanBarcode className="size-3.5" />
               Scan
             </button>
           )}
@@ -225,6 +226,7 @@ function ManualMealForm({
   ]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [itemsError, setItemsError] = useState<string | null>(null);
 
   const isUploadingPhoto = uploadState === "uploading" || uploadState === "confirming";
   const busy = isPending || isUploadingPhoto || isEstimating;
@@ -236,6 +238,15 @@ function ManualMealForm({
       next[index] = { ...next[index], [field]: value };
       return next;
     });
+    if (itemsError && field === "description" && value.trim()) setItemsError(null);
+  }
+
+  /** Inline "no items" error on the first food name, focused (spec: no validation toasts). */
+  function requireItems(): boolean {
+    if (validItems.length > 0) return true;
+    setItemsError("Enter at least one food item");
+    document.getElementById("manual-food-0")?.focus();
+    return false;
   }
 
   function removeItem(index: number) {
@@ -254,10 +265,7 @@ function ManualMealForm({
   }
 
   async function handleEstimate() {
-    if (validItems.length === 0) {
-      toast.error("Enter at least one food item first");
-      return;
-    }
+    if (!requireItems()) return;
 
     setIsEstimating(true);
     try {
@@ -299,10 +307,7 @@ function ManualMealForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (validItems.length === 0) {
-      toast.error("Please enter at least one food item");
-      return;
-    }
+    if (!requireItems()) return;
 
     startTransition(async () => {
       let photoUrl: string | null = null;
@@ -329,7 +334,7 @@ function ManualMealForm({
       });
 
       if (result.success) {
-        toast.success(`Logged ${validItems.length} item${validItems.length !== 1 ? "s" : ""}`);
+        toast.success(`Logged ${pluralize(validItems.length, "item")}`);
         onSaved();
       } else {
         toast.error(result.error ?? "Failed to log meal");
@@ -341,36 +346,53 @@ function ManualMealForm({
     <form onSubmit={handleSubmit}>
       <div className="mt-4 space-y-4">
         <div className="flex items-center justify-between">
-          <Label className="text-xs text-muted-foreground">Food items</Label>
-          <button
+          <Label className="text-caption">Food items</Label>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={handleEstimate}
             disabled={busy || validItems.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+            className="font-semibold text-primary hover:bg-primary/10 hover:text-primary"
           >
-            {isEstimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {isEstimating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
             Estimate with AI
-          </button>
+          </Button>
         </div>
 
-        <FoodItemRowList items={items} onChange={updateItem} onRemove={removeItem} disabled={busy} />
+        <FoodItemRowList
+          items={items}
+          onChange={updateItem}
+          onRemove={removeItem}
+          disabled={busy}
+          idPrefix="manual-food"
+          invalidIndex={itemsError ? 0 : null}
+          errorId="manual-food-error"
+        />
+        {itemsError && (
+          <p id="manual-food-error" role="alert" className="-mt-2 text-caption text-danger-foreground">
+            {itemsError}
+          </p>
+        )}
 
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="xs"
           onClick={addItem}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+          className="px-0 font-semibold"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="size-3.5" />
           Add another item
-        </button>
+        </Button>
 
         <div className="space-y-2">
           <Label>Photo (optional)</Label>
           {photoPreview ? (
             <div className="relative w-fit">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoPreview} alt="Meal preview" className="h-24 w-24 rounded-lg object-cover" />
+              <img src={photoPreview} alt="Meal preview" className="size-24 rounded-lg object-cover" />
               <button
                 type="button"
                 onClick={() => {
@@ -381,7 +403,7 @@ function ManualMealForm({
                 className="absolute -right-2 -top-2 rounded-full bg-background p-1 ring-1 ring-border"
                 aria-label="Remove photo"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="size-3.5" />
               </button>
             </div>
           ) : (
@@ -389,10 +411,10 @@ function ManualMealForm({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={busy}
-              className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg ring-1 ring-dashed ring-border/70 text-muted-foreground hover:ring-border"
+              className="flex size-24 flex-col items-center justify-center gap-1 rounded-lg ring-1 ring-dashed ring-border/70 text-muted-foreground hover:ring-border"
             >
-              <Camera className="h-5 w-5" />
-              <span className="text-[10px]">Add photo</span>
+              <Camera className="size-5" />
+              <span className="text-caption">Add photo</span>
             </button>
           )}
           <input
@@ -410,9 +432,9 @@ function ManualMealForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || validItems.length === 0}>
-          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save {validItems.length} Item{validItems.length !== 1 ? "s" : ""}
+        <Button type="submit" disabled={busy}>
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          {validItems.length > 0 ? `Save ${pluralize(validItems.length, "item")}` : "Save"}
         </Button>
       </DialogFooter>
     </form>
@@ -568,7 +590,7 @@ function AiPhotoMealForm({
       });
 
       if (result.success) {
-        toast.success(`Logged ${drafts.length} item${drafts.length !== 1 ? "s" : ""}`);
+        toast.success(`Logged ${pluralize(drafts.length, "item")}`);
         onSaved();
       } else {
         toast.error(result.error ?? "Failed to save meals");
@@ -587,13 +609,13 @@ function AiPhotoMealForm({
         >
           {isAnalyzing ? (
             <>
-              <Loader2 className="h-6 w-6 animate-spin" />
-              <span className="text-xs">Analyzing photo…</span>
+              <Loader2 className="size-6 animate-spin" />
+              <span className="text-caption">Analyzing photo…</span>
             </>
           ) : (
             <>
-              <Camera className="h-6 w-6" />
-              <span className="text-xs">Take or upload a meal photo</span>
+              <Camera className="size-6" />
+              <span className="text-caption">Take or upload a meal photo</span>
             </>
           )}
         </button>
@@ -611,16 +633,16 @@ function AiPhotoMealForm({
         <div className="space-y-3">
           {photoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt="Meal" className="h-20 w-20 rounded-lg object-cover" />
+            <img src={photoUrl} alt="Meal" className="size-20 rounded-lg object-cover" />
           )}
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              <Sparkles className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-caption font-semibold text-primary">
+              <Sparkles className="size-3" />
               AI estimate
             </span>
-            <span className="text-[11px] text-muted-foreground">Based on the photo only, so check it</span>
+            <span className="text-caption text-muted-foreground">Based on the photo only, so check it</span>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption">
             Each item&apos;s numbers are added to your day, so dishes like sandwiches are logged once with
             their ingredients included. Ate less than what&apos;s shown? Change the serving (e.g. &quot;1
             slice&quot;) and tap Re-estimate, or edit the numbers directly.
@@ -634,7 +656,7 @@ function AiPhotoMealForm({
             reestimatingIndex={reestimatingIndex}
           />
           <div className="space-y-1.5 rounded-lg p-3 ring-1 ring-border/50">
-            <Label htmlFor="meal-photo-note" className="text-xs text-muted-foreground">
+            <Label htmlFor="meal-photo-note" className="text-caption">
               Something wrong with the whole result? Add a note and re-analyze
             </Label>
             <div className="flex items-center gap-2">
@@ -648,11 +670,11 @@ function AiPhotoMealForm({
                 className="h-8 flex-1 text-xs max-sm:h-10 max-sm:text-base"
               />
               <Button type="button" variant="outline" size="sm" onClick={handleReanalyze} disabled={busy}>
-                {isAnalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                {isAnalyzing ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 size-3.5" />}
                 Re-analyze
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">Re-analyzing replaces the items above.</p>
+            <p className="text-caption text-muted-foreground">Re-analyzing replaces the items above.</p>
           </div>
         </div>
       )}
@@ -662,8 +684,8 @@ function AiPhotoMealForm({
           Cancel
         </Button>
         <Button type="button" onClick={handleSave} disabled={busy || !drafts || drafts.length === 0}>
-          {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save {drafts?.length ?? 0} Item{drafts?.length !== 1 ? "s" : ""}
+          {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Save {pluralize(drafts?.length ?? 0, "item")}
         </Button>
       </DialogFooter>
     </div>

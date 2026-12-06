@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Clock, Info, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { groupSessionsByWeek } from "@/lib/utils/schedule-weeks";
+import { hasStartableContent } from "@/lib/utils/session-picker";
 import { ROLE_CLASSES, statusRole } from "@/lib/ui/status";
 import {
   castSession,
@@ -15,6 +16,7 @@ import {
   formatWorkoutContentLabel,
   type SessionData,
 } from "./schedule-shared";
+import { formatShortDate } from "@/lib/utils/dates";
 
 interface Props {
   rawSessions: Record<string, unknown>[];
@@ -35,7 +37,7 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
   if (weeks.length === 0) {
     return (
       <div className="flex items-start gap-3 rounded-lg border border-info-border bg-info-soft p-3 text-body text-info-foreground">
-        <Info className="h-4 w-4 mt-0.5 shrink-0 text-info-foreground" />
+        <Info className="size-4 mt-0.5 shrink-0 text-info-foreground" />
         <span>No workouts have been scheduled for this program yet.</span>
       </div>
     );
@@ -60,14 +62,14 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
           aria-label="Previous week"
           className="flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-30 disabled:pointer-events-none sm:size-8"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="size-4" />
         </button>
         <div className="text-center">
           <h2 className="text-label text-foreground sm:text-heading">
             Week {clampedIndex + 1} of {weeks.length}
           </h2>
           <p className="text-caption">
-            {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d")}
+            {formatShortDate(weekStart)} – {formatShortDate(addDays(weekStart, 6))}
           </p>
         </div>
         <button
@@ -76,7 +78,7 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
           aria-label="Next week"
           className="flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-30 disabled:pointer-events-none sm:size-8"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="size-4" />
         </button>
       </div>
 
@@ -98,7 +100,7 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
               )}
             >
               <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-md bg-muted/40 py-1.5">
-                <span className={cn("text-[10px] font-semibold uppercase tracking-wide", today ? "text-primary" : "text-muted-foreground")}>
+                <span className={cn("text-caption font-semibold uppercase tracking-wide", today ? "text-primary" : "text-muted-foreground")}>
                   {format(day, "EEE")}
                 </span>
                 <span className={cn("text-base font-bold", today ? "text-primary" : "text-foreground")}>
@@ -111,15 +113,15 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
                   onClick={() => setSelectedSession(session)}
                   className="flex flex-1 items-center gap-2 rounded-md border border-border bg-muted/30 p-2 text-left transition-colors hover:border-foreground/30 hover:bg-muted/50"
                 >
-                  <span className={cn("h-2 w-2 shrink-0 rounded-full", dotClass)} />
+                  <span className={cn("size-2 shrink-0 rounded-full", dotClass)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold leading-snug text-foreground">
                       {session.workout.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
                       {session.workout.estimatedMinutes && (
                         <span className="flex items-center gap-1">
-                          <Clock className="h-2.5 w-2.5" />
+                          <Clock className="size-2.5" />
                           ~{session.workout.estimatedMinutes} min
                         </span>
                       )}
@@ -132,7 +134,7 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
                 </button>
               ) : (
                 <div className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-dashed border-border text-muted-foreground">
-                  <Moon className="h-3.5 w-3.5" />
+                  <Moon className="size-3.5" />
                   <span className="text-xs">Rest day</span>
                 </div>
               )}
@@ -160,7 +162,7 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
                 )}
               >
                 <div className="mb-1.5 flex items-baseline justify-between px-0.5">
-                  <span className={cn("text-[11px] font-semibold uppercase tracking-wide", today ? "text-primary" : "text-muted-foreground")}>
+                  <span className={cn("text-caption font-semibold uppercase tracking-wide", today ? "text-primary" : "text-muted-foreground")}>
                     {format(day, "EEE")}
                   </span>
                   <span className={cn("text-xs font-medium", today ? "text-primary" : "text-muted-foreground")}>
@@ -173,14 +175,14 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
                     onClick={() => setSelectedSession(session)}
                     className="flex flex-1 flex-col items-start gap-1.5 rounded-md border border-border bg-muted/30 p-2 text-left transition-colors hover:border-foreground/30 hover:bg-muted/50"
                   >
-                    <span className={cn("h-2 w-2 shrink-0 rounded-full", dotClass)} />
+                    <span className={cn("size-2 shrink-0 rounded-full", dotClass)} />
                     <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                       {session.workout.name}
                     </p>
-                    <div className="mt-auto flex flex-col gap-0.5 text-[10px] text-muted-foreground">
+                    <div className="mt-auto flex flex-col gap-0.5 text-caption text-muted-foreground">
                       {session.workout.estimatedMinutes && (
                         <span className="flex items-center gap-1">
-                          <Clock className="h-2.5 w-2.5" />
+                          <Clock className="size-2.5" />
                           ~{session.workout.estimatedMinutes} min
                         </span>
                       )}
@@ -192,8 +194,8 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
                   </button>
                 ) : (
                   <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-muted-foreground">
-                    <Moon className="h-3.5 w-3.5" />
-                    <span className="text-[10px]">Rest day</span>
+                    <Moon className="size-3.5" />
+                    <span className="text-caption">Rest day</span>
                   </div>
                 )}
               </div>
@@ -212,7 +214,8 @@ export function ClientProgramScheduleView({ rawSessions, canStart = false }: Pro
               workout={selectedSession.workout}
               status={selectedSession.status}
               action={
-                canStart
+                // An empty day (no exercises, no video) has nothing to start.
+                canStart && (selectedSession.status === "COMPLETED" || hasStartableContent(selectedSession.workout))
                   ? {
                       href: `/sessions/${selectedSession.id}`,
                       label:

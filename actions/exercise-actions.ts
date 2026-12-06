@@ -24,16 +24,27 @@ export async function createExerciseAction(input: {
   videoProvider?: string;
   imageUrl?: string;
   isAssessment?: boolean;
-}) {
-    // Use live session orgId first — more reliable than the DB field when user's org was added after onboarding
-    const { userId, orgId: sessionOrgId } = await auth();
+}, options: { universal?: boolean } = {}) {
+    const { userId } = await auth();
     if (!userId) return { success: false as const, error: "Unauthorized" };
 
     const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
     if (!dbUser) return { success: false as const, error: "User not found" };
-    if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
 
-    const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+    // Universal is admin-curated (the admin "Add Exercise" page). A trainer
+    // asking for it is refused, never silently routed to their org library.
+    const universal = !!options.universal;
+    if (universal) {
+      if (!(await isSuperAdmin())) return { success: false as const, error: "Forbidden" };
+    } else if (dbUser.role !== "TRAINER") {
+      return { success: false as const, error: "Forbidden" };
+    }
+
+    const organizationOrgId = universal ? null : dbUser.clerkOrgId ?? null;
+    // A trainer without an org must never fall through to the Universal library.
+    if (!universal && !organizationOrgId) {
+      return { success: false as const, error: "Your account isn't linked to an organization yet" };
+    }
 
     const parsed = createExerciseSchema.safeParse(input);
     if (!parsed.success) {
@@ -54,7 +65,7 @@ export async function createExerciseAction(input: {
 
       await logAudit({
         actorId: dbUser.id,
-        actorType: deriveActorType(dbUser),
+        actorType: universal ? "SUPER_ADMIN" : deriveActorType(dbUser),
         actorName: `${dbUser.firstName} ${dbUser.lastName}`,
         action: AUDIT_ACTIONS.EXERCISE_CREATED,
         targetType: "Exercise",
@@ -64,6 +75,7 @@ export async function createExerciseAction(input: {
       });
 
       revalidatePath("/exercises");
+      if (universal) revalidatePath("/admin/exercises");
       return { success: true as const, data: exercise };
     } catch (error) {
       if (error instanceof ExerciseConflictError) return { success: false as const, error: error.message };
@@ -78,10 +90,12 @@ export async function createExerciseAction(input: {
  * their own organization's, and never a UNIVERSAL one. Returns the exercise
  * row (for the audit diff) or the error to return.
  */
+// Org scope is always the DB user's clerkOrgId, never the Clerk session org:
+// a user can still hold a membership (e.g. as a former client) in an org whose
+// library they must not touch.
 async function authorizeExerciseChange(
   exerciseId: string,
-  dbUser: { id: string; role: "TRAINER" | "CLIENT"; clerkOrgId: string | null },
-  sessionOrgId: string | null | undefined
+  dbUser: { id: string; role: "TRAINER" | "CLIENT"; clerkOrgId: string | null }
 ) {
   const exercise = await prisma.exercise.findUnique({ where: { id: exerciseId } });
   if (!exercise) return { error: "Exercise not found" as const };
@@ -89,7 +103,7 @@ async function authorizeExerciseChange(
   const superAdmin = await isSuperAdmin();
   if (!superAdmin) {
     if (dbUser.role !== "TRAINER") return { error: "Forbidden" as const };
-    const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+    const organizationOrgId = dbUser.clerkOrgId ?? null;
     if (exercise.source === "UNIVERSAL") {
       return { error: "Universal exercises can only be edited by admins" as const };
     }
@@ -104,7 +118,7 @@ export async function updateExerciseAction(
   exerciseId: string,
   input: Record<string, unknown>
 ) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
@@ -116,7 +130,7 @@ export async function updateExerciseAction(
   }
 
   try {
-    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser);
     if ("error" in authorized) return { success: false as const, error: authorized.error };
     // The "before" snapshot from the ownership check also enriches the audit diff.
     const { exercise: existing, superAdmin } = authorized;
@@ -140,6 +154,7 @@ export async function updateExerciseAction(
     });
     revalidatePath("/exercises");
     revalidatePath(`/exercises/${exerciseId}`);
+    if (superAdmin) revalidatePath("/admin/exercises");
     return { success: true as const, data: exercise };
   } catch (error) {
     if (error instanceof ExerciseConflictError) return { success: false as const, error: error.message };
@@ -152,14 +167,14 @@ export async function addExerciseMediaAction(
   exerciseId: string,
   media: { mediaType: "image" | "video"; url: string; altText?: string }
 ) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
 
   try {
-    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser);
     if ("error" in authorized) return { success: false as const, error: authorized.error };
 
     const item = await prisma.exerciseMedia.create({
@@ -183,14 +198,14 @@ export async function deleteExerciseMediaAction(
   exerciseId: string,
   mediaId: string
 ) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
 
   try {
-    const authorized = await authorizeExerciseChange(exerciseId, dbUser, sessionOrgId);
+    const authorized = await authorizeExerciseChange(exerciseId, dbUser);
     if ("error" in authorized) return { success: false as const, error: authorized.error };
 
     // The media row must belong to the exercise that was just authorized.
@@ -206,7 +221,7 @@ export async function deleteExerciseMediaAction(
 }
 
 export async function deleteExerciseAction(exerciseId: string) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
@@ -220,7 +235,7 @@ export async function deleteExerciseAction(exerciseId: string) {
   if (!superAdmin) {
     // Trainers can only delete their own organization's exercises
     if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
-    const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+    const organizationOrgId = dbUser.clerkOrgId ?? null;
     if (exercise.source === "UNIVERSAL") {
       return { success: false as const, error: "Universal exercises can only be deleted by admins" };
     }
@@ -255,14 +270,14 @@ export async function deleteExerciseAction(exerciseId: string) {
 }
 
 export async function bulkDeleteExercisesAction(exerciseIds: string[]) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
 
   const superAdmin = await isSuperAdmin();
-  const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+  const organizationOrgId = dbUser.clerkOrgId ?? null;
 
   const ids = Array.from(new Set(exerciseIds)).filter(Boolean);
   if (ids.length === 0) {
@@ -362,14 +377,17 @@ export async function createOrganizationExerciseAction(input: {
   videoUrl?: string;
   exercisePhases?: string[];
 }) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
   if (!dbUser) return { success: false as const, error: "User not found" };
   if (dbUser.role !== "TRAINER") return { success: false as const, error: "Forbidden" };
 
-  const organizationOrgId = sessionOrgId ?? dbUser.clerkOrgId ?? null;
+  const organizationOrgId = dbUser.clerkOrgId ?? null;
+  if (!organizationOrgId) {
+    return { success: false as const, error: "Your account isn't linked to an organization yet" };
+  }
 
   try {
     const exercise = await exerciseService.createExercise({

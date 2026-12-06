@@ -25,7 +25,11 @@ export interface PageHeaderProps {
   description?: string;
   /** Shown in the top bar. Defaults to a single crumb with the title. */
   breadcrumb?: Crumb[];
-  /** Small "← Back to X" link above the title. */
+  /**
+   * Small "← Back to X" link above the title. Not rendered when `breadcrumb`
+   * already links to the same href (UI standard 13: one way back to the
+   * same parent; the top-bar breadcrumb wins, and phones keep its parent crumb).
+   */
   back?: { label: string; href: string };
   /** Exactly one filled button per screen. */
   primaryAction?: React.ReactNode;
@@ -58,18 +62,19 @@ export function PageHeader({
   const primary = primaryAction ?? action;
   const hasActions = Boolean(primary || secondaryActions || (overflow && overflow.length > 0));
   const crumbs: Crumb[] = breadcrumb ?? [{ label: title }];
+  const showBack = back && !crumbs.some((c) => c.href === back.href);
 
   return (
     <header data-slot="page-header" className={cn("flex flex-col gap-4", className)}>
       <BreadcrumbRegistrar crumbs={crumbs} />
 
-      {back && (
+      {showBack && (
         <Link
-          href={back.href}
+          href={back!.href}
           className="inline-flex w-fit items-center gap-1.5 rounded-sm text-label text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         >
           <ArrowLeft className="size-4" />
-          {back.label}
+          {back!.label}
         </Link>
       )}
 

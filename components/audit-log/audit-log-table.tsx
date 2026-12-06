@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDateTime, formatRelative, formatWith } from "@/lib/utils/dates";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import type { AuditLog } from "@prisma/client";
 import { ChevronRight, History } from "lucide-react";
 import { DataList, type Column } from "@/components/shared/data-list";
@@ -10,10 +11,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationBar } from "@/components/shared/pagination-bar";
 import { AuditLogDetailSheet } from "@/components/audit-log/audit-log-detail-sheet";
 import {
-  AUDIT_ACTOR_TYPES, AUDIT_ACTOR_TONE, auditActionMeta, auditTargetLabel, humanizeType, type AuditActorTypeKey,
+  AUDIT_ACTOR_TYPES, auditActionMeta, auditTargetLabel, humanizeType, type AuditActorTypeKey,
 } from "@/lib/audit/catalog";
-import { ROLE_CLASSES } from "@/lib/ui/status";
-import { cn } from "@/lib/utils";
 
 interface AuditLogTableProps {
   entries: AuditLog[];
@@ -58,11 +57,11 @@ export function AuditLogTable({
       render: (entry) => {
         const at = new Date(entry.createdAt);
         return (
-          <div className="leading-tight" title={format(at, "PPpp")}>
+          <div className="leading-tight" title={formatDateTime(at)}>
             <p className="text-sm text-foreground" suppressHydrationWarning>
-              {formatDistanceToNowStrict(at, { addSuffix: true })}
+              {formatRelative(at)}
             </p>
-            <p className="text-xs text-muted-foreground">{format(at, "MMM d, h:mm a")}</p>
+            <p className="text-xs text-muted-foreground">{formatWith(at, "MMM d, h:mm a")}</p>
           </div>
         );
       },
@@ -109,7 +108,7 @@ export function AuditLogTable({
             className: "hidden lg:table-cell max-w-[200px]",
             render: (entry: AuditLog) => (
               <span className="block truncate text-sm text-muted-foreground">
-                {entry.orgId ? (orgNames[entry.orgId] ?? "Unknown clinic") : "Platform"}
+                {entry.orgId ? (orgNames[entry.orgId] ?? "Unknown organization") : "Platform"}
               </span>
             ),
           },
@@ -119,7 +118,7 @@ export function AuditLogTable({
       key: "open",
       header: "",
       className: "w-8",
-      render: () => <ChevronRight className="h-4 w-4 text-muted-foreground/50" aria-hidden />,
+      render: () => <ChevronRight className="size-4 text-muted-foreground/50" aria-hidden />,
     },
   ];
 
@@ -165,28 +164,13 @@ export function AuditLogTable({
 
 function ActorCell({ entry }: { entry: AuditLog }) {
   const type = entry.actorType as AuditActorTypeKey;
-  const tone = ROLE_CLASSES[AUDIT_ACTOR_TONE[type] ?? "neutral"];
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span
-        aria-hidden
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-          tone.soft,
-          tone.text
-        )}
-      >
-        {initials(entry.actorName)}
-      </span>
+      <UserAvatar name={entry.actorName} />
       <div className="min-w-0 leading-tight">
         <p className="truncate text-sm font-medium text-foreground">{entry.actorName}</p>
         <p className="text-xs text-muted-foreground">{AUDIT_ACTOR_TYPES[type] ?? entry.actorType}</p>
       </div>
     </div>
   );
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }

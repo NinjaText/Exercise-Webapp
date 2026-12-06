@@ -3,6 +3,8 @@
  * exercise preview, so every screen describes a set the same way.
  */
 
+import { pluralize } from "@/lib/utils/formatting";
+
 export type PrescriptionSet = {
   setType?: string | null;
   targetReps?: number | null;
@@ -60,11 +62,11 @@ export function getPrescriptionText(
   const set = ex.sets[0];
   if (!set) return "";
   if ((ex.activityType || "STRENGTH") !== "STRENGTH") {
-    return prescriptionSummary(set) || `${ex.sets.length} ${ex.sets.length === 1 ? "segment" : "segments"}`;
+    return prescriptionSummary(set) || pluralize(ex.sets.length, "segment");
   }
   const setsLabel = isCircuit
-    ? `${rounds} ${rounds === 1 ? "set" : "sets"}`
-    : `${ex.sets.length} ${ex.sets.length === 1 ? "set" : "sets"}`;
+    ? pluralize(rounds, "set")
+    : pluralize(ex.sets.length, "set");
   if (set.targetReps) return `${setsLabel} × ${set.targetReps} reps`;
   if (set.targetDuration) return `${setsLabel} × ${set.targetDuration}${set.targetDurationUnit === "MIN" ? "min" : "s"}`;
   return setsLabel;

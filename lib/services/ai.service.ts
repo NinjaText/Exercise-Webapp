@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { meteredAiCall } from "@/lib/ai/usage";
 import { prisma } from "@/lib/prisma";
+import { visibleExercisesWhere } from "@/lib/services/exercise.service";
 import type { BodyRegion, Exercise } from "@prisma/client";
 import type { ClinicalPlan, ClinicalPlanParams, WeekPlan } from '@/lib/ai/types/program-generation'
 import type { ProgramMode } from '@/lib/ai/utils/clinical-context'
@@ -75,6 +76,8 @@ interface GenerateWorkoutParams {
   /**
    * The caller's org. When present, `clientId`'s profile (PHI) is only
    * loaded if the client belongs to this org — see loadPromptClient.
+   * It also scopes the exercise pool: UNIVERSAL plus this org's own
+   * exercises. Omitted/null (global programs) = UNIVERSAL only.
    */
   callerOrgId?: string | null;
   programGoals?: string[];         // replaces focusAreas at the form level
@@ -362,10 +365,11 @@ const POOL_CAP = 120
 /** Below this, the keyword hard-constraint pre-filter is skipped (prompt + audit still apply). */
 const MIN_ELIGIBLE_POOL_SIZE = 10
 
-async function fetchActiveExerciseLibrary(): Promise<ExercisePoolItem[]> {
+/** Active library visible to `organizationId` (null = UNIVERSAL only), never other orgs' private exercises. */
+async function fetchActiveExerciseLibrary(organizationId: string | null | undefined): Promise<ExercisePoolItem[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (await (prisma.exercise.findMany as any)({
-    where: { isActive: true, isAssessment: false },
+    where: { isActive: true, isAssessment: false, ...visibleExercisesWhere(organizationId) },
     select: EXERCISE_POOL_SELECT,
   })) as ExercisePoolItem[]
 }
@@ -741,7 +745,7 @@ export async function generateWorkoutPlan(
     : (params.exercisesPerSession ?? 6)
 
   // One library read serves both paths; every pool below is filtered in memory.
-  const library = await fetchActiveExerciseLibrary()
+  const library = await fetchActiveExerciseLibrary(params.callerOrgId)
   if (library.length === 0) {
     throw new Error('No active exercises found in the library.')
   }

@@ -24,6 +24,7 @@ import { ReflectionEditDialog, type ReflectionSaveOptions } from "./reflection-e
 import type { ShareableDay } from "./image-share-field";
 import { draftFromStored, emptyDraft, toContentInput, type ReflectionDraft } from "./reflection-draft";
 import { programOptionLabel, type PlanProgramOption } from "./create-reflection-flow";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface LoadedPlan {
   program: { id: string; name: string; isTemplate: boolean; totalDays: number };
@@ -67,7 +68,7 @@ export function ProgramPlansPanel({ programs }: { programs: PlanProgramOption[] 
     }
     const shared = result.data.sharedImageCount;
     toast.success(
-      shared > 0 ? `Day ${day.dayNumber} saved · image added to ${shared} other day${shared === 1 ? "" : "s"}` : `Day ${day.dayNumber} saved`
+      shared > 0 ? `Day ${day.dayNumber} saved · image added to ${pluralize(shared, "other day")}` : `Day ${day.dayNumber} saved`
     );
     load(programId);
     return true;
@@ -270,8 +271,8 @@ function FillWithAiDialog({
       }
       toast.success(
         result.data.remaining > 0
-          ? `Filled ${result.data.count} days — ${result.data.remaining} still empty, run it again to continue`
-          : `Filled ${result.data.count} days`
+          ? `Filled ${pluralize(result.data.count, "day")} — ${result.data.remaining} still empty, run it again to continue`
+          : `Filled ${pluralize(result.data.count, "day")}`
       );
       onOpenChange(false);
       onDone();
@@ -286,7 +287,7 @@ function FillWithAiDialog({
           <DialogDescription>
             {emptyCount > AI_PLAN_MAX_DAYS
               ? `Generates reflections for the next ${batch} empty days (of ${emptyCount}). Days you've already set are never changed.`
-              : `Generates reflections for ${batch} empty day${batch === 1 ? "" : "s"}. Days you've already set are never changed.`}
+              : `Generates reflections for ${pluralize(batch, "empty day")}. Days you've already set are never changed.`}
           </DialogDescription>
         </DialogHeader>
         <AiStyleFields value={style} onChange={setStyle} />
@@ -296,7 +297,7 @@ function FillWithAiDialog({
           </Button>
           <Button onClick={fill} disabled={isFilling || batch === 0}>
             {isFilling ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-            {isFilling ? "Writing reflections…" : `Fill ${batch} day${batch === 1 ? "" : "s"}`}
+            {isFilling ? "Writing reflections…" : `Fill ${pluralize(batch, "day")}`}
           </Button>
         </DialogFooter>
       </DialogContent>

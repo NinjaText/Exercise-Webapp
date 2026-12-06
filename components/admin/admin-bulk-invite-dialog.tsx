@@ -26,7 +26,7 @@ export function AdminBulkInviteDialog({ clerkOrgId, trainerName }: Props) {
   async function handleBulkInvite(emails: string[]): Promise<InviteEmailResult[]> {
     const result = await bulkInviteAction(emails, clerkOrgId);
     if (!result.success) {
-      toast.error(result.error ?? "Bulk invite failed");
+      toast.error(result.error ?? "Couldn't send invitations");
       return emails.map((e) => ({ email: e, success: false, error: result.error }));
     }
     return result.results;
@@ -35,13 +35,13 @@ export function AdminBulkInviteDialog({ clerkOrgId, trainerName }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="ghost" size="sm" className="gap-1.5" />}>
-        <Upload className="h-3.5 w-3.5" />
+        <Upload className="size-3.5" />
         {/* Icon-only on phones, where the row actions share a card corner. */}
-        <span className="max-sm:sr-only">Bulk Invite</span>
+        <span className="max-sm:sr-only">Bulk invite</span>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Bulk Invite Clients</DialogTitle>
+          <DialogTitle>Bulk invite clients</DialogTitle>
           <DialogDescription>
             Upload a CSV of emails to invite clients into {trainerName}&apos;s
             organization.

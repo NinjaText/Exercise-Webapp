@@ -14,7 +14,7 @@ export default async function BulkImportPage() {
       <PageHeader
         back={{ label: "Back to exercises", href: "/exercises" }}
         breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: "Bulk import" }]}
-        title="Bulk Import Exercises"
+        title="Bulk import exercises"
         description="Upload multiple exercise videos at once, then use AI to generate metadata for each one."
       />
       <BulkImportForm />

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Wallet } from "lucide-react";
 import type { Payout } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/current-user";
 import { PageShell } from "@/components/shared/page-shell";
@@ -82,7 +84,7 @@ export default async function PayoutHistoryPage() {
         columns={columns}
         data={payouts}
         keyExtractor={(p) => p.id}
-        emptyMessage="No payouts yet. Record one from a contractor's page."
+        emptyState={<EmptyState size="compact" icon={Wallet} title="No payouts yet" description="Record one from a contractor's page." />}
       />
     </PageShell>
   );

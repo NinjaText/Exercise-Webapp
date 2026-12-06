@@ -13,6 +13,7 @@ vi.mock("@/lib/org-capabilities.server", () => ({ getCapabilitiesForUser: vi.fn(
 vi.mock("@/components/onboarding/onboarding-form", () => ({ OnboardingForm: () => null }));
 vi.mock("@/components/auth/auth-shell", () => ({ AuthShell: () => null }));
 
+import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
@@ -55,5 +56,16 @@ describe("/onboarding", () => {
   it("sends an onboarded client to the dashboard", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "c1", role: "CLIENT", onboarded: true } as any);
     await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/dashboard$/);
+  });
+
+  it("sends a not-yet-onboarded CLIENT to client onboarding, not the trainer form", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "c1", role: "CLIENT", onboarded: false } as any);
+    await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/onboarding\/client$/);
+  });
+
+  it("sends a new user who joined via an org invitation to client onboarding", async () => {
+    vi.mocked(auth).mockResolvedValueOnce({ userId: "clerk_1", orgId: "org_t", orgRole: "org:member" } as any);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/onboarding\/client$/);
   });
 });

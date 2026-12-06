@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Loader2, Send, MessageCircle } from "lucide-react";
 import { createNutritionCommentAction } from "@/actions/nutrition-actions";
+import { Button } from "@/components/ui/button";
 
 interface Comment {
   id: string;
@@ -56,14 +57,16 @@ export function CommentThread({
 
   if (!expanded && !forceExpanded) {
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="xs"
         onClick={() => setExpanded(true)}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground max-sm:min-h-10"
+        className="-ml-2 font-normal text-muted-foreground max-sm:min-h-10"
       >
-        <MessageCircle className="h-3.5 w-3.5" />
+        <MessageCircle className="size-3.5" />
         {placeholder ?? "Leave feedback"}
-      </button>
+      </Button>
     );
   }
 
@@ -76,7 +79,7 @@ export function CommentThread({
               <span className="font-semibold">
                 {comment.author.firstName} {comment.author.lastName}
               </span>
-              <span className="ml-1.5 text-xs text-muted-foreground">
+              <span className="ml-1.5 text-caption">
                 {comment.author.role === "TRAINER" ? "Coach" : "Client"}
               </span>
               <p className="text-foreground/90">{comment.body}</p>
@@ -98,9 +101,9 @@ export function CommentThread({
           type="submit"
           disabled={isPending || !body.trim()}
           aria-label="Post comment"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary max-sm:size-10 text-primary-foreground disabled:opacity-50"
+          className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary max-sm:size-10 text-primary-foreground disabled:opacity-50"
         >
-          {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
         </button>
       </form>
     </div>

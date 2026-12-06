@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Clock, Play, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasRealVideoUrl } from "@/lib/utils/video";
+import { SESSION_STATUS_STYLE, statusDotColor } from "@/lib/ui/status";
 import { isVideoWorkout, formatDuration } from "@/lib/utils/follow-along";
 import { UniversalVideoPlayer } from "@/components/exercises/universal-video-player";
+import { pluralize, formatBlockType } from "@/lib/utils/formatting";
 
 export interface ExerciseSet {
   id: string;
@@ -64,13 +66,11 @@ export interface SessionData {
   workout: WorkoutData;
 }
 
+// Session colours come from lib/ui/status (CSS vars, not hex); TEMPLATE is the
+// schedule-only "Planned" state for template programs.
 export const STATUS_CONFIG: Record<string, { dot: string; label: string }> = {
-  SCHEDULED:   { dot: "#8b5a36", label: "Scheduled"   },
-  IN_PROGRESS: { dot: "#f59e0b", label: "In Progress" },
-  COMPLETED:   { dot: "#22c55e", label: "Completed"   },
-  MISSED:      { dot: "#ef4444", label: "Missed"      },
-  SKIPPED:     { dot: "#94a3b8", label: "Skipped"     },
-  TEMPLATE:    { dot: "#94a3b8", label: "Planned"     },
+  ...SESSION_STATUS_STYLE,
+  TEMPLATE: { dot: statusDotColor("SKIPPED"), label: "Planned" },
 };
 
 export const BLOCK_BADGE: Record<string, string> = {
@@ -137,7 +137,7 @@ export function formatWorkoutContentLabel(workout: WorkoutData): string {
     return duration ? `Video · ${duration}` : "Video";
   }
   const count = workout.blocks.reduce((sum, b) => sum + b.exercises.length, 0);
-  return `${count} exercise${count !== 1 ? "s" : ""}`;
+  return `${pluralize(count, "exercise")}`;
 }
 
 export function castSession(raw: Record<string, unknown>): SessionData {
@@ -162,7 +162,7 @@ export function formatPrescription(sets: ExerciseSet[]): string {
     const weight = s.targetWeight ? ` @ ${s.targetWeight}lb` : "";
     return `${n} × ${s.targetReps} reps${weight}`;
   }
-  return `${n} set${n !== 1 ? "s" : ""}`;
+  return `${pluralize(n, "set")}`;
 }
 
 export function ReadOnlyPanel({
@@ -184,7 +184,7 @@ export function ReadOnlyPanel({
         <div className="flex flex-wrap items-center gap-2 mt-1">
           {workout.estimatedMinutes && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
+              <Clock className="size-3" />
               ~{workout.estimatedMinutes} min
             </span>
           )}
@@ -192,8 +192,8 @@ export function ReadOnlyPanel({
             {formatWorkoutContentLabel(workout)}
           </span>
           {statusCfg && (
-            <span className="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: statusCfg.dot }} />
+            <span className="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full shrink-0" style={{ backgroundColor: statusCfg.dot }} />
               {statusCfg.label}
             </span>
           )}
@@ -213,23 +213,23 @@ export function ReadOnlyPanel({
           {workout.blocks.map((block) => (
             <div key={block.id}>
               <div className="flex items-center gap-1.5 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {block.name || block.type}
+                <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+                  {block.name || formatBlockType(block.type)}
                 </span>
                 {block.type !== "NORMAL" && (
                   <Badge
                     variant="outline"
                     className={cn(
-                      "text-[9px] px-1 py-0 h-4",
+                      "text-caption px-1 py-0 h-4",
                       BLOCK_BADGE[block.type] ?? BLOCK_BADGE.NORMAL
                     )}
                   >
-                    {block.type}
+                    {formatBlockType(block.type)}
                   </Badge>
                 )}
                 {block.rounds > 1 && (
-                  <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                    <RotateCcw className="h-2.5 w-2.5" />
+                  <span className="text-caption text-muted-foreground flex items-center gap-0.5">
+                    <RotateCcw className="size-2.5" />
                     {block.rounds}×
                   </span>
                 )}
@@ -242,7 +242,7 @@ export function ReadOnlyPanel({
                     className="rounded-lg border bg-muted/30 p-2.5"
                   >
                     <div className="flex items-start gap-1.5">
-                      <span className="mt-0.5 text-[10px] text-muted-foreground w-4 shrink-0 text-right">
+                      <span className="mt-0.5 text-caption text-muted-foreground w-4 shrink-0 text-right">
                         {idx + 1}.
                       </span>
                       <div className="flex-1 min-w-0">
@@ -251,30 +251,30 @@ export function ReadOnlyPanel({
                             {be.exercise.name}
                           </span>
                           {hasRealVideoUrl(be.exercise.videoUrl) && (
-                            <span className="inline-flex items-center gap-0.5 text-[9px] bg-info-soft text-info-foreground border border-info-border px-1 py-0 rounded-sm font-medium">
-                              <Play className="h-2 w-2" />
+                            <span className="inline-flex items-center gap-0.5 text-caption bg-primary/10 text-primary border border-primary/20 px-1 py-0 rounded-sm font-medium">
+                              <Play className="size-2" />
                               Video
                             </span>
                           )}
                         </div>
                         {be.sets.length > 0 && (
-                          <p className="text-[11px] font-medium text-foreground/80 mt-0.5">
+                          <p className="text-caption font-medium text-foreground/80 mt-0.5">
                             {formatPrescription(be.sets)}
                           </p>
                         )}
                         {be.notes && (
-                          <p className="mt-0.5 text-[10px] text-muted-foreground italic leading-snug">
+                          <p className="mt-0.5 text-caption text-muted-foreground italic leading-snug">
                             {be.notes}
                           </p>
                         )}
                         {be.exercise.musclesTargeted?.length ? (
-                          <p className="mt-0.5 text-[10px] text-muted-foreground leading-tight">
+                          <p className="mt-0.5 text-caption text-muted-foreground leading-tight">
                             {be.exercise.musclesTargeted.slice(0, 3).join(", ")}
                             {be.exercise.musclesTargeted.length > 3 ? "…" : ""}
                           </p>
                         ) : null}
                         {be.restSeconds ? (
-                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                          <p className="mt-0.5 text-caption text-muted-foreground">
                             Rest {be.restSeconds}s
                           </p>
                         ) : null}

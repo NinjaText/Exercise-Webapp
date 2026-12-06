@@ -41,12 +41,12 @@ export function NutritionGoalsDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant={variant} />}>
         <Target className="size-4" />
-        {role === "TRAINER" ? "Edit Goals" : "My Goals"}
+        {role === "TRAINER" ? "Edit goals" : "My goals"}
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nutrition Goals</DialogTitle>
+          <DialogTitle>Nutrition goals</DialogTitle>
           <DialogDescription>
             {role === "TRAINER"
               ? "Set daily targets and choose which fields the client can edit themselves."

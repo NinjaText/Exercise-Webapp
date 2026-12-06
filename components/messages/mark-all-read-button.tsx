@@ -30,7 +30,7 @@ export function MarkAllReadButton() {
       aria-label="Mark all as read"
       className="gap-1.5 px-2.5 sm:px-3"
     >
-      {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />}
+      {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
       <span className="hidden sm:inline">Mark all as read</span>
       <span className="sm:hidden">Mark read</span>
     </Button>

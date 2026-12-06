@@ -14,6 +14,7 @@ import {
   INSIGHT_ACTION_CONFIG,
   type InsightActionKey,
 } from "@/components/dashboard/ai-insight-actions";
+import { pluralize } from "@/lib/utils/formatting";
 
 /** Mirrors CoachingInsight from lib/services/dashboard-ai-insights.service.ts. */
 interface CoachingInsight {
@@ -185,7 +186,7 @@ export function AiInsightsList() {
               aria-expanded={isOpen}
               className="flex w-full items-start gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.className}`} />
+              <Icon className={`mt-0.5 size-4 shrink-0 ${style.className}`} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-label text-foreground">{insight.clientName}</span>
                 <span
@@ -197,7 +198,7 @@ export function AiInsightsList() {
                 </span>
               </span>
               <ChevronDown
-                className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform ${
                   isOpen ? "rotate-180" : ""
                 }`}
               />
@@ -206,7 +207,7 @@ export function AiInsightsList() {
             {isOpen && (
               <>
                 <div className="mt-1 pl-6.5">
-                  <p className="text-xs text-muted-foreground">{insight.why}</p>
+                  <p className="text-caption">{insight.why}</p>
                   <p className="mt-1 text-xs font-medium text-foreground">
                     Next: <span className="font-normal">{insight.action}</span>
                   </p>
@@ -257,7 +258,7 @@ export function AiInsightsList() {
         >
           {expanded
             ? "Show fewer insights"
-            : `View ${hiddenCount} more insight${hiddenCount === 1 ? "" : "s"}`}
+            : `View ${pluralize(hiddenCount, "more insight", "more insights")}`}
         </Button>
       )}
     </div>

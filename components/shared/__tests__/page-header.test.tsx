@@ -19,6 +19,17 @@ describe("PageHeader", () => {
     expect(html).toContain("Back to program");
   });
 
+  it("drops the back link when the breadcrumb already links to the same parent", () => {
+    const html = renderToStaticMarkup(
+      <PageHeader
+        title="Edit exercise"
+        breadcrumb={[{ label: "Exercises", href: "/admin/exercises" }, { label: "Edit exercise" }]}
+        back={{ label: "Back to exercises", href: "/admin/exercises" }}
+      />
+    );
+    expect(html).not.toContain("Back to exercises");
+  });
+
   it("uses the title and body type scale and centers the actions on the title row", () => {
     const html = renderToStaticMarkup(
       <PageHeader title="Clients" description="Everyone you coach" primaryAction={<Button>Invite</Button>} />

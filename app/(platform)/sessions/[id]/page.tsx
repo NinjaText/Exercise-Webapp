@@ -1,7 +1,7 @@
 ﻿import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { notFound, redirect } from "next/navigation";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { clientProgramName } from "@/lib/utils/program-name";
 import { Mic } from "lucide-react";
@@ -96,7 +96,19 @@ export default async function SessionPage({
   if (!isClientOwner && !isProgramTrainer) return redirect("/dashboard");
 
   const workoutName = session.workout.name;
-  const description = `${clientProgramName(session.workout.program.name)} · ${format(toLocalCalendarDate(session.scheduledDate), "MMM d, yyyy")}`;
+  const description = `${clientProgramName(session.workout.program.name)} · ${formatDate(toLocalCalendarDate(session.scheduledDate))}`;
+  const clientName =
+    [session.client?.firstName, session.client?.lastName].filter(Boolean).join(" ") || "Client";
+  // The top-bar breadcrumb names the real parent: the client's own dashboard,
+  // or (for the trainer) that client's page. No separate back link, so the
+  // parent isn't shown twice.
+  const breadcrumb = isClientOwner
+    ? [{ label: "Dashboard", href: "/dashboard" }, { label: workoutName }]
+    : [
+        { label: "Clients", href: "/clients" },
+        { label: clientName, href: `/clients/${session.clientId}` },
+        { label: workoutName },
+      ];
   const trainerName =
     [session.workout.program.trainer?.firstName, session.workout.program.trainer?.lastName]
       .filter(Boolean)
@@ -118,8 +130,7 @@ export default async function SessionPage({
     return (
       <PageShell width="narrow">
         <PageHeader
-          back={{ label: "Back to dashboard", href: "/dashboard" }}
-          breadcrumb={[{ label: "Dashboard", href: "/dashboard" }, { label: workoutName }]}
+          breadcrumb={breadcrumb}
           title={workoutName}
           description={description}
         />
@@ -151,8 +162,7 @@ export default async function SessionPage({
     // set log and fit one screen; capped so checklist rows don't stretch.
     <PageShell width="narrow" className="max-w-5xl">
       <PageHeader
-        back={{ label: "Back to dashboard", href: "/dashboard" }}
-        breadcrumb={[{ label: "Dashboard", href: "/dashboard" }, { label: workoutName }]}
+        breadcrumb={breadcrumb}
         title={workoutName}
         description={description}
       />
@@ -167,11 +177,7 @@ export default async function SessionPage({
             {clientMemo && (
               <VoiceMemoPlayer
                 memo={clientMemo}
-                authorName={
-                  [session.client?.firstName, session.client?.lastName]
-                    .filter(Boolean)
-                    .join(" ") || "Client"
-                }
+                authorName={clientName}
               />
             )}
         </SectionCard>

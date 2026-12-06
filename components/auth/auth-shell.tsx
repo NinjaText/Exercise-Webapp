@@ -88,7 +88,7 @@ export function AuthShell({
   const footerContent = footer === undefined ? <LegalLinks /> : footer;
 
   return (
-    <div data-slot="auth-shell" className="grid min-h-dvh bg-surface lg:grid-cols-5">
+    <div data-slot="auth-shell" className="grid min-h-dvh bg-canvas lg:grid-cols-5">
       <div
         data-slot="auth-brand-panel"
         className="relative hidden min-h-dvh bg-sidebar-gradient text-sidebar-foreground lg:col-span-2 lg:flex"
@@ -153,7 +153,7 @@ export function AuthShell({
 
       <div
         data-slot="auth-panel"
-        className="flex min-h-dvh flex-col bg-surface lg:col-span-3"
+        className="flex min-h-dvh flex-col bg-canvas lg:col-span-3"
         style={{ paddingTop: "var(--safe-top)", paddingBottom: "var(--safe-bottom)" }}
       >
         <header

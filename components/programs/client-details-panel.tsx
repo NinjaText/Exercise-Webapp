@@ -67,7 +67,7 @@ export function ClientDetailsPanel({ client, className }: ClientDetailsPanelProp
   return (
     <Card className={cn("ring-1 ring-border shadow-none", className)}>
       <CardHeader>
-        <CardTitle className="text-base">Client Details</CardTitle>
+        <CardTitle className="text-base">Client details</CardTitle>
         <p className="text-sm text-muted-foreground">
           {client.firstName} {client.lastName}
         </p>
@@ -81,7 +81,7 @@ export function ClientDetailsPanel({ client, className }: ClientDetailsPanelProp
 
         {client.primaryDiagnosis && (
           <div className="rounded-md border border-info-border bg-info-soft px-3 py-2">
-            <span className="font-semibold text-info-foreground">Primary Diagnosis: </span>
+            <span className="font-semibold text-info-foreground">Primary diagnosis: </span>
             <span className="text-info-foreground">{client.primaryDiagnosis}</span>
             {secondaryDiagnoses.length > 0 && (
               <p className="mt-0.5 text-xs text-info-foreground">
@@ -93,35 +93,35 @@ export function ClientDetailsPanel({ client, className }: ClientDetailsPanelProp
 
         {/* Secondary diagnoses still deserve a home when no primary Dx is recorded */}
         {!client.primaryDiagnosis && secondaryDiagnoses.length > 0 && (
-          <DetailRow label="Secondary Diagnoses" value={secondaryDiagnoses.join(", ")} />
+          <DetailRow label="Secondary diagnoses" value={secondaryDiagnoses.join(", ")} />
         )}
 
         {client.painScore != null && <PainScore score={client.painScore} />}
 
         {client.activityLevel && (
-          <DetailRow label="Activity Level" value={client.activityLevel.toLowerCase()} capitalize />
+          <DetailRow label="Activity level" value={client.activityLevel.toLowerCase()} capitalize />
         )}
         {client.occupation && <DetailRow label="Occupation" value={client.occupation} />}
         {client.injuryDate && (
-          <DetailRow label="Injury Date" value={formatDate(client.injuryDate)} />
+          <DetailRow label="Injury date" value={formatDate(client.injuryDate)} />
         )}
         {client.limitations && <DetailRow label="Limitations" value={client.limitations} />}
         {client.comorbidities && <DetailRow label="Comorbidities" value={client.comorbidities} />}
         {client.functionalChallenges && (
-          <DetailRow label="Functional Challenges" value={client.functionalChallenges} />
+          <DetailRow label="Functional challenges" value={client.functionalChallenges} />
         )}
         {client.surgeryHistory && (
-          <DetailRow label="Surgery History" value={client.surgeryHistory} />
+          <DetailRow label="Surgery history" value={client.surgeryHistory} />
         )}
         {priorInjuries.length > 0 && (
-          <DetailRow label="Prior Injuries" value={priorInjuries.join(", ")} />
+          <DetailRow label="Prior injuries" value={priorInjuries.join(", ")} />
         )}
 
         {fitnessGoals.length > 0 && (
-          <BadgeRow label="Fitness Goals" items={fitnessGoals} variant="secondary" />
+          <BadgeRow label="Fitness goals" items={fitnessGoals} variant="secondary" />
         )}
         {availableEquipment.length > 0 && (
-          <BadgeRow label="Available Equipment" items={availableEquipment} variant="outline" />
+          <BadgeRow label="Available equipment" items={availableEquipment} variant="outline" />
         )}
       </CardContent>
     </Card>
@@ -176,7 +176,7 @@ function PainScore({ score }: { score: number }) {
         {Array.from({ length: 10 }).map((_, i) => (
           <div
             key={i}
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`size-2.5 rounded-full ${
               i < score
                 ? i < 3
                   ? "bg-success"

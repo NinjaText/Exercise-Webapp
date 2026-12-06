@@ -79,27 +79,28 @@ export function GlobalProgramActions({
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <MoreVertical className="h-4 w-4" />
+          <MoreVertical className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => router.push(`/admin/global-programs/${programId}/edit`)} className="flex items-center gap-2">
-            <Pencil className="h-4 w-4" />
+            <Pencil className="size-4" />
             Edit
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setAssignOpen(true)} className="flex items-center gap-2">
-            <Building2 className="h-4 w-4" />
-            Assign to Organizations
+            <Building2 className="size-4" />
+            Assign to organizations
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setPushConfirmOpen(true)} className="flex items-center gap-2">
-            <Send className="h-4 w-4" />
-            Push Update Notification
+            <Send className="size-4" />
+            Push update notification
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => setArchiveConfirmOpen(true)}
-            className="flex items-center gap-2 text-destructive focus:text-destructive"
+            variant="destructive"
+            className="flex items-center gap-2"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="size-4" />
             Archive
           </DropdownMenuItem>
         </DropdownMenuContent>

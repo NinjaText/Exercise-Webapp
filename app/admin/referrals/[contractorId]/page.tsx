@@ -1,3 +1,5 @@
+import { pluralize } from "@/lib/utils/formatting";
+import { EmptyState } from "@/components/shared/empty-state";
 import { notFound } from "next/navigation";
 import { CircleDollarSign, MousePointerClick, Pencil, UserCheck, Users, Wallet } from "lucide-react";
 import type { Commission, Payout } from "@prisma/client";
@@ -49,7 +51,7 @@ function RetentionCard({ g }: { g: RetentionProgress }) {
       </div>
       <p className="text-caption">
         {g.inWindow > 0
-          ? `${g.inWindow} paying subscriber${g.inWindow === 1 ? "" : "s"} still in the retention period${
+          ? `${pluralize(g.inWindow, "paying subscriber")} still in the retention period${
               g.nextDueAt ? ` · next check ${formatDate(g.nextDueAt)}` : ""
             }.`
           : "No subscribers currently in the retention period."}
@@ -301,7 +303,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ con
       {retention.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h2 className="text-lg font-semibold text-foreground">Retention bonuses</h2>
+            <h2 className="text-heading text-foreground">Retention bonuses</h2>
             <p className="text-caption">
               Checked daily against Stripe. Referrals made under different terms count toward separate bonuses.
             </p>
@@ -315,19 +317,19 @@ export default async function ContractorPage({ params }: { params: Promise<{ con
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Referrals</h2>
+        <h2 className="text-heading text-foreground">Referrals</h2>
         <DataList
           columns={referralColumns}
           data={referrals}
           keyExtractor={(r) => r.id}
-          emptyMessage="No sign-ups yet. Share the referral link to get started."
+          emptyState={<EmptyState size="compact" icon={UserCheck} title="No sign-ups yet" description="Share the referral link to get started." />}
         />
       </section>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-foreground">Commissions</h2>
+            <h2 className="text-heading text-foreground">Commissions</h2>
             <p className="text-caption">
               Unpaid {formatCents(balances.unpaidCents)} · Paid {formatCents(balances.paidCents)}
             </p>
@@ -338,13 +340,13 @@ export default async function ContractorPage({ params }: { params: Promise<{ con
           columns={commissionColumns}
           data={commissions}
           keyExtractor={(x) => x.id}
-          emptyMessage="Commissions are earned when a referred subscriber's first payment clears in Stripe."
+          emptyState={<EmptyState size="compact" icon={CircleDollarSign} title="No commissions yet" description="Commissions are earned when a referred subscriber's first payment clears in Stripe." />}
         />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Payouts</h2>
-        <DataList columns={payoutColumns} data={payouts} keyExtractor={(p) => p.id} emptyMessage="No payouts recorded yet." />
+        <h2 className="text-heading text-foreground">Payouts</h2>
+        <DataList columns={payoutColumns} data={payouts} keyExtractor={(p) => p.id} emptyState={<EmptyState size="compact" icon={Wallet} title="No payouts recorded yet" />} />
       </section>
     </PageShell>
   );

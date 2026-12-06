@@ -25,7 +25,7 @@ export default async function EditExercisePage({ params }: Props) {
   // (Universal is admin-curated). The library hides Edit on the same rule.
   const canEdit =
     user.role === "TRAINER" &&
-    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: sessionOrgId ?? user.clerkOrgId });
+    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: user.clerkOrgId ?? sessionOrgId });
   if (!canEdit) redirect(`/exercises/${id}`);
 
   return (
