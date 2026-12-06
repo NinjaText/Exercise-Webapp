@@ -13,6 +13,7 @@ import {
   getSessionStatusDot,
   getSessionStatusLabel,
 } from "@/lib/constants/session-status";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 export interface WeekStripSession {
   id: string;
@@ -128,7 +129,7 @@ function WeekStripCell({ day }: { day: WeekStripDay }) {
     <Link
       href={`/sessions/${session.id}`}
       className={className}
-      title={`${format(date, "EEE d MMM")} — ${label ?? "Workout"} (${getSessionStatusLabel(session.status)})`}
+      title={`${formatWeekdayDate(date)} — ${label ?? "Workout"} (${getSessionStatusLabel(session.status)})`}
     >
       {content}
     </Link>

@@ -35,7 +35,7 @@ export function RequestCoachingDialog({
         toast.error(res.error);
         return;
       }
-      toast.success("Request sent to your coach.");
+      toast.success("Request sent to your coach");
       setOpen(false);
       setNote("");
       router.refresh();

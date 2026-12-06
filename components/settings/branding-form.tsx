@@ -253,7 +253,7 @@ export function BrandingForm({
           footerHint="This can't be undone."
           footer={
             <Button type="button" variant="destructive" onClick={() => setConfirmOpen(true)} disabled={pending}>
-              {resetting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {resetting && <Loader2 className="mr-2 size-4 animate-spin" />}
               Reset to defaults
             </Button>
           }

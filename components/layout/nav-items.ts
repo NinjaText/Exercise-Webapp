@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Dumbbell,
+  Gauge,
   Inbox,
   LayoutDashboard,
   Library,
@@ -43,6 +44,11 @@ export const TRAINER_NAV: NavItem[] = [
   { href: "/programs", label: "Programs", icon: Library, tier: 2 },
   { href: "/exercises", label: "Exercises", icon: Dumbbell, tier: 2 },
   { href: "/nutrition", label: "Nutrition", icon: Apple, tier: 2 },
+  // Check-ins drops out for anyone without the checkIns capability (see
+  // CLIENT_NAV below); a club's house coach keeps it, since they coach.
+  { href: "/check-ins", label: "Check-ins", icon: ClipboardCheck, tier: 2 },
+  { href: "/habits", label: "Habits", icon: Repeat, tier: 2 },
+  { href: "/assessments", label: "Assessments", icon: Gauge, tier: 2 },
   { href: "/messages", label: "Inbox", icon: Inbox, tier: 1 },
   { href: "/reflections", label: "Reflections", icon: Sparkles, tier: 2 },
   { href: "/payments", label: "Payments", icon: CreditCard, tier: 2 },

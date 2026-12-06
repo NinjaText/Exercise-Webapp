@@ -84,3 +84,80 @@ export function GridSkeleton({ count = 6 }: { count?: number }) {
     </div>
   );
 }
+
+/** PageHeader placeholder: title + description, optional action button on the right. */
+export function PageHeaderSkeleton({ action = true }: { action?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <Skeleton className="h-7 w-44" />
+        <Skeleton className="mt-2 h-4 w-72 max-w-full" />
+      </div>
+      {action && <Skeleton className="h-9 w-32 shrink-0" />}
+    </div>
+  );
+}
+
+export type PageSkeletonVariant = "table" | "grid" | "dashboard" | "detail" | "calendar" | "form";
+
+/**
+ * Generic route-level loading state (UI standard 10): a PageHeader placeholder
+ * plus a body shaped like the page. Use it in a section's loading.tsx inside
+ * <PageShell> when the page has no bespoke skeleton:
+ *
+ *   export default function Loading() {
+ *     return <PageShell><PageSkeleton variant="table" /></PageShell>;
+ *   }
+ */
+export function PageSkeleton({
+  variant = "table",
+  action = true,
+}: {
+  variant?: PageSkeletonVariant;
+  action?: boolean;
+}) {
+  return (
+    <>
+      <PageHeaderSkeleton action={action} />
+      {variant === "table" && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 max-w-sm flex-1" />
+            <Skeleton className="h-9 w-40" />
+          </div>
+          <TableSkeleton rows={6} columns={4} />
+        </div>
+      )}
+      {variant === "grid" && <GridSkeleton />}
+      {variant === "dashboard" && <DashboardSkeleton />}
+      {variant === "detail" && (
+        <div className="flex flex-col gap-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      )}
+      {variant === "calendar" && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-9 w-48" />
+            <Skeleton className="h-9 w-40" />
+          </div>
+          <Skeleton className="h-[480px] w-full rounded-xl" />
+        </div>
+      )}
+      {variant === "form" && (
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
+}

@@ -25,6 +25,7 @@ import {
 } from "@/lib/utils/follow-along";
 import { cn } from "@/lib/utils";
 import { VideoSourceField } from "./video-source-field";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface DayDraft {
   /** Existing Workout id — sent back so the save updates the row in place and keeps its sessions. */
@@ -109,6 +110,7 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
   const [saving, setSaving] = useState(false);
   // A client's program is dated from its start date; a library program gets one when assigned.
   const hasClient = !!program?.clientId;
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; startDate?: string }>({});
   const [startDate, setStartDate] = useState(() =>
     format(program?.startDate ? toLocalCalendarDate(program.startDate) : new Date(), "yyyy-MM-dd")
   );
@@ -181,7 +183,8 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
 
   async function handleSave() {
     if (!name.trim()) {
-      toast.error("Give the program a name");
+      setFieldErrors((prev) => ({ ...prev, name: "Give the program a name" }));
+      document.getElementById("fa-name")?.focus();
       return;
     }
     if (uploadingDays.size > 0) {
@@ -198,7 +201,8 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
       return;
     }
     if (hasClient && !startDate) {
-      toast.error("Pick a start date for this program");
+      setFieldErrors((prev) => ({ ...prev, startDate: "Pick a start date for this program" }));
+      document.getElementById("fa-start")?.focus();
       return;
     }
 
@@ -287,7 +291,7 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
           </Button>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-heading text-foreground">
+              <h1 className="truncate text-title text-foreground">
                 {program ? "Edit follow-along program" : "New follow-along program"}
               </h1>
               {isDirty && (
@@ -298,7 +302,7 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
               )}
             </div>
             <p className="truncate text-caption">
-              {videoDayCount} video {videoDayCount === 1 ? "day" : "days"} · {days.length - videoDayCount} rest
+              {pluralize(videoDayCount, "video day")} · {days.length - videoDayCount} rest
             </p>
           </div>
           <Button type="button" onClick={handleSave} disabled={saving} className="min-w-28">
@@ -317,9 +321,19 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
             maxLength={200}
             autoComplete="off"
             placeholder="Program name"
-            onChange={(e) => setName(e.target.value)}
+            aria-invalid={!!fieldErrors.name}
+            aria-describedby={fieldErrors.name ? "fa-name-error" : undefined}
+            onChange={(e) => {
+              setName(e.target.value);
+              setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }}
             className="w-full bg-transparent text-title text-foreground outline-none placeholder:text-muted-foreground/60"
           />
+          {fieldErrors.name && (
+            <p id="fa-name-error" role="alert" className="text-caption text-danger-foreground">
+              {fieldErrors.name}
+            </p>
+          )}
           <label htmlFor="fa-description" className="sr-only">Description</label>
           <Textarea
             id="fa-description"
@@ -354,8 +368,24 @@ export function FollowAlongEditor({ program, assignClientId }: FollowAlongEditor
             {hasClient ? (
               <div className="space-y-1.5">
                 <Label htmlFor="fa-start">Start date</Label>
-                <Input id="fa-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-                <p className="text-caption">Day 1 lands on this date.</p>
+                <Input
+                  id="fa-start"
+                  type="date"
+                  value={startDate}
+                  aria-invalid={!!fieldErrors.startDate}
+                  aria-describedby={fieldErrors.startDate ? "fa-start-error" : undefined}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, startDate: undefined }));
+                  }}
+                />
+                {fieldErrors.startDate ? (
+                  <p id="fa-start-error" role="alert" className="text-caption text-danger-foreground">
+                    {fieldErrors.startDate}
+                  </p>
+                ) : (
+                  <p className="text-caption">Day 1 lands on this date.</p>
+                )}
               </div>
             ) : (
               <p className="flex items-start gap-2 self-center text-caption">

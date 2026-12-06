@@ -36,7 +36,7 @@ export function ConnectedAccountsPanel() {
       toast.success(`${providerName(account.provider)} disconnected`);
     } catch (error) {
       if (!isCancelledReverification(error)) {
-        toast.error(clerkErrorMessage(error, "We couldn't disconnect that account."));
+        toast.error(clerkErrorMessage(error, "Couldn't disconnect that account"));
       }
     } finally {
       setBusy(null);

@@ -9,6 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FormField } from "@/components/shared/form-section";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -49,7 +57,7 @@ interface AddHabitDialogProps {
 export function AddHabitDialog({
   clients,
   defaultClientId,
-  triggerLabel = "Add Habit",
+  triggerLabel = "Add habit",
 }: AddHabitDialogProps) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -61,6 +69,7 @@ export function AddHabitDialog({
   const [unit, setUnit]               = useState("");
   const [frequency, setFrequency]     = useState<"DAILY" | "WEEKLY">("DAILY");
   const [clientId, setClientId]     = useState(defaultClientId ?? "");
+  const [errors, setErrors]         = useState<{ name?: string; clientId?: string }>({});
 
   const isTrainer = Array.isArray(clients);
 
@@ -71,6 +80,7 @@ export function AddHabitDialog({
     setUnit("");
     setFrequency("DAILY");
     setClientId(defaultClientId ?? "");
+    setErrors({});
   }
 
   function handleOpenChange(next: boolean) {
@@ -81,13 +91,16 @@ export function AddHabitDialog({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!name.trim()) {
-      toast.error("Please enter a habit name");
+    const found: { name?: string; clientId?: string } = {};
+    if (isTrainer && !clientId) found.clientId = "Select a client";
+    if (!name.trim()) found.name = "Enter a habit name";
+    setErrors(found);
+    if (found.clientId) {
+      document.getElementById("habit-client")?.focus();
       return;
     }
-
-    if (isTrainer && !clientId) {
-      toast.error("Please select a client");
+    if (found.name) {
+      document.getElementById("habit-name")?.focus();
       return;
     }
 
@@ -102,7 +115,7 @@ export function AddHabitDialog({
       });
 
       if (result.success) {
-        toast.success("Habit created successfully");
+        toast.success("Habit created");
         setOpen(false);
         resetForm();
       } else {
@@ -115,14 +128,14 @@ export function AddHabitDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* base-ui DialogTrigger does not accept asChild — apply button styling directly */}
       <DialogTrigger className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 px-3 py-2 text-sm font-semibold transition-all max-sm:h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Plus className="h-4 w-4" />
+        <Plus className="size-4" />
         {triggerLabel}
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>Add a Habit</DialogTitle>
+            <DialogTitle>Add a habit</DialogTitle>
             <DialogDescription>
               Build a healthy routine by tracking daily or weekly habits.
             </DialogDescription>
@@ -131,40 +144,53 @@ export function AddHabitDialog({
           <div className="mt-5 space-y-5">
             {/* Client selector — trainer only */}
             {isTrainer && (
-              <div className="space-y-2">
-                <Label htmlFor="habit-client">Client</Label>
-                <select
-                  id="habit-client"
+              <FormField label="Client" htmlFor="habit-client" error={errors.clientId}>
+                <Select
                   value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  required
+                  onValueChange={(v) => {
+                    setClientId(v ?? "");
+                    setErrors((prev) => ({ ...prev, clientId: undefined }));
+                  }}
                   disabled={isPending}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm max-sm:h-10 max-sm:text-base transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  items={Object.fromEntries(
+                    clients!.map((p) => [p.id, [p.firstName, p.lastName].filter(Boolean).join(" ")]),
+                  )}
                 >
-                  <option value="">Select a client…</option>
-                  {clients!.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.firstName} {p.lastName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <SelectTrigger
+                    id="habit-client"
+                    aria-invalid={errors.clientId ? true : undefined}
+                    aria-describedby={errors.clientId ? "habit-client-error" : undefined}
+                  >
+                    <SelectValue placeholder="Select a client…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients!.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {[p.firstName, p.lastName].filter(Boolean).join(" ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
             )}
 
             {/* Habit name */}
-            <div className="space-y-2">
-              <Label htmlFor="habit-name">Habit name</Label>
+            <FormField label="Habit name" htmlFor="habit-name" error={errors.name}>
               <Input
                 id="habit-name"
                 placeholder="e.g. Drink 8 glasses of water"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                }}
                 autoFocus={!isTrainer}
                 disabled={isPending}
                 maxLength={80}
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "habit-name-error" : undefined}
               />
-            </div>
+            </FormField>
 
             {/* Icon picker */}
             <div className="space-y-2">
@@ -177,7 +203,7 @@ export function AddHabitDialog({
                     onClick={() => setIcon(emoji)}
                     disabled={isPending}
                     className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-lg text-xl transition-all",
+                      "flex size-10 items-center justify-center rounded-lg text-xl transition-all",
                       icon === emoji
                         ? "ring-2 ring-primary bg-primary/10"
                         : "ring-1 ring-border/50 hover:ring-border"
@@ -254,10 +280,10 @@ export function AddHabitDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isPending || !name.trim() || (isTrainer && !clientId)}
+              disabled={isPending}
             >
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Habit
+              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Save habit
             </Button>
           </DialogFooter>
         </form>

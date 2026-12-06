@@ -21,7 +21,7 @@ export function FieldInfo({ label, children }: { label: string; children: React.
           aria-label={`About ${label}`}
           className="ml-1 inline-flex align-middle text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
-          <Info className="h-3.5 w-3.5" />
+          <Info className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent className="max-w-64 text-xs">{children}</TooltipContent>
       </Tooltip>

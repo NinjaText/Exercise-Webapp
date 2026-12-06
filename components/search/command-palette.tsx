@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Users, Library, Dumbbell, Loader2, Search, SearchX, X } from "lucide-react"
 import { globalSearch, type SearchResults } from "@/actions/search-actions"
 import { useSearch } from "./search-provider"
+import { Button } from "@/components/ui/button"
+import { formatBodyRegion } from "@/lib/utils/formatting"
 
 const EMPTY: SearchResults = { clients: [], programs: [], exercises: [] }
 
@@ -125,17 +127,19 @@ export function CommandPalette({ role }: { role: "TRAINER" | "CLIENT" }) {
               className="h-14 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
             />
             {query && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setQuery("")}
-                className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:size-6"
+                className="shrink-0 text-muted-foreground"
+                aria-label="Clear search"
               >
                 <X className="size-3.5" />
-                <span className="sr-only">Clear search</span>
-              </button>
+              </Button>
             )}
-            <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-block">
-              ESC
+            <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-caption font-medium sm:inline-block">
+              Esc
             </kbd>
           </div>
 
@@ -228,8 +232,8 @@ export function CommandPalette({ role }: { role: "TRAINER" | "CLIENT" }) {
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate text-sm font-medium">{e.name}</span>
                         {e.bodyRegion && e.bodyRegion.length > 0 && (
-                          <span className="truncate text-xs text-muted-foreground capitalize">
-                            {e.bodyRegion.map((r: string) => r.replace(/_/g, " ").toLowerCase()).join(", ")}
+                          <span className="truncate text-caption">
+                            {e.bodyRegion.map(formatBodyRegion).join(", ")}
                           </span>
                         )}
                       </div>
@@ -240,7 +244,7 @@ export function CommandPalette({ role }: { role: "TRAINER" | "CLIENT" }) {
             )}
           </CommandList>
 
-          <div className="flex items-center justify-end gap-4 border-t border-border/60 bg-muted/30 px-4 py-2.5 text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-end gap-4 border-t border-border/60 bg-muted/30 px-4 py-2.5 text-caption">
             <span className="flex items-center gap-1.5">
               <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-medium">↑↓</kbd>
               Navigate

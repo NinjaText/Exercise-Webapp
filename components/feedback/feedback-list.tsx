@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatFeedbackRating } from "@/lib/utils/formatting";
 import { formatRelative } from "@/lib/utils/dates";
 import { Loader2, MessageSquare } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 
 interface FeedbackItem {
   id: string;
@@ -31,7 +32,7 @@ const ratingColors: Record<string, string> = {
   FELT_GOOD: "bg-success-soft text-success-foreground",
   MILD_DISCOMFORT: "bg-warning-soft text-warning-foreground",
   PAINFUL: "bg-danger-soft text-danger-foreground",
-  UNSURE_HOW_TO_PERFORM: "bg-info-soft text-info-foreground",
+  UNSURE_HOW_TO_PERFORM: "bg-brand-soft text-brand-foreground",
 };
 
 export function FeedbackList({
@@ -64,38 +65,38 @@ export function FeedbackList({
 
   if (items.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm text-center py-8">{emptyMessage}</p>
+      <EmptyState icon={MessageSquare} title={emptyMessage} size="compact" />
     );
   }
 
   return (
     <div className="space-y-3">
       {items.map((item) => (
-        <div key={item.id} className="p-4 rounded-md border space-y-2">
+        <div key={item.id} className="space-y-2 rounded-md border p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="font-medium text-sm">{item.exerciseName}</p>
+              <p className="text-label text-foreground">{item.exerciseName}</p>
               {item.clientName && (
-                <p className="text-muted-foreground text-xs">{item.clientName}</p>
+                <p className="text-caption">{item.clientName}</p>
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Badge className={`text-xs ${ratingColors[item.rating] ?? ""}`}>
+              <Badge className={ratingColors[item.rating] ?? ""}>
                 {formatFeedbackRating(item.rating)}
               </Badge>
-              <span className="text-muted-foreground text-xs">
+              <span className="text-caption">
                 {formatRelative(item.createdAt)}
               </span>
             </div>
           </div>
 
           {item.comment && (
-            <p className="text-sm text-muted-foreground">{item.comment}</p>
+            <p className="text-body text-muted-foreground">{item.comment}</p>
           )}
 
           {item.trainerResponse && (
-            <div className="bg-muted rounded p-2 text-sm">
-              <p className="text-xs font-medium mb-1">Trainer Response:</p>
+            <div className="rounded bg-muted p-2 text-body">
+              <p className="mb-1 text-caption font-medium">Trainer response:</p>
               <p>{item.trainerResponse}</p>
             </div>
           )}
@@ -116,7 +117,7 @@ export function FeedbackList({
                       onClick={() => handleRespond(item.id)}
                       disabled={isSubmitting}
                     >
-                      {isSubmitting && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                      {isSubmitting && <Loader2 className="mr-1 size-3 animate-spin" />}
                       Send
                     </Button>
                     <Button
@@ -137,7 +138,7 @@ export function FeedbackList({
                   variant="outline"
                   onClick={() => setRespondingTo(item.id)}
                 >
-                  <MessageSquare className="mr-1 h-3 w-3" />
+                  <MessageSquare className="mr-1 size-3" />
                   Respond
                 </Button>
               )}

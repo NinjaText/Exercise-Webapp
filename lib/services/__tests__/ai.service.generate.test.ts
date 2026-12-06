@@ -259,3 +259,26 @@ describe('generateWorkoutPlan — circuit content and dosage-flag gating', () =>
     expect(calf.trainerPrescribedDosage).toBe(false)
   })
 })
+
+describe('generateWorkoutPlan — exercise pool org scoping', () => {
+  it("reads only UNIVERSAL exercises plus the caller org's own", async () => {
+    modelReturns([])
+    await generateWorkoutPlan({ ...baseParams, callerOrgId: 'org_a' }).catch(() => undefined)
+    const where = mockFindMany.mock.calls[0][0].where
+    expect(where).toMatchObject({ isActive: true, isAssessment: false })
+    expect(where.OR).toEqual([
+      { source: 'UNIVERSAL' },
+      { source: 'ORGANIZATION', organizationId: 'org_a' },
+    ])
+  })
+
+  it('uses UNIVERSAL only when no org is given (global programs)', async () => {
+    modelReturns([])
+    await generateWorkoutPlan({ ...baseParams, callerOrgId: null }).catch(() => undefined)
+    expect(mockFindMany.mock.calls[0][0].where.OR).toEqual([{ source: 'UNIVERSAL' }])
+
+    mockFindMany.mockClear()
+    await generateWorkoutPlan(baseParams).catch(() => undefined)
+    expect(mockFindMany.mock.calls[0][0].where.OR).toEqual([{ source: 'UNIVERSAL' }])
+  })
+})

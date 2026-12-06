@@ -72,25 +72,19 @@ describe('bulkCreateExercisesAction — org routing', () => {
     )
   })
 
-  it('does not set organizationId when trainer has no clerkOrgId', async () => {
+  it('refuses a trainer with no clerkOrgId instead of falling back to Universal', async () => {
     mockUserFindUnique.mockResolvedValue(TRAINER_NO_ORG as any)
-    vi.mocked(prisma.exercise.create).mockImplementation((args: any) => args as any)
 
-    await bulkCreateExercisesAction([EXERCISE])
+    const result = await bulkCreateExercisesAction([EXERCISE])
 
-    expect(prisma.exercise.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.not.objectContaining({
-          source: 'ORGANIZATION',
-        }),
-      })
-    )
+    expect(result.success).toBe(false)
+    expect(prisma.exercise.create).not.toHaveBeenCalled()
   })
 })
 
 describe('bulkCreateExercisesAction — bodyRegion', () => {
   it('passes the bodyRegion array through to Prisma without re-wrapping it', async () => {
-    mockUserFindUnique.mockResolvedValue(TRAINER_NO_ORG as any)
+    mockUserFindUnique.mockResolvedValue(TRAINER_WITH_ORG as any)
     vi.mocked(prisma.exercise.create).mockImplementation((args: any) => args as any)
 
     await bulkCreateExercisesAction([{ ...EXERCISE, bodyRegion: ['LOWER_BODY', 'BALANCE'] }])
@@ -105,7 +99,7 @@ describe('bulkCreateExercisesAction — bodyRegion', () => {
 
 describe('bulkCreateExercisesAction — isAssessment', () => {
   it('persists isAssessment: true when a row is flagged', async () => {
-    mockUserFindUnique.mockResolvedValue(TRAINER_NO_ORG as any)
+    mockUserFindUnique.mockResolvedValue(TRAINER_WITH_ORG as any)
     vi.mocked(prisma.exercise.create).mockImplementation((args: any) => args as any)
 
     await bulkCreateExercisesAction([{ ...EXERCISE, isAssessment: true }])
@@ -118,7 +112,7 @@ describe('bulkCreateExercisesAction — isAssessment', () => {
   })
 
   it('defaults isAssessment to false when a row omits it', async () => {
-    mockUserFindUnique.mockResolvedValue(TRAINER_NO_ORG as any)
+    mockUserFindUnique.mockResolvedValue(TRAINER_WITH_ORG as any)
     vi.mocked(prisma.exercise.create).mockImplementation((args: any) => args as any)
 
     await bulkCreateExercisesAction([EXERCISE])
@@ -137,7 +131,7 @@ describe('bulk import duplicate detection', () => {
   ]
 
   beforeEach(() => {
-    mockUserFindUnique.mockResolvedValue(TRAINER_NO_ORG as any)
+    mockUserFindUnique.mockResolvedValue(TRAINER_WITH_ORG as any)
     vi.mocked(prisma.exercise.findMany).mockResolvedValue(LIBRARY as any)
   })
 

@@ -110,7 +110,7 @@ export default function LandingPage() {
                 key={label}
                 className="flex items-center gap-2.5 rounded-full border border-sand-line bg-white/60 px-4 py-2.5 text-sm text-ink backdrop-blur"
               >
-                <Icon className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                <Icon className="size-4" strokeWidth={1.6} aria-hidden />
                 {label}
               </li>
             ))}
@@ -152,8 +152,8 @@ export default function LandingPage() {
                     <h3 className="text-xl font-normal tracking-[-0.02em]">{a.title}</h3>
                     <p className="mt-1 text-xs leading-relaxed text-white/80">{a.description}</p>
                   </div>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-ink">
-                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-ink">
+                    <ArrowRight className="size-4" aria-hidden />
                   </span>
                 </div>
               </Link>

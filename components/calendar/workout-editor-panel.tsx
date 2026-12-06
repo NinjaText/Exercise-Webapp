@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
 import { UniversalVideoPlayer } from "@/components/exercises/universal-video-player";
 import {
@@ -81,6 +80,10 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { pluralize, formatBlockType } from "@/lib/utils/formatting";
+import { formatWeekdayDate } from "@/lib/utils/dates";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 // ---------------------------------------------------------------------------  // Types
 // ---------------------------------------------------------------------------  
@@ -145,14 +148,16 @@ interface WorkoutEditorPanelProps {
 // ---------------------------------------------------------------------------  // Block type config
 // ---------------------------------------------------------------------------  
 
+const DURATION_UNIT_ITEMS = { SEC: "sec", MIN: "min" };
+
 const BLOCK_TYPES = [
-  { value: 'NORMAL', label: 'Normal', color: 'bg-neutral' },
-  { value: 'WARMUP', label: 'Warmup', color: 'bg-success' },
-  { value: 'COOLDOWN', label: 'Cooldown', color: 'bg-info' },
-  { value: 'CIRCUIT', label: 'Circuit', color: 'bg-brand' },
-  { value: 'SUPERSET', label: 'Superset', color: 'bg-warning' },
-  { value: 'AMRAP', label: 'AMRAP', color: 'bg-danger' },
-  { value: 'EMOM', label: 'EMOM', color: 'bg-info' },
+  { value: 'NORMAL', label: formatBlockType('NORMAL'), color: 'bg-muted-foreground/50' },
+  { value: 'WARMUP', label: formatBlockType('WARMUP'), color: 'bg-primary/40' },
+  { value: 'COOLDOWN', label: formatBlockType('COOLDOWN'), color: 'bg-primary/40' },
+  { value: 'CIRCUIT', label: formatBlockType('CIRCUIT'), color: 'bg-primary' },
+  { value: 'SUPERSET', label: formatBlockType('SUPERSET'), color: 'bg-primary' },
+  { value: 'AMRAP', label: formatBlockType('AMRAP'), color: 'bg-primary' },
+  { value: 'EMOM', label: formatBlockType('EMOM'), color: 'bg-primary' },
 ] as const;
 
 function getBlockTypeConfig(type: string) {
@@ -353,17 +358,14 @@ function SortableExercise({
       {/* Exercise header */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3 flex-1">
-          <input
-            type="checkbox"
+          <Checkbox
+            aria-label="Select exercise"
             className={cn(
-              "h-4 w-4 shrink-0 rounded border-border cursor-pointer transition-opacity mt-1",
-              isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+              "mt-1 shrink-0 cursor-pointer transition-opacity",
+              isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             )}
             checked={!!isSelected}
-            onChange={(e) => {
-              e.stopPropagation();
-              onToggleSelect?.(e.target.checked);
-            }}
+            onCheckedChange={(checked) => onToggleSelect?.(checked === true)}
             onClick={(e) => e.stopPropagation()}
             disabled={sessionStatus === "COMPLETED"}
           />
@@ -372,7 +374,7 @@ function SortableExercise({
             {...listeners}
             className={`cursor-move p-1 -ml-1 ${sessionStatus === "COMPLETED" ? "opacity-0 cursor-default" : "hover:bg-muted text-muted-foreground/40 rounded opacity-0 group-hover:opacity-100 transition-opacity"}`}
           >
-            <GripVertical className="h-4 w-4" />
+            <GripVertical className="size-4" />
           </div>
           
           <div className="flex items-center gap-2 flex-1">
@@ -409,7 +411,7 @@ function SortableExercise({
             aria-label={expanded ? "Collapse exercise" : "Expand exercise"}
             aria-expanded={expanded}
           >
-            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
           </Button>
           
         <Button
@@ -417,10 +419,10 @@ function SortableExercise({
           size="icon-sm"
           className="text-muted-foreground hover:text-primary"
           onClick={loadHistory}
-          title="View Exercise History"
+          title="View exercise history"
           aria-label="View exercise history"
         >
-          <History className="h-3.5 w-3.5" />
+          <History className="size-3.5" />
         </Button>
 {(!sessionStatus || sessionStatus !== "COMPLETED") && (
   <DropdownMenu>
@@ -428,14 +430,14 @@ function SortableExercise({
       aria-label="Exercise actions"
       className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 motion-reduce:transition-none lg:opacity-0"
     >
-      <MoreVertical className="h-3.5 w-3.5" />
+      <MoreVertical className="size-3.5" />
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       <DropdownMenuItem
         variant="destructive"
         onClick={() => onDeleteExercise(blockIndex, exerciseIndex)}
       >
-        <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+        <Trash2 className="size-3.5 mr-1.5" />
         Delete
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -492,7 +494,7 @@ function SortableExercise({
                 <div className="relative text-center text-caption font-medium tabular-nums">                                                                               
                   {setIndex + 1}
                   {savingSetIds.has(set.id) && (
-                    <Loader2 className="h-2.5 w-2.5 animate-spin absolute -right-1 -top-1 text-primary" />                                                      
+                    <Loader2 className="size-2.5 animate-spin absolute -right-1 -top-1 text-primary" />                                                      
                   )}
                 </div>
                 
@@ -516,6 +518,7 @@ function SortableExercise({
                       disabled={isCompleted}
                     />
                     <Select
+                      items={DURATION_UNIT_ITEMS}
                       value={set.targetDurationUnit || "SEC"}
                       onValueChange={(v) => onSetUnitChange(blockIndex, exerciseIndex, setIndex, "targetDurationUnit", v)}
                       disabled={isCompleted}
@@ -530,9 +533,9 @@ function SortableExercise({
                     </Select>
                   </div>
                   {isCompleted && actualLog && (actualLog.actualReps != null || actualLog.actualDuration != null) && (
-                     <div className="absolute -right-2 -top-2 flex gap-0.5 z-10" title="Actual Performance">
+                     <div className="absolute -right-2 -top-2 flex gap-0.5 z-10" title="Actual performance">
                        <Badge variant="outline" className="flex h-4 items-center gap-0.5 bg-surface px-1 py-0 text-caption shadow-xs">
-                         <CheckCircle className="h-2.5 w-2.5" />
+                         <CheckCircle className="size-2.5" />
                          {actualLog.actualReps != null ? `${actualLog.actualReps}r` : ''}
                          {actualLog.actualReps != null && actualLog.actualDuration != null ? ' | ' : ''}
                          {actualLog.actualDuration != null ? `${actualLog.actualDuration}s` : ''}
@@ -560,9 +563,9 @@ function SortableExercise({
                     disabled={isCompleted}
                   />
                   {isCompleted && actualLog && actualLog.actualWeight != null && (
-                     <div className="absolute -right-2 -top-2 flex gap-0.5 z-10" title="Actual Weight">
+                     <div className="absolute -right-2 -top-2 flex gap-0.5 z-10" title="Actual weight">
                        <Badge variant="outline" className="flex h-4 items-center gap-0.5 bg-surface px-1 py-0 text-caption shadow-xs">
-                         <CheckCircle className="h-2.5 w-2.5" />
+                         <CheckCircle className="size-2.5" />
                          {actualLog.actualWeight}
                        </Badge>
                      </div>
@@ -599,7 +602,7 @@ function SortableExercise({
                     onClick={() => onDeleteSet(blockIndex, exerciseIndex, setIndex)}  
                     disabled={isCompleted}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="size-3" />
                   </Button>
                 </div>
               </div>
@@ -614,7 +617,7 @@ function SortableExercise({
               onClick={() => onAddSet(blockIndex, exerciseIndex)}
             >
               <Plus className="size-3.5" />
-              Add Set
+              Add set
             </Button>
           ) : null}
         </div>
@@ -683,6 +686,13 @@ export function WorkoutEditorPanel({
   const [pickerBlockId, setPickerBlockId] = useState<string | null>(null);      
   const [addingBlockType, setAddingBlockType] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // One confirm for the panel's destructive actions (workout, block, exercise).
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    run: () => Promise<void>;
+  } | null>(null);
+  const [confirmRunning, setConfirmRunning] = useState(false);
   const [duplicateDate, setDuplicateDate] = useState("");
   const [duplicating, setDuplicating] = useState(false);
   const [duplicatePopoverOpen, setDuplicatePopoverOpen] = useState(false);
@@ -703,7 +713,7 @@ export function WorkoutEditorPanel({
       loadSession(panelState.sessionId);
     } else if (panelState.mode === "creating") {
       setSession(null);
-      setWorkoutName("New Workout");
+      setWorkoutName("New workout");
       setNameChanged(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1109,7 +1119,7 @@ export function WorkoutEditorPanel({
       const sorted = Array.from(exerciseIdxs).sort((a, b) => a - b);
       const exs = sorted.map((i) => calendarExToClipboardEx(block.exercises[i]));
       const firstName = block.exercises[sorted[0]]?.exercise?.name ?? "Exercise";
-      const label = exs.length === 1 ? `"${firstName}"` : `${exs.length} exercises`;
+      const label = exs.length === 1 ? `"${firstName}"` : pluralize(exs.length, "exercise");
       copy({ type: "exercises", data: exs as any, label });
     }
   }
@@ -1295,9 +1305,9 @@ export function WorkoutEditorPanel({
 
   const dateLabel =
     panelState.mode === "creating"
-      ? format(panelState.date, "EEEE, MMM d, yyyy")
+      ? formatWeekdayDate(panelState.date)
       : session
-        ? format(toLocalCalendarDate(session.scheduledDate), "EEEE, MMM d, yyyy")
+        ? formatWeekdayDate(toLocalCalendarDate(session.scheduledDate))
         : "";
 
   return (
@@ -1312,7 +1322,7 @@ export function WorkoutEditorPanel({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <DialogTitle className="sr-only">
-                  {panelState.mode === "creating" ? "Create Workout" : "Edit Workout"}
+                  {panelState.mode === "creating" ? "Create workout" : "Edit workout"}
                 </DialogTitle>
                 {panelState.mode === "creating" && !session ? (
                   <Input
@@ -1349,7 +1359,7 @@ export function WorkoutEditorPanel({
                       aria-label="Duplicate workout to another date"
                       className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                     >
-                      <Copy className="h-4 w-4" />
+                      <Copy className="size-4" />
                     </PopoverTrigger>
                     <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-4">
                       <label htmlFor="duplicate-workout-date" className="text-label text-foreground">Duplicate workout to</label>
@@ -1375,15 +1385,21 @@ export function WorkoutEditorPanel({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    onClick={handleDeleteSession}
+                    onClick={() =>
+                      setPendingConfirm({
+                        title: "Delete this workout?",
+                        description: "It comes off the client's calendar, with its blocks and exercises. This cannot be undone.",
+                        run: handleDeleteSession,
+                      })
+                    }
                     disabled={deleting}
                     aria-label="Delete workout"
                     className="text-destructive hover:text-destructive"
                   >
                     {deleting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="size-4 animate-spin" />
                     ) : (
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="size-4" />
                     )}
                   </Button>
                 )}
@@ -1412,13 +1428,13 @@ export function WorkoutEditorPanel({
                     <button
                       onClick={handleCreateWorkout}
                       disabled={saving || !workoutName.trim()}
-                      className="group flex flex-col items-center gap-3 rounded-xl bg-surface p-4 text-left shadow-xs ring-1 ring-border outline-none transition-colors hover:bg-info-soft hover:ring-info-border focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none sm:p-6"
+                      className="group flex flex-col items-center gap-3 rounded-xl bg-surface p-4 text-left shadow-xs ring-1 ring-border outline-none transition-colors hover:bg-brand-soft hover:ring-brand-border focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none sm:p-6"
                     >
-                      <div className="flex size-12 items-center justify-center rounded-full bg-info-soft text-info-foreground transition-colors group-hover:bg-info-border motion-reduce:transition-none">
+                      <div className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-foreground transition-colors group-hover:bg-brand-border motion-reduce:transition-none">
                         {saving ? (
-                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <Loader2 className="size-5 animate-spin" />
                         ) : (
-                          <Plus className="h-5 w-5" />
+                          <Plus className="size-5" />
                         )}
                       </div>
                       <div className="text-center">
@@ -1440,7 +1456,7 @@ export function WorkoutEditorPanel({
                       className="group flex flex-col items-center gap-3 rounded-xl bg-surface p-4 text-left shadow-xs ring-1 ring-border outline-none transition-colors hover:bg-brand-soft hover:ring-brand-border focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:p-6"
                     >
                       <div className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-foreground transition-colors group-hover:bg-brand-border motion-reduce:transition-none">
-                        <Sparkles className="h-5 w-5" />
+                        <Sparkles className="size-5" />
                       </div>
                       <div className="text-center">
                         <p className="text-label text-foreground">Generate with AI</p>
@@ -1469,7 +1485,7 @@ export function WorkoutEditorPanel({
                     <div className="rounded-lg border border-success-border bg-success-soft p-4 text-body text-success-foreground">
                       <div className="mb-1 flex items-center gap-2 text-label">
                         <CheckCircle className="size-4" aria-hidden />
-                        Client Feedback
+                        Client feedback
                       </div>
                       <div className="grid gap-1">
                         {getFeelingLabel(session.feelingRating) && (
@@ -1502,11 +1518,11 @@ export function WorkoutEditorPanel({
                         className={cn(
                           "relative mb-2 rounded-lg transition-shadow motion-reduce:transition-none",
                           selection.level === "block" && selection.blockIndex === blockIndex
-                            ? "ring-2 ring-info/40"
+                            ? "ring-2 ring-primary/40"
                             : "",
                           clipboard?.type === "exercises" &&
                           hoveredPasteTarget === `block-${blockIndex}`
-                            ? "outline outline-2 outline-dashed outline-info"
+                            ? "outline outline-2 outline-dashed outline-primary"
                             : ""
                         )}
                         onMouseEnter={() => {
@@ -1562,7 +1578,7 @@ export function WorkoutEditorPanel({
                               aria-label="Add exercise"
                             >
                               <Plus className="size-3.5" />
-                              <span className="hidden sm:inline">Add Exercise</span>
+                              <span className="hidden sm:inline">Add exercise</span>
                             </Button>
 
                             <DropdownMenu>
@@ -1583,10 +1599,18 @@ export function WorkoutEditorPanel({
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   variant="destructive"
-                                  onClick={() => handleDeleteBlock(blockIndex)}
+                                  onClick={() =>
+                                    setTimeout(() =>
+                                      setPendingConfirm({
+                                        title: "Delete this block?",
+                                        description: "Its exercises are removed from this workout too. This cannot be undone.",
+                                        run: () => handleDeleteBlock(blockIndex),
+                                      }),
+                                    0)
+                                  }
                                 >
-                                  <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-                                  Delete Block
+                                  <Trash2 className="size-3.5 mr-1.5" />
+                                  Delete block
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -1620,7 +1644,13 @@ export function WorkoutEditorPanel({
                                   onSetChange={handleSetChange}
                                   onSetUnitChange={handleSetUnitChange}
                                   onDeleteSet={handleDeleteSet}
-                                  onDeleteExercise={handleDeleteExercise}
+                                  onDeleteExercise={(bi: number, ei: number) =>
+                                    setPendingConfirm({
+                                      title: "Remove this exercise?",
+                                      description: "It comes out of this workout, with its sets. This cannot be undone.",
+                                      run: () => handleDeleteExercise(bi, ei),
+                                    })
+                                  }
                                   onAddSet={handleAddSet}
                                   onUpdateNotes={handleUpdateExerciseNotes}
                                   isSelected={
@@ -1692,7 +1722,7 @@ export function WorkoutEditorPanel({
                 {saving ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : null}
-                Save Name
+                Save name
               </Button>
             </DialogFooter>
           )}
@@ -1701,6 +1731,27 @@ export function WorkoutEditorPanel({
           </DialogDescription>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingConfirm}
+        onOpenChange={(open) => !open && setPendingConfirm(null)}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        confirmLabel="Delete"
+        pendingLabel="Deleting..."
+        pending={confirmRunning}
+        variant="destructive"
+        onConfirm={async () => {
+          if (!pendingConfirm) return;
+          setConfirmRunning(true);
+          try {
+            await pendingConfirm.run();
+          } finally {
+            setConfirmRunning(false);
+            setPendingConfirm(null);
+          }
+        }}
+      />
 
       {/* Exercise picker dialog */}
       <ExercisePickerDialog

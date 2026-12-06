@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
+import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { ChevronRight, ChevronDown, Users } from "lucide-react";
 import { DataList, type Column } from "@/components/shared/data-list";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -22,20 +24,6 @@ type ClientOf = TrainerWithClients["clients"][number];
 type Row =
   | { kind: "trainer"; trainer: TrainerWithClients }
   | { kind: "client"; trainerId: string; client: ClientOf };
-
-function UserAvatar({ imageUrl, firstName, lastName }: { imageUrl: string | null; firstName: string; lastName: string }) {
-  return (
-    <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted overflow-hidden">
-      {imageUrl ? (
-        <Image src={imageUrl} alt="" fill className="object-cover" />
-      ) : (
-        <span className="text-label font-bold text-muted-foreground">
-          {firstName[0]}{lastName[0]}
-        </span>
-      )}
-    </div>
-  );
-}
 
 export function TrainersWithClientsTable({ trainers }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -73,17 +61,22 @@ export function TrainersWithClientsTable({ trainers }: Props) {
           return (
             // Phones: extra right room for the three row actions in the card corner.
             <div className="flex w-full min-w-0 items-center gap-3 max-sm:pr-16">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => toggleExpanded(trainer.id)}
-                className="relative shrink-0 text-muted-foreground after:absolute after:-inset-3 hover:text-foreground"
+                className="relative shrink-0 text-muted-foreground hover:text-foreground"
                 aria-label={isExpanded ? "Collapse clients" : "Expand clients"}
               >
-                {isExpanded
-                  ? <ChevronDown className="h-4 w-4" />
-                  : <ChevronRight className="h-4 w-4" />}
-              </button>
-              <UserAvatar imageUrl={trainer.imageUrl} firstName={trainer.firstName} lastName={trainer.lastName} />
+                {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+              </Button>
+              <UserAvatar
+                imageUrl={trainer.imageUrl}
+                firstName={trainer.firstName}
+                lastName={trainer.lastName}
+                email={trainer.email}
+              />
               <div className="min-w-0">
                 <p className={`font-medium truncate ${!trainer.isActive ? "italic text-muted-foreground" : "text-foreground"}`}>
                   {trainer.firstName} {trainer.lastName}
@@ -95,9 +88,9 @@ export function TrainersWithClientsTable({ trainers }: Props) {
         }
         const { client } = row;
         return (
-          <div className="flex w-full min-w-0 items-center gap-3 pl-9">
+          <div className="flex w-full min-w-0 items-center gap-3 pl-10">
             <div className="w-px h-4 bg-border shrink-0" />
-            <UserAvatar imageUrl={client.imageUrl} firstName={client.firstName} lastName={client.lastName} />
+            <UserAvatar imageUrl={client.imageUrl} firstName={client.firstName} lastName={client.lastName} email={client.email} />
             <div className="min-w-0">
               <p className={`font-medium text-body truncate ${!client.isActive ? "italic text-muted-foreground" : "text-foreground"}`}>
                 {client.firstName} {client.lastName}
@@ -117,7 +110,7 @@ export function TrainersWithClientsTable({ trainers }: Props) {
             status="TRAINER"
             dot={false}
             size="sm"
-            label={`Trainer · ${row.trainer.clients.length} client${row.trainer.clients.length !== 1 ? "s" : ""}`}
+            label={`Trainer · ${pluralize(row.trainer.clients.length, "client")}`}
           />
         ) : (
           <StatusBadge status="CLIENT" dot={false} size="sm" label="Client" />
@@ -128,7 +121,7 @@ export function TrainersWithClientsTable({ trainers }: Props) {
       header: "Status",
       className: "hidden lg:table-cell",
       render: (row) => {
-        // Same rule as the All Users table, so a user reads the same in both views.
+        // Same rule as the All users table, so a user reads the same in both views.
         const user = row.kind === "trainer" ? row.trainer : row.client;
         return (
           <StatusBadge status={!user.isActive ? "ARCHIVED" : user.onboarded ? "ACTIVE" : "ONBOARDING"} size="sm" />
@@ -147,7 +140,7 @@ export function TrainersWithClientsTable({ trainers }: Props) {
       header: "Joined",
       render: (row) => {
         const createdAt = row.kind === "trainer" ? row.trainer.createdAt : row.client.createdAt;
-        return <span className="text-caption">{format(new Date(createdAt), "MMM d, yyyy")}</span>;
+        return <span className="text-caption">{formatDate(createdAt)}</span>;
       },
     },
     {

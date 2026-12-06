@@ -8,6 +8,7 @@ import { BrandStyle } from "@/components/branding/brand-style";
 import { OrgIdentity } from "@/components/branding/org-identity";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { BuyButton } from "./buy-button";
+import { formatStripeAmount } from "@/lib/utils/money";
 
 export async function generateMetadata({
   params,
@@ -39,7 +40,7 @@ export default async function SalesPage({
   const branding = await getOrgBranding(pkg.trainer.clerkOrgId ?? null);
   const brandingVm = toViewModel(branding);
 
-  const price = (pkg.priceInCents / 100).toFixed(2);
+  const price = formatStripeAmount(pkg.priceInCents, "usd");
   const bundle = pkg.upsell && pkg.upsell.programTemplateId ? pkg.upsell : null;
 
   return (
@@ -56,14 +57,14 @@ export default async function SalesPage({
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
             <div className="flex flex-col gap-1">
-              <p className="text-display tabular-nums text-foreground">${price}</p>
+              <p className="text-display tabular-nums text-foreground">{price}</p>
               <p className="text-caption">One-time payment</p>
             </div>
             <BuyButton
               slug={pkg.slug!}
               bundle={
                 bundle
-                  ? { name: bundle.name, price: (bundle.priceInCents / 100).toFixed(2), description: bundle.description ?? "" }
+                  ? { name: bundle.name, price: formatStripeAmount(bundle.priceInCents, "usd"), description: bundle.description ?? "" }
                   : null
               }
             />

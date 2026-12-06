@@ -51,7 +51,7 @@ export function CopyField({ label, value, mono = false }: { label: string; value
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             } catch {
-              toast.error("Couldn't copy — select the text instead.");
+              toast.error("Couldn't copy — select the text instead");
             }
           }}
         >
@@ -235,12 +235,15 @@ export function ReversePayoutButton({ payoutId, amount }: { payoutId: string; am
         title={`Reverse ${amount} payout?`}
         description="Use this when a payout was recorded by mistake. Its commissions go back to unpaid; the payout stays in the history marked reversed."
         confirmLabel="Reverse payout"
+        pendingLabel="Reversing…"
+        pending={pending}
         variant="destructive"
         onConfirm={() =>
           startTransition(async () => {
             const res = await reversePayoutAction(payoutId);
             if (res.ok) toast.success("Payout reversed");
             else toast.error(res.error);
+            setOpen(false);
           })
         }
       />
@@ -255,13 +258,30 @@ export function VoidCommissionButton({ commissionId, label }: { commissionId: st
   const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="sm" className="relative z-10" />}>Void</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Void commission</DialogTitle>
-          <DialogDescription>{label}. A voided commission no longer counts toward the balance. This can&apos;t be undone.</DialogDescription>
-        </DialogHeader>
+    <>
+      <Button variant="ghost" size="sm" className="relative z-10" onClick={() => setOpen(true)}>
+        Void
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Void commission?"
+        description={`${label}. A voided commission no longer counts toward the balance. This can't be undone.`}
+        confirmLabel="Void commission"
+        pendingLabel="Voiding…"
+        variant="destructive"
+        pending={pending}
+        confirmDisabled={reason.trim().length < 3}
+        onConfirm={() =>
+          startTransition(async () => {
+            const res = await voidCommissionAction({ id: commissionId, reason });
+            if (res.ok) {
+              toast.success("Commission voided");
+              setOpen(false);
+            } else toast.error(res.error);
+          })
+        }
+      >
         <div className="space-y-1.5">
           <Label htmlFor="void-reason">Reason</Label>
           <Textarea
@@ -272,25 +292,8 @@ export function VoidCommissionButton({ commissionId, label }: { commissionId: st
             placeholder="e.g. Subscriber refunded their first payment"
           />
         </div>
-        <DialogFooter>
-          <Button
-            variant="destructive"
-            disabled={pending || reason.trim().length < 3}
-            onClick={() =>
-              startTransition(async () => {
-                const res = await voidCommissionAction({ id: commissionId, reason });
-                if (res.ok) {
-                  toast.success("Commission voided");
-                  setOpen(false);
-                } else toast.error(res.error);
-              })
-            }
-          >
-            {pending ? "Voiding…" : "Void commission"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </ConfirmDialog>
+    </>
   );
 }
 
@@ -375,6 +378,8 @@ export function DeleteContractorButton({ contractorId, name }: { contractorId: s
         title={`Delete ${name}?`}
         description="They have no referrals or commissions yet, so nothing else is affected. Their link stops working."
         confirmLabel="Delete contractor"
+        pendingLabel="Deleting…"
+        pending={pending}
         variant="destructive"
         onConfirm={() =>
           startTransition(async () => {
@@ -382,7 +387,10 @@ export function DeleteContractorButton({ contractorId, name }: { contractorId: s
             if (res.ok) {
               toast.success("Contractor deleted");
               router.push("/admin/referrals");
-            } else toast.error(res.error);
+            } else {
+              toast.error(res.error);
+              setOpen(false);
+            }
           })
         }
       />

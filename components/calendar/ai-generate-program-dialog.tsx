@@ -14,12 +14,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { FormField } from "@/components/shared/form-section";
-import { cn } from "@/lib/utils";
-import { NATIVE_SELECT_CLASS } from "@/lib/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DIFFICULTY_LEVELS, FITNESS_GOALS } from "@/lib/utils/constants";
 import { generateProgramAction } from "@/actions/program-actions";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { pluralize } from "@/lib/utils/formatting";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 interface CircuitConfig {
   id: string;
@@ -31,16 +32,27 @@ interface CircuitConfig {
 }
 
 const CIRCUIT_FOCUS_OPTIONS = [
-  { value: "WARMUP", label: "Warm Up" },
+  { value: "WARMUP", label: "Warm-up" },
   { value: "LOWER_BODY", label: "Lower Body" },
   { value: "UPPER_BODY", label: "Upper Body" },
   { value: "CORE", label: "Core" },
   { value: "FULL_BODY", label: "Full Body" },
   { value: "BALANCE", label: "Balance" },
   { value: "FLEXIBILITY", label: "Flexibility / Mobility" },
-  { value: "COOLDOWN", label: "Cool Down" },
+  { value: "COOLDOWN", label: "Cool-down" },
   { value: "CARDIO", label: "Cardio" },
 ];
+const CIRCUIT_FOCUS_ITEMS: Record<string, string> = Object.fromEntries(
+  CIRCUIT_FOCUS_OPTIONS.map((o) => [o.value, o.label])
+);
+const SESSION_LENGTH_OPTIONS = [15, 20, 25, 30, 45, 60];
+const SESSION_LENGTH_ITEMS: Record<string, string> = Object.fromEntries(
+  SESSION_LENGTH_OPTIONS.map((m) => [String(m), `${m} minutes`])
+);
+const DAY_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const DAY_COUNT_ITEMS: Record<string, string> = Object.fromEntries(
+  DAY_COUNT_OPTIONS.map((d) => [String(d), pluralize(d, "day")])
+);
 
 interface AiGenerateProgramDialogProps {
   open: boolean;
@@ -69,6 +81,7 @@ export function AiGenerateProgramDialog({
 
   const [loading, setLoading] = useState(false);
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<{ goals?: string; weekdays?: string }>({});
   const [difficulty, setDifficulty] = useState("BEGINNER");
   const [duration, setDuration] = useState(25);
   const [daysPerWeek, setDaysPerWeek] = useState(3);
@@ -78,21 +91,23 @@ export function AiGenerateProgramDialog({
     "Friday",
   ]);
   const [circuits, setCircuits] = useState<CircuitConfig[]>([
-    { id: "1", name: "Warm Up", focusType: "WARMUP", exerciseCount: 4, rounds: 1, restBetweenRounds: null },
-    { id: "2", name: "Main Circuit", focusType: "FULL_BODY", exerciseCount: 6, rounds: 3, restBetweenRounds: 60 },
-    { id: "3", name: "Cool Down", focusType: "COOLDOWN", exerciseCount: 3, rounds: 1, restBetweenRounds: null },
+    { id: "1", name: "Warm-up", focusType: "WARMUP", exerciseCount: 4, rounds: 1, restBetweenRounds: null },
+    { id: "2", name: "Main circuit", focusType: "FULL_BODY", exerciseCount: 6, rounds: 3, restBetweenRounds: 60 },
+    { id: "3", name: "Cool-down", focusType: "COOLDOWN", exerciseCount: 3, rounds: 1, restBetweenRounds: null },
   ]);
   const [subjective, setSubjective] = useState("");
   const [trainerPrompt, setTrainerPrompt] = useState("");
   const [notes, setNotes] = useState("");
 
   function toggleGoal(goal: string) {
+    setFieldErrors((prev) => ({ ...prev, goals: undefined }));
     setSelectedGoals((prev) =>
       prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]
     );
   }
 
   function toggleWeekday(day: string) {
+    setFieldErrors((prev) => ({ ...prev, weekdays: undefined }));
     setSelectedWeekdays((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
     );
@@ -138,16 +153,15 @@ export function AiGenerateProgramDialog({
   }
 
   async function handleGenerate() {
-    if (selectedGoals.length === 0) {
-      toast.error("Please select at least one program goal");
-      return;
-    }
-    if (selectedWeekdays.length === 0) {
-      toast.error("Please select at least one training day");
-      return;
-    }
-    if (selectedWeekdays.length !== daysPerWeek) {
-      toast.error("Days per week must match your selected weekdays");
+    const nextErrors: { goals?: string; weekdays?: string } = {};
+    if (selectedGoals.length === 0) nextErrors.goals = "Select at least one program goal";
+    if (selectedWeekdays.length === 0) nextErrors.weekdays = "Select at least one training day";
+    else if (selectedWeekdays.length !== daysPerWeek)
+      nextErrors.weekdays = `Select exactly ${pluralize(daysPerWeek, "day")} to match days per week`;
+    setFieldErrors(nextErrors);
+    if (nextErrors.goals || nextErrors.weekdays) {
+      const group = document.getElementById(nextErrors.goals ? "ai-generate-goals" : "ai-generate-weekdays");
+      group?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
 
@@ -174,7 +188,7 @@ export function AiGenerateProgramDialog({
     setLoading(false);
 
     if (result.success) {
-      toast.success("Program generated and scheduled!");
+      toast.success("Program generated and scheduled");
       onOpenChange(false);
       onSuccess();
     } else {
@@ -195,7 +209,7 @@ export function AiGenerateProgramDialog({
           <DialogDescription>
             Program starts{" "}
             <span className="font-medium text-foreground">
-              {format(initialDate, "EEEE, MMMM d, yyyy")}
+              {formatWeekdayDate(initialDate)}
             </span>
           </DialogDescription>
         </DialogHeader>
@@ -203,8 +217,14 @@ export function AiGenerateProgramDialog({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-5 px-4 py-5 sm:px-6">
             {/* Program Goals */}
-            <FormField label="Program goals" required>
-              <div role="group" aria-label="Program goals" className="flex flex-wrap gap-2">
+            <FormField label="Program goals" htmlFor="ai-generate-goals" required error={fieldErrors.goals}>
+              <div
+                id="ai-generate-goals"
+                role="group"
+                aria-label="Program goals"
+                aria-describedby={fieldErrors.goals ? "ai-generate-goals-error" : undefined}
+                className="flex flex-wrap gap-2"
+              >
                 {FITNESS_GOALS.map((goal) => (
                   <Button
                     key={goal}
@@ -241,28 +261,28 @@ export function AiGenerateProgramDialog({
             {/* Duration + Days Per Week */}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Session duration (minutes)" htmlFor="ai-generate-duration">
-                <select
-                  id="ai-generate-duration"
-                  className={NATIVE_SELECT_CLASS}
-                  value={duration}
-                  onChange={(e) => setDuration(Number(e.target.value))}
-                >
-                  {[15, 20, 25, 30, 45, 60].map((m) => (
-                    <option key={m} value={m}>{m} minutes</option>
-                  ))}
-                </select>
+                <Select items={SESSION_LENGTH_ITEMS} value={String(duration)} onValueChange={(v) => v && setDuration(Number(v))}>
+                  <SelectTrigger id="ai-generate-duration">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SESSION_LENGTH_OPTIONS.map((m) => (
+                      <SelectItem key={m} value={String(m)}>{SESSION_LENGTH_ITEMS[String(m)]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </FormField>
               <FormField label="Days per week" htmlFor="ai-generate-days">
-                <select
-                  id="ai-generate-days"
-                  className={NATIVE_SELECT_CLASS}
-                  value={daysPerWeek}
-                  onChange={(e) => setDaysPerWeek(Number(e.target.value))}
-                >
-                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                    <option key={d} value={d}>{d} {d === 1 ? "day" : "days"}</option>
-                  ))}
-                </select>
+                <Select items={DAY_COUNT_ITEMS} value={String(daysPerWeek)} onValueChange={(v) => v && setDaysPerWeek(Number(v))}>
+                  <SelectTrigger id="ai-generate-days">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DAY_COUNT_OPTIONS.map((d) => (
+                      <SelectItem key={d} value={String(d)}>{DAY_COUNT_ITEMS[String(d)]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </FormField>
             </div>
 
@@ -328,18 +348,22 @@ export function AiGenerateProgramDialog({
                       aria-label={`Circuit ${index + 1} name`}
                       className="h-8 min-w-0 flex-1 text-body"
                     />
-                    <select
+                    <Select
+                      items={CIRCUIT_FOCUS_ITEMS}
                       value={circuit.focusType}
-                      onChange={(e) => updateCircuit(circuit.id, { focusType: e.target.value })}
-                      aria-label={`Circuit ${index + 1} focus`}
-                      className={cn(NATIVE_SELECT_CLASS, "h-8 min-w-0 flex-1 px-2")}
+                      onValueChange={(v) => v && updateCircuit(circuit.id, { focusType: v })}
                     >
-                      {CIRCUIT_FOCUS_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger size="sm" aria-label={`Circuit ${index + 1} focus`} className="min-w-0 flex-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CIRCUIT_FOCUS_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <div className="flex shrink-0 items-center gap-1">
                       <Input
                         type="number"
@@ -411,9 +435,17 @@ export function AiGenerateProgramDialog({
             {/* Training Days */}
             <FormField
               label="Training days"
-              hint={`Select exactly ${daysPerWeek} day${daysPerWeek === 1 ? "" : "s"}.`}
+              htmlFor="ai-generate-weekdays"
+              error={fieldErrors.weekdays}
+              hint={`Select exactly ${pluralize(daysPerWeek, "day")}.`}
             >
-              <div role="group" aria-label="Training days" className="flex flex-wrap gap-2">
+              <div
+                id="ai-generate-weekdays"
+                role="group"
+                aria-label="Training days"
+                aria-describedby={fieldErrors.weekdays ? "ai-generate-weekdays-error" : undefined}
+                className="flex flex-wrap gap-2"
+              >
                 {weekDays.map((day) => (
                   <Button
                     key={day}

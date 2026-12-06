@@ -37,15 +37,15 @@ export function ClientAdherenceSummary({
         role={completionRate >= 70 ? "success" : completionRate >= 40 ? "warning" : "danger"}
         href={`/clients/${clientId}/adherence`}
       />
-      <StatCard size="compact" label="Completed" value={completed} icon={CheckCircle2} role="success" />
+      <StatCard size="compact" label="Completed" value={completed} icon={CheckCircle2} role="brand" />
       <StatCard
         size="compact"
         label="Missed"
         value={missedOrSkipped}
         icon={XCircle}
-        role={missedOrSkipped > 0 ? "warning" : "neutral"}
+        role={missedOrSkipped > 0 ? "warning" : "brand"}
       />
-      <StatCard size="compact" label="Avg RPE" value={avgRPE != null ? `${avgRPE}/10` : "—"} icon={Gauge} />
+      <StatCard size="compact" label="Avg RPE" value={avgRPE != null ? `${avgRPE}/10` : "—"} icon={Gauge} role="brand" />
     </div>
   );
 }

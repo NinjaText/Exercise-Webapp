@@ -1,11 +1,12 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Body of one settings tab: a vertical stack of SettingsPanels. Width and
- * centering come from the settings layout, so header, tabs and cards align.
+ * Body of one settings tab: a vertical stack of SettingsPanels. The settings
+ * header spans the normal page width like every other page; the cards are a
+ * left-aligned column capped at 1024px so form fields stay a readable length.
  */
 export function SettingsPanels({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("flex w-full flex-col gap-6", className)}>{children}</div>;
+  return <div className={cn("flex w-full max-w-5xl flex-col gap-6", className)}>{children}</div>;
 }
 
 interface SettingsPanelProps {
@@ -41,7 +42,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const heading = (
     <div className="min-w-0">
-      <h2 className={cn("text-base font-semibold tracking-tight", tone === "danger" && "text-danger-foreground")}>
+      <h2 className={cn("text-heading", tone === "danger" && "text-danger-foreground")}>
         {title}
       </h2>
       {description && <div className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</div>}

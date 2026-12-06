@@ -36,7 +36,7 @@ export function MarketingFooter() {
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 sm:px-6 lg:grid-cols-5 lg:px-10">
         <div className="col-span-2">
           <ProductLogo surface="light" className="h-5" />
-          <p className="mt-3 text-[11px] tracking-[0.22em] text-ink-soft uppercase">{PRODUCT_EXPANSION}</p>
+          <p className="mt-3 text-xs tracking-[0.22em] text-ink-soft uppercase">{PRODUCT_EXPANSION}</p>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
             Personalized exercise, recovery, and performance for clubs, professionals, and individuals.
           </p>

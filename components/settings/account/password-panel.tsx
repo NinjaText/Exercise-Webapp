@@ -56,7 +56,7 @@ export function PasswordPanel() {
       toast.success(hasPassword ? "Password changed" : "Password set");
     } catch (err) {
       if (!isCancelledReverification(err)) {
-        const message = clerkErrorMessage(err, "We couldn't update your password. Please try again.");
+        const message = clerkErrorMessage(err, "Couldn't update your password. Try again");
         setError(message);
         toast.error(message);
       }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/shared/form-section";
 import { verifyJoinCodeAction } from "@/actions/club-join-actions";
 
 export function JoinCodeForm({ slug, clubName }: { slug: string; clubName: string }) {
@@ -26,12 +26,22 @@ export function JoinCodeForm({ slug, clubName }: { slug: string; clubName: strin
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" aria-label={`Join ${clubName}`}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="join-code">Access code</Label>
-        <Input id="join-code" value={code} onChange={(e) => setCode(e.target.value)}
-          autoComplete="off" autoCapitalize="characters" required className="h-11" />
-      </div>
-      {error && <p className="text-body text-danger-foreground" role="alert">{error}</p>}
+      <FormField label="Access code" htmlFor="join-code" error={error ?? undefined}>
+        <Input
+          id="join-code"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "join-code-error" : undefined}
+          autoComplete="off"
+          autoCapitalize="characters"
+          required
+          className="h-11"
+        />
+      </FormField>
       {/* Only disabled while checking: a long-lived half-opacity button on a
           club-branded primary colour falls below readable contrast, and the
           input's `required` already stops an empty submit. */}

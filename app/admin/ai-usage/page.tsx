@@ -1,7 +1,9 @@
 import { Bot, Cpu, Gauge, Users } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { requireSuperAdmin } from "@/lib/current-user";
 import { TIER_CONFIG } from "@/lib/stripe-config";
 import { PageShell } from "@/components/shared/page-shell";
+import { LocalDate } from "@/components/shared/local-date";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataList, type Column } from "@/components/shared/data-list";
 import { StatCard } from "@/components/shared/stat-card";
@@ -19,7 +21,7 @@ import { formatTokens, usagePercent } from "@/lib/ai/usage/format";
 import { TierAllowanceForm } from "./tier-allowance-form";
 import { TrainerUsageDialog } from "./trainer-usage-dialog";
 
-export const metadata = { title: "AI Usage" };
+export const metadata = { title: "AI usage" };
 
 type EventRow = Awaited<ReturnType<typeof listRecentUsageEvents>>[number];
 
@@ -137,9 +139,7 @@ export default async function AdminAiUsagePage() {
       key: "when",
       header: "When",
       render: (e) => (
-        <span className="text-caption tabular-nums">
-          {e.createdAt.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-        </span>
+        <LocalDate value={e.createdAt} format="dateTime" className="text-caption tabular-nums" />
       ),
     },
     {
@@ -151,7 +151,7 @@ export default async function AdminAiUsagePage() {
         </span>
       ),
     },
-    { key: "feature", header: "Feature", render: (e) => <span className="text-body">{e.feature}</span> },
+    { key: "feature", header: "Feature", render: (e) => <span className="text-body" title={e.feature}>{formatFeature(e.feature)}</span> },
     {
       key: "model",
       header: "Model",
@@ -173,8 +173,8 @@ export default async function AdminAiUsagePage() {
   return (
     <PageShell>
       <PageHeader
-        title="AI Usage"
-        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "AI Usage" }]}
+        title="AI usage"
+        breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "AI usage" }]}
         description="Monthly AI token allowances per plan, each trainer's usage this billing cycle, and per-trainer overrides."
       />
 
@@ -193,7 +193,7 @@ export default async function AdminAiUsagePage() {
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Plan allowances</h2>
+          <h2 className="text-heading text-foreground">Plan allowances</h2>
           <p className="text-caption">
             Tokens per billing cycle (prompt + completion). Changes apply immediately. Super admins, billing-exempt
             accounts and clubs are unlimited but still tracked.
@@ -213,20 +213,26 @@ export default async function AdminAiUsagePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Trainers</h2>
-        <DataList columns={columns} data={rows} keyExtractor={(t) => t.userId} emptyMessage="No trainers yet." />
+        <h2 className="text-heading text-foreground">Trainers</h2>
+        <DataList columns={columns} data={rows} keyExtractor={(t) => t.userId} emptyState={<EmptyState size="compact" icon={Users} title="No trainers yet" />} />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Recent AI calls</h2>
+        <h2 className="text-heading text-foreground">Recent AI calls</h2>
         <DataList
           columns={eventColumns}
           data={events}
           keyExtractor={(e) => e.id}
           density="compact"
-          emptyMessage="No AI calls recorded yet."
+          emptyState={<EmptyState size="compact" icon={Bot} title="No AI calls recorded yet" />}
         />
       </section>
     </PageShell>
   );
+}
+
+/** "program.generate" → "Program generate" (never show the raw metering key). */
+function formatFeature(key: string): string {
+  const words = key.replace(/[._-]+/g, " ").trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "—";
 }

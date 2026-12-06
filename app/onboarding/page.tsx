@@ -17,13 +17,18 @@ async function needsTrainerSubscription(user: User): Promise<boolean> {
 }
 
 export default async function OnboardingPage() {
-  const { userId } = await auth();
+  const { userId, orgId, orgRole } = await auth();
   if (!userId) redirect("/sign-in");
 
   // If already onboarded, redirect to dashboard — unless a trainer's signup
   // never got its trial subscription (the platform layout sends them back here).
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (user?.onboarded && !(await needsTrainerSubscription(user))) redirect("/dashboard");
+
+  // Clients never see the trainer form: an existing CLIENT row, or a new user
+  // who joined through an org invitation (member, not the org's creator).
+  if (user?.role === "CLIENT") redirect("/onboarding/client");
+  if (!user && orgId && orgRole !== "org:admin") redirect("/onboarding/client");
 
   // A new trainer has no org yet: product branding (no DB read).
   const branding = toViewModel(resolveBranding(null));

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import * as nutritionService from "@/lib/services/nutrition.service";
 import * as accountabilityService from "@/lib/services/accountability.service";
 import { getDisplayName } from "@/lib/utils/display-name";
+import { pluralize } from "@/lib/utils/formatting";
 import { MacroProgressBars } from "@/components/nutrition/macro-progress-bars";
 import { WaterTracker } from "@/components/nutrition/water-tracker";
 import { NutritionGoalsDialog } from "@/components/nutrition/nutrition-goals-dialog";
@@ -26,9 +27,9 @@ import { UtensilsCrossed, TrendingUp, Calculator } from "lucide-react";
 import { getViewerToday } from "@/lib/utils/viewer-day.server";
 
 function describeEmptyRange(preset: nutritionService.NutritionRangePreset, start: Date, end: Date): string {
-  if (preset === "TODAY") return "No meals logged today.";
-  if (start.getTime() === end.getTime()) return `No meals logged for ${formatUtcDate(start)}.`;
-  return `No meals logged between ${formatUtcDate(start)} and ${formatUtcDate(end)}.`;
+  if (preset === "TODAY") return "No meals logged today";
+  if (start.getTime() === end.getTime()) return `No meals logged for ${formatUtcDate(start)}`;
+  return `No meals logged between ${formatUtcDate(start)} and ${formatUtcDate(end)}`;
 }
 
 export default async function ClientNutritionDetailPage({
@@ -76,7 +77,7 @@ export default async function ClientNutritionDetailPage({
         <PageHeader
           breadcrumb={[{ label: "Nutrition", href: "/nutrition" }, { label: clientName }]}
           title={clientName}
-          description={`${summary.mealsLogged} meal${summary.mealsLogged !== 1 ? "s" : ""} logged today`}
+          description={`${pluralize(summary.mealsLogged, "meal")} logged today`}
           primaryAction={
             <NutritionGoalsDialog clientId={clientId} role="TRAINER" target={summary.target} variant="default" />
           }
@@ -107,7 +108,7 @@ export default async function ClientNutritionDetailPage({
           }
         />
 
-        <SectionCard title="Today's Nutrition">
+        <SectionCard title="Today's nutrition">
           <div className="flex flex-col gap-4">
             <MacroProgressBars
               calories={{ consumed: summary.consumed.calories, target: summary.target.calories }}
@@ -147,7 +148,7 @@ export default async function ClientNutritionDetailPage({
         </TabsContent>
 
         <TabsContent value="insights" className="flex flex-col gap-6">
-          <SectionCard title="Accountability Score">
+          <SectionCard title="Accountability score">
             <AccountabilityScoreCard
               dailyScore={daily.score}
               dailyBreakdown={daily.breakdown}
@@ -163,7 +164,7 @@ export default async function ClientNutritionDetailPage({
             <WeeklyReviewCard
               clientId={clientId}
               referenceDate={today}
-              title={`${clientName}'s Weekly Nutrition Summary`}
+              title={`${clientName}'s weekly nutrition summary`}
             />
           </Card>
         </TabsContent>

@@ -21,7 +21,6 @@ export default async function NewAssessmentPage() {
             ? "Track your own measurements and outcomes."
             : "Record a clinical measurement for one of your clients."
         }
-        back={{ label: "Back to assessments", href: "/assessments" }}
         breadcrumb={[{ label: "Assessments", href: "/assessments" }, { label: "New" }]}
       />
       <NewAssessmentForm

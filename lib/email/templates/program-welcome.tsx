@@ -45,7 +45,7 @@ export function ProgramWelcomeEmail({
     >
       <Paragraph>
         {isNewAccount
-          ? "Click below to set your password and start your program:"
+          ? "Click below within 30 minutes of your purchase to set your password and start your program. After that, sign in with this email and choose \"Forgot password?\" to set one:"
           : "Click below to log in and view your new program:"}
       </Paragraph>
     </EmailLayout>

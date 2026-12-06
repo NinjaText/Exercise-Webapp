@@ -71,9 +71,10 @@ export async function createAssessmentAction(input: {
 }
 
 /**
- * The caller's right to touch one assessment row: a client's own record, or
- * a trainer's record for one of their clients. Null when neither holds (or
- * the row is gone), so the actions answer the same "not found" either way.
+ * The caller's right to touch one assessment row: a client's own
+ * self-recorded measurement (never one their trainer recorded), or a trainer's
+ * record for one of their clients. Null when neither holds (or the row is
+ * gone), so the actions answer the same "not found" either way.
  */
 async function getEditableAssessment(assessmentId: string) {
   const { userId } = await auth();
@@ -85,7 +86,8 @@ async function getEditableAssessment(assessmentId: string) {
   if (!assessment) return null;
 
   if (dbUser.role === "CLIENT") {
-    return assessment.clientId === dbUser.id ? assessment : null;
+    const selfRecorded = !assessment.assessedById || assessment.assessedById === dbUser.id;
+    return assessment.clientId === dbUser.id && selfRecorded ? assessment : null;
   }
   const clientIds = await getClientIdsForTrainer(dbUser.id);
   return clientIds.includes(assessment.clientId) ? assessment : null;

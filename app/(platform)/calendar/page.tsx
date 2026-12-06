@@ -26,7 +26,7 @@ export default async function CalendarPage() {
 
   return (
     <PageShell width="full">
-      <PageHeader title="My Calendar" description="Every workout on your schedule." />
+      <PageHeader title="Calendar" description="Every workout on your schedule." />
       <ClientCalendarView sessions={sessions} />
     </PageShell>
   );

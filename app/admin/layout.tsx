@@ -7,6 +7,7 @@ import { BreadcrumbProvider } from "@/components/layout/breadcrumb-context";
 import { ensureClubAlertSubscriber, getTotalClubAttention } from "@/lib/services/club-alerts.service";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ActivityHeartbeat } from "@/components/activity/activity-heartbeat";
+import { LocalDate } from "@/components/shared/local-date";
 
 export const metadata = {
   title: { default: "Super Admin", template: `%s — Super Admin | ${PRODUCT_NAME}` },
@@ -48,9 +49,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               />
               <StatusBadge status="admin" role="brand" label="Super Admin" size="sm" />
               <AdminTopBar />
-              <p className="hidden text-caption tabular-nums sm:block">
-                {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-              </p>
+              {/* Viewer's timezone, not the server's (UTC on Vercel). */}
+              <LocalDate value={new Date()} format="long" className="hidden text-caption tabular-nums sm:block" />
             </div>
           </header>
           {/* Spec §2.1 gutter: 16 mobile / 24 ≥1024 / 32 ≥1536 (no tab bar in admin). */}

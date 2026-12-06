@@ -57,14 +57,9 @@ const DIFFERENTIATORS = [
   },
 ];
 
-/** Eyebrow with the short warm rule from the mockup. */
+/** Section eyebrow: the shared marketing Eyebrow (same colour and weight as every other page). */
 function RuledEyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("flex items-center gap-4", className)}>
-      <Eyebrow className="font-semibold text-ink">{children}</Eyebrow>
-      <span className="h-0.5 w-10 rounded-full bg-gradient-to-r from-clay to-ember" aria-hidden />
-    </div>
-  );
+  return <Eyebrow className={className}>{children}</Eyebrow>;
 }
 
 export default function AboutPage() {
@@ -90,8 +85,8 @@ export default function AboutPage() {
             </div>
             {/* Quiet credential note (matches the credential chips below), not a dark block that reads as a second button. */}
             <div className="mt-10 flex items-center gap-3.5">
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand/70">
-                <Stethoscope className={cn("h-5 w-5", ACCENT_TEXT)} strokeWidth={1.6} aria-hidden />
+              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand/70">
+                <Stethoscope className={cn("size-5", ACCENT_TEXT)} strokeWidth={1.6} aria-hidden />
               </span>
               <p className="text-sm leading-snug text-ink-soft sm:text-base">
                 Designed by a <span className="font-medium text-ink">Doctor of Physical Therapy</span>
@@ -116,7 +111,7 @@ export default function AboutPage() {
             />
             <div className="absolute right-0 bottom-4 left-6 rounded-2xl border border-sand-line bg-cream/85 px-5 py-4 shadow-[0_18px_40px_-26px_rgba(60,40,20,0.45)] backdrop-blur sm:left-auto sm:min-w-[19rem]">
               <p className="text-lg font-medium tracking-[-0.01em] text-ink">Dr. Sharon Ackerman, PT, DPT</p>
-              <p className="mt-1 flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.24em] text-ink-soft uppercase">
+              <p className="mt-1 flex items-center gap-2.5 text-xs font-semibold tracking-[0.24em] text-ink-soft uppercase">
                 <span className="h-3.5 w-0.5 rounded-full bg-ember" aria-hidden />
                 Founder
               </p>
@@ -144,8 +139,8 @@ export default function AboutPage() {
               <ul className="space-y-5">
                 {CREDENTIALS.map(({ icon: Icon, label }) => (
                   <li key={label} className="flex items-center gap-4">
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand/70">
-                      <Icon className={cn("h-5 w-5", ACCENT_TEXT)} strokeWidth={1.6} aria-hidden />
+                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand/70">
+                      <Icon className={cn("size-5", ACCENT_TEXT)} strokeWidth={1.6} aria-hidden />
                     </span>
                     <span className="text-sm text-ink sm:text-base">{label}</span>
                   </li>
@@ -176,7 +171,7 @@ export default function AboutPage() {
                     key={row.theirs}
                     className="flex min-h-14 items-center gap-2 border-b border-sand-line/70 px-3 py-3 text-xs text-ink-soft last:border-b-0 sm:gap-3 sm:px-6 sm:text-sm"
                   >
-                    <X className="h-4 w-4 shrink-0 text-clay" aria-hidden />
+                    <X className="size-4 shrink-0 text-clay" aria-hidden />
                     <span className="sr-only">Other apps:</span>
                     {row.theirs}
                   </li>
@@ -193,7 +188,7 @@ export default function AboutPage() {
                     key={row.ours}
                     className="flex min-h-14 items-center gap-2 border-b border-sand-line px-3 py-3 text-xs font-medium text-ink last:border-b-0 sm:gap-3 sm:px-6 sm:text-sm"
                   >
-                    <Check className={cn("h-4 w-4 shrink-0", ACCENT_TEXT)} strokeWidth={2.4} aria-hidden />
+                    <Check className={cn("size-4 shrink-0", ACCENT_TEXT)} strokeWidth={2.4} aria-hidden />
                     <span className="sr-only">MIA Performance:</span>
                     {row.ours}
                   </li>
@@ -213,7 +208,7 @@ export default function AboutPage() {
           <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
             {DIFFERENTIATORS.map(({ icon: Icon, title, description }, i) => (
               <div key={title} className={cn("lg:px-8", i === 0 && "lg:pl-0", i > 0 && "lg:border-l lg:border-sand-line")}>
-                <Icon className={cn("h-9 w-9", ACCENT_TEXT)} strokeWidth={1.4} aria-hidden />
+                <Icon className={cn("size-9", ACCENT_TEXT)} strokeWidth={1.4} aria-hidden />
                 <h3 className="mt-4 text-xl font-medium tracking-[-0.02em] text-ink">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft sm:text-base">{description}</p>
               </div>
@@ -228,7 +223,7 @@ export default function AboutPage() {
           <div className="relative overflow-hidden rounded-3xl border border-sand-line bg-gradient-to-br from-cream-deep via-sand/80 to-[color-mix(in_oklab,var(--color-ember)_35%,var(--color-sand))] px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
             {/* Low "sun" glow — evokes the mockup's sunset without a stock skyline. */}
             <div
-              className="absolute -right-24 -bottom-40 h-96 w-96 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--color-ember)_45%,transparent),transparent)]"
+              className="absolute -right-24 -bottom-40 size-96 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--color-ember)_45%,transparent),transparent)]"
               aria-hidden
             />
             <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">

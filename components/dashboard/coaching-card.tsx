@@ -35,7 +35,7 @@ export function CoachingCard({ coaching, className }: { coaching: CoachingViewMo
     try {
       window.location.href = await postForUrl(endpoint);
     } catch {
-      toast.error("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Try again");
       setRedirecting(null);
     }
   }
@@ -61,7 +61,7 @@ export function CoachingCard({ coaching, className }: { coaching: CoachingViewMo
   let body: React.ReactNode;
   switch (status) {
     case "REQUESTED":
-      badge = <StatusBadge status="REQUESTED" role="info" label="Request sent" />;
+      badge = <StatusBadge status="REQUESTED" role="brand" label="Request sent" />;
       body = (
         <>
           <p className="text-body text-muted-foreground">

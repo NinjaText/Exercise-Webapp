@@ -5,14 +5,27 @@ import { resolveBranding, type BrandingRecord } from "@/lib/branding/resolve";
 
 const mockGetPurchaseBySessionId = vi.fn();
 const mockGetOrgBranding = vi.fn();
+const mockClaimTicketSecondsLeft = vi.fn();
+const mockCreateSignInToken = vi.fn(async () => ({ token: "sign-in-token" }));
+const mockGetUser = vi.fn(async () => ({ id: "clerk_buyer" }));
+const mockRetrieveSession = vi.fn();
+const stripeNotFound = Object.assign(new Error("No such checkout.session"), {
+  type: "StripeInvalidRequestError",
+});
 
 vi.mock("@/lib/services/program-purchase.service", () => ({
   getPurchaseBySessionId: mockGetPurchaseBySessionId,
+  claimTicketSecondsLeft: mockClaimTicketSecondsLeft,
   NEEDS_REVIEW_STATUS: "NEEDS_REVIEW",
+  FULFILLMENT_FAILED_STATUS: "FULFILLMENT_FAILED",
+}));
+vi.mock("@/lib/stripe", () => ({
+  stripe: { checkout: { sessions: { retrieve: mockRetrieveSession } } },
 }));
 vi.mock("@clerk/nextjs/server", () => ({
   clerkClient: vi.fn(async () => ({
-    signInTokens: { createSignInToken: vi.fn(async () => ({ token: "sign-in-token" })) },
+    users: { getUser: mockGetUser },
+    signInTokens: { createSignInToken: mockCreateSignInToken },
   })),
 }));
 vi.mock("@/lib/services/branding.service", () => ({ getOrgBranding: mockGetOrgBranding }));
@@ -45,6 +58,7 @@ const unbrandedBranding = resolveBranding(null);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRetrieveSession.mockRejectedValue(stripeNotFound);
 });
 
 describe("SuccessPage", () => {
@@ -92,6 +106,167 @@ describe("SuccessPage", () => {
   });
 });
 
+describe("SuccessPage sign-in ticket gating", () => {
+  const completed = {
+    stripeCheckoutSessionId: "cs_test_1",
+    status: "COMPLETED",
+    buyerClerkId: "clerk_buyer",
+    accountClaimedAt: null,
+    buyerEmail: "buyer@example.com",
+    orgId: "org_123",
+  };
+
+  beforeEach(() => {
+    mockGetOrgBranding.mockResolvedValue(unbrandedBranding);
+    mockGetPurchaseBySessionId.mockResolvedValue(completed);
+  });
+
+  it("mints a ticket only while the purchase-created account is claimable, and only for its remaining window", async () => {
+    mockClaimTicketSecondsLeft.mockReturnValue(600);
+
+    const html = renderToStaticMarkup(
+      await SuccessPage({ searchParams: Promise.resolve({ session_id: "cs_test_1" }) })
+    );
+
+    expect(mockGetUser).toHaveBeenCalledWith("clerk_buyer");
+    expect(mockCreateSignInToken).toHaveBeenCalledWith({ userId: "clerk_buyer", expiresInSeconds: 600 });
+    expect(html).toContain('data-testid="claim-account"');
+  });
+
+  it("never mints a ticket for a pre-existing (or expired) account and tells the buyer to sign in", async () => {
+    mockClaimTicketSecondsLeft.mockReturnValue(0);
+
+    const html = renderToStaticMarkup(
+      await SuccessPage({ searchParams: Promise.resolve({ session_id: "cs_test_1" }) })
+    );
+
+    expect(mockCreateSignInToken).not.toHaveBeenCalled();
+    expect(html).not.toContain('data-testid="claim-account"');
+    expect(html).not.toContain('data-testid="pending-status"');
+    expect(html).toContain("Sign in to access your program");
+  });
+
+  it("falls back to sign-in (no ticket) when the Clerk lookup fails", async () => {
+    mockGetUser.mockRejectedValueOnce(new Error("clerk down"));
+
+    const html = renderToStaticMarkup(
+      await SuccessPage({ searchParams: Promise.resolve({ session_id: "cs_test_1" }) })
+    );
+
+    expect(mockCreateSignInToken).not.toHaveBeenCalled();
+    expect(html).toContain("Sign in to access your program");
+  });
+});
+
+describe("SuccessPage before the webhook creates the purchase row", () => {
+  const render = async (sessionId: string) =>
+    renderToStaticMarkup(await SuccessPage({ searchParams: Promise.resolve({ session_id: sessionId }) }));
+
+  beforeEach(() => {
+    mockGetOrgBranding.mockResolvedValue(unbrandedBranding);
+    mockGetPurchaseBySessionId.mockResolvedValue(null);
+  });
+
+  it("shows the processing state (polling) when Stripe confirms a paid program checkout", async () => {
+    mockRetrieveSession.mockResolvedValue({ payment_status: "paid", metadata: { purchaseType: "program" } });
+
+    const html = await render("cs_test_abc123");
+
+    expect(mockRetrieveSession).toHaveBeenCalledWith("cs_test_abc123");
+    expect(html).toContain('data-testid="pending-status"');
+    expect(html).toContain("Payment received");
+    expect(html).not.toContain("couldn&#x27;t find that purchase");
+    expect(html).not.toContain("Payment successful");
+  });
+
+  it("shows not-found (and not 'Payment successful') when Stripe says the session isn't paid", async () => {
+    mockRetrieveSession.mockResolvedValue({ payment_status: "unpaid", metadata: { purchaseType: "program" } });
+
+    const html = await render("cs_test_abc123");
+
+    expect(html).not.toContain('data-testid="pending-status"');
+    expect(html).toContain("Purchase not found");
+    expect(html).not.toContain("Payment successful");
+  });
+
+  it("shows not-found for a paid session that isn't a program purchase", async () => {
+    mockRetrieveSession.mockResolvedValue({ payment_status: "paid", metadata: { purchaseType: "member" } });
+
+    const html = await render("cs_test_abc123");
+
+    expect(html).toContain("Purchase not found");
+  });
+
+  it("shows not-found when Stripe has no such session", async () => {
+    const html = await render("cs_test_abc123");
+
+    expect(html).toContain("Purchase not found");
+    expect(html).not.toContain('data-testid="pending-status"');
+  });
+
+  it("never calls Stripe for a malformed session id", async () => {
+    const html = await render("not-a-session");
+
+    expect(mockRetrieveSession).not.toHaveBeenCalled();
+    expect(html).toContain("Purchase not found");
+  });
+
+  it("shows the (time-limited) processing state when Stripe itself is unreachable", async () => {
+    mockRetrieveSession.mockRejectedValue(new Error("ECONNRESET"));
+
+    const html = await render("cs_live_abc123");
+
+    expect(html).toContain('data-testid="pending-status"');
+  });
+});
+
+describe("SuccessPage failed / refunded purchases", () => {
+  const render = async () =>
+    renderToStaticMarkup(await SuccessPage({ searchParams: Promise.resolve({ session_id: "cs_test_1" }) }));
+  const row = (status: string) => ({
+    status,
+    buyerClerkId: null,
+    accountClaimedAt: null,
+    buyerEmail: "buyer@example.com",
+    orgId: "org_123",
+  });
+
+  beforeEach(() => {
+    mockGetOrgBranding.mockResolvedValue(unbrandedBranding);
+  });
+
+  it("does not spin on a FAILED purchase: says it is retrying and to contact the coach", async () => {
+    mockGetPurchaseBySessionId.mockResolvedValue(row("FAILED"));
+
+    const html = await render();
+
+    expect(html).not.toContain('data-testid="pending-status"');
+    expect(html).toContain("We hit a problem setting up your program");
+    expect(html).toContain("retrying automatically");
+    expect(html).toContain("contact your coach");
+    expect(html).not.toContain("Payment successful");
+  });
+
+  it("tells the buyer to contact the coach once the retries gave up", async () => {
+    mockGetPurchaseBySessionId.mockResolvedValue(row("FULFILLMENT_FAILED"));
+
+    const html = await render();
+
+    expect(html).not.toContain('data-testid="pending-status"');
+    expect(html).not.toContain("retrying automatically");
+    expect(html).toContain("Please contact your coach");
+  });
+
+  it("shows a refunded state instead of spinning", async () => {
+    mockGetPurchaseBySessionId.mockResolvedValue(row("REFUNDED"));
+
+    const html = await render();
+
+    expect(html).not.toContain('data-testid="pending-status"');
+    expect(html).toContain("This purchase was refunded");
+  });
+});
+
 describe("generateMetadata", () => {
   it("titles the page with the purchase's org brand, via the same cached loader", async () => {
     mockGetPurchaseBySessionId.mockResolvedValue({ orgId: "org_123" });
@@ -102,7 +277,7 @@ describe("generateMetadata", () => {
     });
 
     expect(mockGetPurchaseBySessionId).toHaveBeenCalledWith("cs_test_1");
-    expect(metadata.title).toEqual({ absolute: "Payment successful | Acme Physio" });
+    expect(metadata.title).toEqual({ absolute: "Your purchase | Acme Physio" });
   });
 
   it("falls back to product branding with no session_id, without calling the purchase loader", async () => {
@@ -111,7 +286,7 @@ describe("generateMetadata", () => {
     const metadata = await generateMetadata({ searchParams: Promise.resolve({}) });
 
     expect(mockGetPurchaseBySessionId).not.toHaveBeenCalled();
-    expect(metadata.title).toEqual({ absolute: "Payment successful | MIA Performance" });
+    expect(metadata.title).toEqual({ absolute: "Your purchase | MIA Performance" });
     expect("icons" in metadata).toBe(false);
   });
 

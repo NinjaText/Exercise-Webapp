@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Card } from "@/components/ui/card";
 import {
   CalendarDays,
   CalendarX,
@@ -15,10 +17,11 @@ import {
   Dumbbell,
   Timer,
 } from "lucide-react";
-import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
-import { getDailyQuote } from "@/lib/constants/motivation";
+import { formatWeekdayDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
+import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
+import { pickStartableSessionWithContext } from "@/lib/utils/session-picker";
 import {
   countExercises,
   formatDayLabel,
@@ -42,15 +45,6 @@ import type { getInboxThreads } from "@/lib/services/message.service";
 // component's unit tests) keep importing them from here.
 export { countExercises, formatDayLabel, formatWorkoutMetaLine };
 
-function isSameLocalDay(a: Date, b: Date) {
-  const localA = toLocalCalendarDate(a);
-  return (
-    localA.getFullYear() === b.getFullYear() &&
-    localA.getMonth() === b.getMonth() &&
-    localA.getDate() === b.getDate()
-  );
-}
-
 interface DashboardSession {
   id: string;
   scheduledDate: Date;
@@ -70,6 +64,11 @@ interface DashboardSession {
 
 interface ClientDashboardProps {
   firstName: string;
+  /**
+   * Open (SCHEDULED / IN_PROGRESS) sessions. The hero picks from these with
+   * the same rule as the program page (lib/utils/session-picker.ts): today's,
+   * else the next upcoming, else a still-open past day as a catch-up.
+   */
   upcomingSessions: DashboardSession[];
   /** Every session in the calendar window — the week strip slices "this week" out of it. */
   calendarSessions: DashboardSession[];
@@ -88,6 +87,8 @@ interface ClientDashboardProps {
   todaysReflection?: TodaysReflectionCardData | null;
   /** A past-due coaching membership (trainer-billed orgs only); null/absent renders no banner. */
   failedPayment?: FailedPaymentNotice | null;
+  /** The viewer's calendar day, UTC-anchored (getViewerToday) — so server render and hydration agree. */
+  viewerToday?: Date;
 }
 
 /**
@@ -110,12 +111,18 @@ export function ClientDashboard({
   coaching = null,
   todaysReflection = null,
   failedPayment = null,
+  viewerToday,
 }: ClientDashboardProps) {
-  const today = new Date();
-  const todayWorkout =
-    upcomingSessions.find((s) => isSameLocalDay(new Date(s.scheduledDate), today)) ?? null;
-  const nextFutureSession = !todayWorkout && upcomingSessions.length > 0 ? upcomingSessions[0] : null;
-  const quote = getDailyQuote(today);
+  const todayKey = viewerToday ?? toUtcCalendarDate(new Date());
+  // Local-midnight Date of the viewer's day, for date-fns formatting and the week strip.
+  const today = toLocalCalendarDate(todayKey);
+  const pick = pickStartableSessionWithContext(upcomingSessions, todayKey);
+  const isToday = pick != null && !pick.overdue && toLocalCalendarDate(pick.session.scheduledDate).getTime() === today.getTime();
+  const todayWorkout = isToday ? pick.session : null;
+  const catchUpSession = pick?.overdue ? pick.session : null;
+  const nextFutureSession = pick && !pick.overdue && !isToday ? pick.session : null;
+  // Today's workout, or yesterday's still-open one — both start right here.
+  const startNow = todayWorkout ?? catchUpSession;
 
   const weekStripSessions = calendarSessions.map((s) => ({
     id: s.id,
@@ -135,7 +142,7 @@ export function ClientDashboard({
     <div className="flex flex-col gap-6">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description={format(today, "EEEE, MMMM d")}
+        description={formatWeekdayDate(today)}
         breadcrumb={[{ label: "Dashboard" }]}
       />
 
@@ -152,54 +159,60 @@ export function ClientDashboard({
         <StatCard
           size="compact"
           label="Current streak"
-          value={`${currentStreak} ${currentStreak === 1 ? "day" : "days"}`}
+          value={pluralize(currentStreak, "day")}
           icon={Flame}
-          role="warning"
+          role="brand"
         />
         <StatCard
           size="compact"
           label="Workouts completed"
           value={workoutsCompleted}
           icon={CheckCircle2}
-          role="success"
+          role="brand"
         />
         <StatCard
           size="compact"
           label="Exercises completed"
           value={exercisesCompleted}
           icon={Dumbbell}
-          role="info"
+          role="brand"
         />
         <StatCard
           size="compact"
           label="Minutes exercised"
           value={minutesExercised}
           icon={Timer}
-          role="neutral"
+          role="brand"
         />
       </div>
 
       {/* Up next — always reflects today (or the next upcoming session) */}
-      {todayWorkout ? (
+      {startNow ? (
         <UpNextHero
-          eyebrow="Today"
-          title={formatDayLabel(todayWorkout.workout)}
+          eyebrow={
+            todayWorkout
+              ? "Today"
+              : `${startNow.status === "IN_PROGRESS" ? "Pick up where you left off" : "Catch up"} · ${formatWeekdayDate(
+                  toLocalCalendarDate(startNow.scheduledDate),
+                )}`
+          }
+          title={formatDayLabel(startNow.workout)}
           meta={formatWorkoutMetaLine(
-            todayWorkout.workout?.estimatedMinutes,
-            countExercises(todayWorkout.workout),
-            todayWorkout.workout
+            startNow.workout?.estimatedMinutes,
+            countExercises(startNow.workout),
+            startNow.workout
           )}
-          href={`/sessions/${todayWorkout.id}`}
+          href={`/sessions/${startNow.id}`}
           action={
             <>
               <Play className="mr-2 size-4 fill-current" />
-              {isVideoWorkout(todayWorkout.workout) ? "Start session" : "Start workout"}
+              {isVideoWorkout(startNow.workout) ? "Start session" : "Start workout"}
             </>
           }
         />
       ) : nextFutureSession ? (
         <UpNextHero
-          eyebrow={format(toLocalCalendarDate(nextFutureSession.scheduledDate), "EEEE, MMM d")}
+          eyebrow={formatWeekdayDate(toLocalCalendarDate(nextFutureSession.scheduledDate))}
           title={formatDayLabel(nextFutureSession.workout)}
           meta={formatWorkoutMetaLine(
             nextFutureSession.workout?.estimatedMinutes,
@@ -215,23 +228,17 @@ export function ClientDashboard({
           }
         />
       ) : (
-        // A single quiet row: a tall empty card was the biggest thing on the
-        // dashboard on days with nothing to do.
-        <div className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-xs ring-1 ring-border sm:flex-row sm:items-center sm:p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <CalendarX className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-label text-foreground">Nothing scheduled right now</p>
-            <p className="text-caption">{quote}</p>
-          </div>
-          <Button variant="outline" size="sm" className="shrink-0" asChild>
-            <Link href="/programs">
-              My programs
-              <ChevronRight className="size-4" />
-            </Link>
-          </Button>
-        </div>
+        // Compact, so an empty day doesn't make this the biggest card on the dashboard.
+        <Card className="py-0">
+          <EmptyState
+            size="compact"
+            icon={CalendarX}
+            title="Nothing scheduled right now"
+            description="Start a workout from your programs, or check back when your coach schedules one."
+            actionLabel="My programs"
+            actionHref="/programs"
+          />
+        </Card>
       )}
 
       {todaysReflection && <TodaysReflectionCard data={todaysReflection} />}

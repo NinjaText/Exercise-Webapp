@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  formatCents,
   addMonthsUTC,
   describeCommission,
   describeRetention,
@@ -157,5 +158,12 @@ describe("referral codes", () => {
     expect(referralLandingPath("professionals")).toBe("/professionals");
     expect(referralLandingPath("https://evil.example")).toBe("/get-started");
     expect(referralLandingPath(null)).toBe("/get-started");
+  });
+});
+
+describe("formatCents", () => {
+  it("formats USD cents with a thousands separator via formatStripeAmount", () => {
+    expect(formatCents(4900)).toBe("$49.00");
+    expect(formatCents(123456)).toBe("$1,234.56");
   });
 });

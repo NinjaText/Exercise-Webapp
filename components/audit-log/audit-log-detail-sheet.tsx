@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatDate, formatWith } from "@/lib/utils/dates";
+import { DataList, type Column } from "@/components/shared/data-list";
 import type { AuditLog } from "@prisma/client";
 import { ArrowRight, Check, Copy } from "lucide-react";
 import { useState } from "react";
@@ -64,7 +65,7 @@ function DetailBody({
           {entry.actorName} · {meta.label.toLowerCase()}
           {targetLabel ? ` “${targetLabel}”` : ""}
         </SheetTitle>
-        <SheetDescription>{format(at, "EEEE, MMMM d, yyyy 'at' h:mm:ss a")}</SheetDescription>
+        <SheetDescription>{formatWith(at, "EEEE, MMMM d, yyyy, h:mm:ss a")}</SheetDescription>
       </SheetHeader>
 
       <div className="flex flex-col gap-6 p-4">
@@ -95,28 +96,12 @@ function DetailBody({
 
         {changes.length > 0 && (
           <Section title={`Changes (${changes.length})`}>
-            <div className="overflow-hidden rounded-lg ring-1 ring-border">
-              <table className="w-full table-fixed text-xs">
-                <thead className="bg-muted/50 text-left text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Field</th>
-                    <th className="px-3 py-2 font-medium">Before</th>
-                    <th className="px-3 py-2 font-medium">After</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60 [&_td]:break-words">
-                  {changes.map((c) => (
-                    <tr key={c.field} className="align-top">
-                      <td className="px-3 py-2 font-medium text-foreground">{humanizeField(c.field)}</td>
-                      <td className="px-3 py-2 text-muted-foreground line-through decoration-muted-foreground/40">
-                        {formatValue(c.before)}
-                      </td>
-                      <td className="px-3 py-2 text-foreground">{formatValue(c.after)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataList
+              columns={CHANGE_COLUMNS}
+              data={changes}
+              keyExtractor={(c) => c.field}
+              density="compact"
+            />
           </Section>
         )}
 
@@ -133,7 +118,7 @@ function DetailBody({
             <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               Raw event data
             </summary>
-            <pre className="max-h-72 overflow-auto border-t border-border/60 bg-muted/30 p-3 text-[11px] leading-relaxed text-foreground">
+            <pre className="max-h-72 overflow-auto border-t border-border/60 bg-muted/30 p-3 text-xs leading-relaxed text-foreground">
               {JSON.stringify(entry.metadata, null, 2)}
             </pre>
           </details>
@@ -145,7 +130,7 @@ function DetailBody({
           <Button variant="outline" className="w-full" asChild>
             <Link href={actorHref} onClick={onNavigate} scroll={false}>
               View all activity by {entry.actorName}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="size-4" />
             </Link>
           </Button>
         )}
@@ -157,7 +142,7 @@ function DetailBody({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <h3 className="text-caption font-semibold uppercase tracking-wide">{title}</h3>
       <div className="flex flex-col gap-2">{children}</div>
     </section>
   );
@@ -187,12 +172,30 @@ function CopyValue({ value }: { value: string }) {
       title="Copy"
     >
       <span className="truncate">{value}</span>
-      {copied ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <Copy className="h-3.5 w-3.5 shrink-0 opacity-50 group-hover:opacity-100" />}
+      {copied ? <Check className="size-3.5 shrink-0 text-success" /> : <Copy className="size-3.5 shrink-0 opacity-50 group-hover:opacity-100" />}
     </button>
   );
 }
 
 type Change = { field: string; before: unknown; after: unknown };
+
+const CHANGE_COLUMNS: Column<Change>[] = [
+  {
+    key: "field",
+    header: "Field",
+    render: (c) => <span className="font-medium break-words text-foreground">{humanizeField(c.field)}</span>,
+  },
+  {
+    key: "before",
+    header: "Before",
+    render: (c) => (
+      <span className="break-words text-muted-foreground line-through decoration-muted-foreground/40">
+        {formatValue(c.before)}
+      </span>
+    ),
+  },
+  { key: "after", header: "After", render: (c) => <span className="break-words text-foreground">{formatValue(c.after)}</span> },
+];
 
 /**
  * Update events store `{ before: {...}, after: {...} }` (see diffFields); those
@@ -227,7 +230,7 @@ function formatValue(value: unknown): React.ReactNode {
   if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : <span className="italic text-muted-foreground">none</span>;
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
     const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) return format(d, "PP");
+    if (!Number.isNaN(d.getTime())) return formatDate(d);
   }
   if (typeof value === "object") return <code className="text-xs">{JSON.stringify(value)}</code>;
   return String(value);

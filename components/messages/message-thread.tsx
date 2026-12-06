@@ -5,7 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   sendMessageAction,
@@ -14,6 +14,7 @@ import {
   deleteMessageAction,
 } from "@/actions/message-actions";
 import { formatRelativeTime } from "@/lib/utils/formatting";
+import { formatDateTime } from "@/lib/utils/dates";
 import { toast } from "sonner";
 import { Send, Loader2, Check, CheckCheck, Mic, MoreVertical, Pencil, Trash2, Dumbbell, ArrowLeft } from "lucide-react";
 import type {
@@ -36,16 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 type Message = ThreadMessage;
 
@@ -58,7 +50,7 @@ type ItemFilter = "all" | "messages" | "voice_notes";
 const ITEM_FILTERS: { key: ItemFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "messages", label: "Messages" },
-  { key: "voice_notes", label: "Voice Notes" },
+  { key: "voice_notes", label: "Voice notes" },
 ];
 
 interface MessageThreadProps {
@@ -233,13 +225,6 @@ export function MessageThread({
     }
   }
 
-  const recipientInitials = recipientName
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
@@ -255,11 +240,7 @@ export function MessageThread({
               <ArrowLeft className="size-5" />
             </Link>
           )}
-          <Avatar className="size-8 shrink-0">
-            <AvatarFallback className="bg-surface-muted text-caption font-medium text-foreground">
-              {recipientInitials}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar name={recipientName} />
           <h2 className="min-w-0 truncate text-heading text-foreground">{recipientName}</h2>
         </div>
         {headerRight}
@@ -317,13 +298,11 @@ export function MessageThread({
           {/* Typing indicator */}
           {recipientTyping && (
             <div className="flex items-center gap-3">
-              <Avatar className="h-8 w-8 flex-shrink-0">
-                <AvatarFallback className="bg-muted text-xs">{recipientInitials}</AvatarFallback>
-              </Avatar>
+              <UserAvatar name={recipientName} />
               <div className="inline-flex items-center gap-1 rounded-2xl bg-muted px-4 py-3">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:0ms]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:0ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
               </div>
             </div>
           )}
@@ -422,16 +401,14 @@ export function MessageThread({
  * deep-linked to the session it belongs to — these are workout notes, not chat.
  */
 function VoiceNoteBubble({ item, isOwn }: { item: ThreadVoiceNoteItem; isOwn: boolean }) {
-  const initials = item.author
-    ? `${item.author.firstName[0] ?? ""}${item.author.lastName[0] ?? ""}`
-    : "?";
-
   return (
     <div className={`flex gap-3 ${isOwn ? "flex-row-reverse" : ""}`}>
-      <Avatar className="h-8 w-8 flex-shrink-0">
-        <AvatarImage src={item.author?.imageUrl || undefined} />
-        <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-      </Avatar>
+      <UserAvatar
+        imageUrl={item.author?.imageUrl}
+        firstName={item.author?.firstName}
+        lastName={item.author?.lastName}
+        name={item.author ? undefined : "?"}
+      />
 
       <div className={`min-w-0 max-w-[78%] sm:max-w-[70%] ${isOwn ? "text-right" : ""}`}>
         <div
@@ -440,24 +417,24 @@ function VoiceNoteBubble({ item, isOwn }: { item: ThreadVoiceNoteItem; isOwn: bo
           }`}
         >
           <p
-            className={`mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide ${
+            className={`mb-1 flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wide ${
               isOwn ? "text-primary-foreground/80" : "text-muted-foreground"
             }`}
           >
-            <Dumbbell className="h-3 w-3 shrink-0" />
-            Session Voice Note
+            <Dumbbell className="size-3 shrink-0" />
+            Session voice note
           </p>
-          <p className={`mb-1.5 text-xs ${isOwn ? "text-primary-foreground/90" : "text-muted-foreground"}`}>
+          <p className={`mb-1.5 text-caption ${isOwn ? "text-primary-foreground/90" : "text-muted-foreground"}`}>
             {item.workoutName}
           </p>
           <div className="flex items-center gap-2">
-            <Mic className={`h-3.5 w-3.5 shrink-0 ${isOwn ? "text-primary-foreground" : "text-muted-foreground"}`} />
+            <Mic className={`size-3.5 shrink-0 ${isOwn ? "text-primary-foreground" : "text-muted-foreground"}`} />
             <audio src={item.audioUrl} controls className="h-8 min-w-0 max-w-[220px]" />
           </div>
           {item.sessionId && (
             <Link
               href={`/sessions/${item.sessionId}`}
-              className={`mt-1.5 inline-block text-xs font-medium underline underline-offset-2 ${
+              className={`mt-1.5 inline-block text-caption font-medium underline underline-offset-2 ${
                 isOwn ? "text-primary-foreground/90 hover:text-primary-foreground" : "text-primary hover:text-primary/80"
               }`}
             >
@@ -492,7 +469,7 @@ function MessageBubble({
   const [draft, setDraft] = useState(message.content);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const isDeleted = !!message.deletedAt;
   const isVoice = !!message.audioUrl;
@@ -504,13 +481,14 @@ function MessageBubble({
 
   function startEditing() {
     setDraft(message.content);
+    setEditError(null);
     setEditing(true);
   }
 
   async function handleSave() {
     const next = draft.trim();
     if (!next) {
-      toast.error("Message cannot be empty");
+      setEditError("Enter a message");
       return;
     }
     if (next === message.content) {
@@ -531,10 +509,8 @@ function MessageBubble({
   }
 
   async function handleDelete() {
-    setDeleting(true);
-    const result = await deleteMessageAction(message.id);
-    setDeleting(false);
     setConfirmingDelete(false);
+    const result = await deleteMessageAction(message.id);
 
     if (result.success) {
       onPatch(message.id, { content: "", deletedAt: result.data.deletedAt ?? new Date() });
@@ -556,18 +532,16 @@ function MessageBubble({
 
   return (
     <div className={`group flex gap-3 ${isOwn ? "flex-row-reverse" : ""}`}>
-      <Avatar className="h-8 w-8 flex-shrink-0">
-        <AvatarImage src={message.sender.imageUrl || undefined} />
-        <AvatarFallback className="text-xs">
-          {message.sender.firstName[0]}
-          {message.sender.lastName[0]}
-        </AvatarFallback>
-      </Avatar>
+      <UserAvatar
+        imageUrl={message.sender.imageUrl}
+        firstName={message.sender.firstName}
+        lastName={message.sender.lastName}
+      />
 
       <div className={`min-w-0 max-w-[78%] sm:max-w-[70%] ${isOwn ? "text-right" : ""}`}>
         {/* Quoted client note this message is replying to */}
         {hasQuote && !isDeleted && (
-          <div className="mb-1 rounded border-l-2 border-primary/40 bg-muted/40 px-2 py-1 text-left text-xs">
+          <div className="mb-1 rounded border-l-2 border-primary/40 bg-muted/40 px-2 py-1 text-left text-caption">
             <p className="font-semibold text-muted-foreground">
               {message.replyToExerciseName}
             </p>
@@ -577,7 +551,7 @@ function MessageBubble({
 
         {/* Shared reflection / follow-along check-in this message came from */}
         {hasContext && !isDeleted && (
-          <div className="mb-1 rounded border-l-2 border-primary/40 bg-muted/40 px-2 py-1 text-left text-xs">
+          <div className="mb-1 rounded border-l-2 border-primary/40 bg-muted/40 px-2 py-1 text-left text-caption">
             <p className="font-semibold text-muted-foreground">{message.contextTitle}</p>
             {message.contextExcerpt && (
               <p className="italic text-muted-foreground/80">{message.contextExcerpt}</p>
@@ -593,12 +567,23 @@ function MessageBubble({
           <div className="space-y-2 text-left">
             <Textarea
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (editError) setEditError(null);
+              }}
               onKeyDown={handleEditKeyDown}
               rows={2}
               autoFocus
+              aria-label="Edit message"
+              aria-invalid={editError ? true : undefined}
+              aria-describedby={editError ? `edit-${message.id}-error` : undefined}
               className="min-h-[3rem] resize-none"
             />
+            {editError && (
+              <p id={`edit-${message.id}-error`} role="alert" className="text-caption text-danger-foreground">
+                {editError}
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <Button
                 variant="ghost"
@@ -608,8 +593,8 @@ function MessageBubble({
               >
                 Cancel
               </Button>
-              <Button size="sm" onClick={handleSave} disabled={saving || !draft.trim()}>
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
+              <Button size="sm" onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="size-3.5 animate-spin" /> : "Save"}
               </Button>
             </div>
           </div>
@@ -620,14 +605,14 @@ function MessageBubble({
             }`}
           >
             <Mic
-              className={`h-3.5 w-3.5 shrink-0 ${isOwn ? "text-primary-foreground" : "text-muted-foreground"}`}
+              className={`size-3.5 shrink-0 ${isOwn ? "text-primary-foreground" : "text-muted-foreground"}`}
             />
             <audio src={message.audioUrl ?? undefined} controls className="h-8 max-w-[220px]" />
           </div>
         ) : (
           <div>
             {message.isInternal && (
-              <p className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-foreground ${isOwn ? "text-right" : ""}`}>
+              <p className={`mb-0.5 text-caption font-semibold uppercase tracking-wide text-warning-foreground ${isOwn ? "text-right" : ""}`}>
                 Internal note
               </p>
             )}
@@ -665,12 +650,12 @@ function MessageBubble({
               className="-mx-2 inline-flex size-10 shrink-0 items-center justify-center self-start rounded-md text-muted-foreground outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 sm:mx-0 sm:mt-1 sm:size-6 pointer-fine:opacity-0"
               aria-label="Message actions"
             >
-              <MoreVertical className="h-3.5 w-3.5" />
+              <MoreVertical className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align={isOwn ? "start" : "end"}>
               {canEdit && (
                 <DropdownMenuItem onClick={startEditing}>
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  <Pencil className="mr-1.5 size-3.5" />
                   Edit
                 </DropdownMenuItem>
               )}
@@ -679,7 +664,7 @@ function MessageBubble({
                   variant="destructive"
                   onClick={() => setConfirmingDelete(true)}
                 >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <Trash2 className="mr-1.5 size-3.5" />
                   Delete
                 </DropdownMenuItem>
               )}
@@ -688,27 +673,15 @@ function MessageBubble({
 
           {/* Rendered as a sibling rather than nested in the menu so closing the
               dropdown does not unmount the confirmation. */}
-          <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete message?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This message will be replaced with &ldquo;This message was deleted&rdquo; for
-                  both you and the recipient. This cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleDelete}
-                  variant="destructive"
-                  disabled={deleting}
-                >
-                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={setConfirmingDelete}
+            title="Delete message?"
+            description="This message will be replaced with “This message was deleted” for both you and the recipient. This cannot be undone."
+            confirmLabel="Delete"
+            variant="destructive"
+            onConfirm={handleDelete}
+          />
         </>
       )}
     </div>
@@ -717,11 +690,11 @@ function MessageBubble({
 
 function ReadIndicator({ isRead, readAt }: { isRead: boolean; readAt?: Date | string | null }) {
   if (!isRead) {
-    return <Check className="h-3.5 w-3.5" aria-label="Sent" />;
+    return <Check className="size-3.5" aria-label="Sent" />;
   }
 
   const readLabel = readAt
-    ? `Read ${new Date(readAt).toLocaleString()}`
+    ? `Read ${formatDateTime(readAt)}`
     : "Read";
 
   return (
@@ -730,7 +703,7 @@ function ReadIndicator({ isRead, readAt }: { isRead: boolean; readAt?: Date | st
         <TooltipTrigger
           render={<span className="inline-flex items-center" aria-label={readLabel} />}
         >
-          <CheckCheck className="h-3.5 w-3.5 text-info" />
+          <CheckCheck className="size-3.5 text-primary" />
         </TooltipTrigger>
         <TooltipContent>{readLabel}</TooltipContent>
       </Tooltip>

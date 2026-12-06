@@ -15,7 +15,6 @@ import {
   Zap,
   ChevronRight,
   Dumbbell,
-  CheckCircle2,
   Gauge,
   SkipForward,
   Timer,
@@ -24,12 +23,13 @@ import {
 import type { SetLogEntry, SetLogCache } from "./types";
 import { aggregateProgramEquipment } from "@/lib/utils/program-equipment";
 import { canonicalEquipmentList } from "@/lib/utils/equipment-vocabulary";
-import { formatDate } from "@/lib/utils/formatting";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { toLocalCalendarDate, toUtcCalendarDate } from "@/lib/utils/calendar-date";
 import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
 import { rescheduleSessionAction } from "@/actions/session-actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { WORKOUT_STATE } from "./workout-tokens";
 import { WorkoutExercisePreview, type PreviewBlock } from "./workout-exercise-preview";
 
 type Mode = "pick" | "checklist" | "session";
@@ -70,7 +70,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
     const next = pendingMode;
     const result = await rescheduleSessionAction(session.id, toUtcCalendarDate(new Date()).toISOString());
     if (!result.success) {
-      toast.error("Couldn't move this workout to today — it will stay on its scheduled date.");
+      toast.error("Couldn't move this workout to today — it will stay on its scheduled date");
     } else {
       router.refresh();
     }
@@ -179,9 +179,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         <Card>
           <CardContent className="flex flex-col gap-4 px-4 sm:px-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge className={`${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text} ${WORKOUT_STATE.completed.border} border`}>
-                <CheckCircle2 className="mr-1 size-3" aria-hidden /> Completed
-              </Badge>
+              <StatusBadge status="COMPLETED" />
               {session.completedAt && (
                 <span className="text-caption">
                   Completed on {formatDate(new Date(session.completedAt))}
@@ -203,7 +201,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
               </Button>
               <Button variant="ghost" asChild>
                 <Link href="/calendar">
-                  My calendar <ChevronRight className="size-4" />
+                  Calendar <ChevronRight className="size-4" />
                 </Link>
               </Button>
             </div>
@@ -233,7 +231,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
           </p>
           <Button variant="outline" asChild>
             <Link href="/calendar">
-              My calendar <ChevronRight className="size-4" />
+              Calendar <ChevronRight className="size-4" />
             </Link>
           </Button>
         </CardContent>
@@ -282,13 +280,13 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
             <Badge variant="outline" className="w-fit">
               {alreadyDone > 0 || alreadySkipped > 0
                 ? `${alreadyDone} of ${totalExercises} done${alreadySkipped > 0 ? ` · ${alreadySkipped} skipped` : ""} — continuing`
-                : "In Progress"}
+                : "In progress"}
             </Badge>
           )}
           <p className="text-heading text-foreground">
-            {totalExercises} exercises
+            {pluralize(totalExercises, "exercise")}
             {blocks.length > 1 && (
-              <span className="font-normal text-muted-foreground"> · {blocks.length} blocks</span>
+              <span className="font-normal text-muted-foreground"> · {pluralize(blocks.length, "block")}</span>
             )}
           </p>
           {equipment.length > 0 && (
@@ -318,16 +316,14 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
           <ModeOption
             onClick={() => enterMode("checklist")}
             icon={ClipboardList}
-            tone={WORKOUT_STATE.completed}
-            title="Quick Checklist"
+            title="Quick checklist"
             description="Check off exercises as you go. Great for gym sessions."
             actionLabel={isReturning ? "Resume" : "Start"}
           />
           <ModeOption
             onClick={() => enterMode("session")}
             icon={Zap}
-            tone={WORKOUT_STATE.current}
-            title="Guided Workout"
+            title="Guided workout"
             description="Guided step-by-step with timers and set logging."
             actionLabel={isReturning ? "Resume" : "Start"}
           />
@@ -339,7 +335,7 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
         onOpenChange={setShowEarlyStartConfirm}
         title="Start early?"
         description={`This workout is scheduled for ${formatDate(toLocalCalendarDate(session.scheduledDate))}. Start it today instead? It will move to today on your calendar.`}
-        confirmLabel="Start Today"
+        confirmLabel="Start today"
         cancelLabel="Cancel"
         onConfirm={() => void startToday()}
       />
@@ -354,14 +350,12 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
 function ModeOption({
   onClick,
   icon: Icon,
-  tone,
   title,
   description,
   actionLabel,
 }: {
   onClick: () => void;
   icon: LucideIcon;
-  tone: { soft: string; text: string };
   title: string;
   description: string;
   actionLabel: string;
@@ -372,8 +366,8 @@ function ModeOption({
       onClick={onClick}
       className="group flex items-center gap-4 rounded-xl border border-border bg-surface p-4 text-left shadow-xs outline-none transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:flex-col sm:items-start sm:gap-3 sm:p-5"
     >
-      <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tone.soft}`}>
-        <Icon className={`size-5 ${tone.text}`} aria-hidden />
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+        <Icon className="size-5 text-primary" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-heading text-foreground">{title}</span>
@@ -383,7 +377,7 @@ function ModeOption({
         className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none sm:hidden"
         aria-hidden
       />
-      <span className={`hidden items-center gap-1 text-label sm:flex ${tone.text}`}>
+      <span className="hidden items-center gap-1 text-label text-primary sm:flex">
         {actionLabel} <ChevronRight className="size-3.5" aria-hidden />
       </span>
     </button>

@@ -50,9 +50,9 @@ export default async function NutritionPage({
 }
 
 function describeEmptyRange(preset: nutritionService.NutritionRangePreset, start: Date, end: Date): string {
-  if (preset === "TODAY") return "No meals logged today.";
-  if (start.getTime() === end.getTime()) return `No meals logged for ${formatUtcDate(start)}.`;
-  return `No meals logged between ${formatUtcDate(start)} and ${formatUtcDate(end)}.`;
+  if (preset === "TODAY") return "No meals logged today";
+  if (start.getTime() === end.getTime()) return `No meals logged for ${formatUtcDate(start)}`;
+  return `No meals logged between ${formatUtcDate(start)} and ${formatUtcDate(end)}`;
 }
 
 function adherenceRole(pct: number | null): StatusRole {
@@ -187,7 +187,7 @@ async function ClientNutritionView({
           </SectionCard>
 
           <Card className="px-4 sm:px-5">
-            <WeeklyReviewCard clientId={clientId} referenceDate={today} title="My Weekly Review" />
+            <WeeklyReviewCard clientId={clientId} referenceDate={today} title="My weekly review" />
           </Card>
         </TabsContent>
       </Tabs>
@@ -204,7 +204,7 @@ async function TrainerNutritionView({ trainerId }: { trainerId: string }) {
   return (
     <PageShell>
       <PageHeader
-        title="Client Nutrition"
+        title="Nutrition"
         description={`${getTodayLabel(today)} — today's adherence at a glance`}
       />
 

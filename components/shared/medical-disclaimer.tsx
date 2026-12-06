@@ -19,7 +19,7 @@ export function MedicalDisclaimer({
           className
         )}
       >
-        <AlertTriangle className="h-3 w-3 shrink-0" />
+        <AlertTriangle className="size-3 shrink-0" />
         AI-generated content is not a substitute for professional medical advice.
       </p>
     );
@@ -27,7 +27,7 @@ export function MedicalDisclaimer({
 
   return (
     <Alert className={cn("border-warning-border bg-warning-soft", className)}>
-      <AlertTriangle className="h-4 w-4 text-warning" />
+      <AlertTriangle className="size-4 text-warning" />
       <AlertDescription className="text-warning-foreground">
         AI-generated content is not a substitute for professional medical advice.
         Always consult your healthcare provider before starting or modifying any

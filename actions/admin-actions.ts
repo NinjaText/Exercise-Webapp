@@ -1,11 +1,16 @@
 "use server";
 
 import type { Prisma } from "@prisma/client";
+import { clerkClient } from "@clerk/nextjs/server";
 import { requireSuperAdmin } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { logAudit, deriveActorType, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
-import { findDeletionBlockers, deleteUserData } from "@/lib/services/user-deletion.service";
+import {
+  findDeletionBlockers,
+  deleteUserData,
+  cancelTrainerBillingForDeletion,
+} from "@/lib/services/user-deletion.service";
 import { cancelMemberBillingForDeletion } from "@/lib/services/member-billing.service";
 import { grantFreeAccess, revokeFreeAccess } from "@/lib/billing/free-access";
 
@@ -118,20 +123,35 @@ export async function deleteUserAction(userId: string) {
       return { success: false as const, error: `Cannot delete: ${blockers[0].message}` };
     }
 
-    // Club members: stop membership + coaching billing first — the rows
-    // `deleteUserData` removes hold the only subscription ids. A Stripe
-    // failure aborts with nothing deleted. No-op for everyone else.
+    // Stop billing first — the rows `deleteUserData` removes hold the only
+    // subscription ids. Trainers: platform plan. Club members: membership +
+    // coaching. Each is a no-op when there is none. A Stripe failure aborts
+    // with nothing deleted.
     try {
+      await cancelTrainerBillingForDeletion(userId);
       await cancelMemberBillingForDeletion(userId);
     } catch (error) {
       console.error("[admin-delete] stripe cancellation failed for", userId, error);
       return {
         success: false as const,
-        error: "Cannot delete: we couldn't cancel this member's billing with Stripe, so nothing was deleted. Try again.",
+        error: "Cannot delete: we couldn't cancel this user's billing with Stripe, so nothing was deleted. Try again.",
       };
     }
 
     await deleteUserData(userId);
+
+    // Remove the Clerk login too, or the deleted user can sign straight back
+    // in and be re-created by onboarding. The `user.deleted` webhook this
+    // fires is a no-op (the row is already gone). Best-effort like the
+    // self-serve path: the data is gone either way, so log for ops.
+    if (target?.clerkId) {
+      try {
+        const clerk = await clerkClient();
+        await clerk.users.deleteUser(target.clerkId);
+      } catch (error) {
+        console.error("[admin-delete] clerk delete failed for", target.clerkId, error);
+      }
+    }
 
     // Only log the deletion once it has actually happened — logging before
     // the delete would leave a false "deleted" audit row if the transaction

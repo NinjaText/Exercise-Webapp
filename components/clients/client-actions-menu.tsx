@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { MoreHorizontal, Archive, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { archiveClientAction, restoreClientAction } from "@/actions/client-actions";
@@ -20,24 +21,27 @@ interface ClientActionsMenuProps {
 
 export function ClientActionsMenu({ clientId, isActive }: ClientActionsMenuProps) {
   const [isPending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleArchive() {
+    setConfirmOpen(false);
     startTransition(async () => {
       const result = await callAction(() => archiveClientAction(clientId));
-      if (result.success) toast.success("Client archived.");
-      else toast.error(result.error ?? "Failed to archive client.");
+      if (result.success) toast.success("Client marked inactive");
+      else toast.error(result.error ?? "Couldn't mark the client inactive");
     });
   }
 
   function handleRestore() {
     startTransition(async () => {
       const result = await callAction(() => restoreClientAction(clientId));
-      if (result.success) toast.success("Client restored.");
-      else toast.error(result.error ?? "Failed to restore client.");
+      if (result.success) toast.success("Client marked active");
+      else toast.error(result.error ?? "Couldn't mark the client active");
     });
   }
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="ghost" size="icon-sm" className="size-10 sm:size-8" aria-label="Client actions" />}
@@ -45,7 +49,7 @@ export function ClientActionsMenu({ clientId, isActive }: ClientActionsMenuProps
         onMouseDown={(e) => e.stopPropagation()}
         disabled={isPending}
       >
-        <MoreHorizontal className="h-4 w-4" />
+        <MoreHorizontal className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side="bottom"
@@ -55,17 +59,27 @@ export function ClientActionsMenu({ clientId, isActive }: ClientActionsMenuProps
         onMouseDown={(e) => e.stopPropagation()}
       >
         {isActive ? (
-          <DropdownMenuItem onClick={handleArchive} className="gap-2">
-            <Archive className="h-4 w-4" />
+          <DropdownMenuItem onClick={() => setConfirmOpen(true)} className="gap-2">
+            <Archive className="size-4" />
             Mark inactive
           </DropdownMenuItem>
         ) : (
           <DropdownMenuItem onClick={handleRestore} className="gap-2">
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="size-4" />
             Mark active
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    <ConfirmDialog
+      open={confirmOpen}
+      onOpenChange={setConfirmOpen}
+      title="Mark client inactive?"
+      description="They move to the inactive list and any club coaching subscription is cancelled. You can mark them active again later."
+      confirmLabel="Mark inactive"
+      variant="destructive"
+      onConfirm={handleArchive}
+    />
+    </>
   );
 }

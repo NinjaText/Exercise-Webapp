@@ -85,7 +85,7 @@ function PainScale({ score }: { score: number }) {
         {Array.from({ length: 10 }).map((_, i) => (
           <span
             key={i}
-            className={`h-2 w-2 rounded-full ${
+            className={`size-2 rounded-full ${
               i < score
                 ? score <= 3
                   ? "bg-success"

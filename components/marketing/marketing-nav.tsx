@@ -68,7 +68,7 @@ export function MarketingNav() {
               className="flex items-center gap-1 py-2 text-sm text-ink transition-colors hover:text-ink/70"
               aria-haspopup="true"
             >
-              Solutions <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              Solutions <ChevronDown className="size-3.5" aria-hidden />
             </button>
             <div className="invisible absolute top-full left-1/2 w-72 -translate-x-1/2 pt-2 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
               <div className="rounded-2xl border border-sand-line bg-cream p-2 shadow-xl shadow-ink/5">
@@ -94,7 +94,7 @@ export function MarketingNav() {
             href={GET_STARTED_HREF}
             className="inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-b from-copper to-bronze-deep px-5 text-sm font-medium text-cream shadow-sm transition-colors hover:from-bronze"
           >
-            Start your free trial <ArrowRight className="h-4 w-4" aria-hidden />
+            Start your free trial <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
 
@@ -102,10 +102,10 @@ export function MarketingNav() {
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          className="-mr-2 inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink lg:hidden"
+          className="-mr-2 inline-flex size-10 items-center justify-center rounded-lg text-ink lg:hidden"
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
 
@@ -137,7 +137,7 @@ export function MarketingNav() {
               onClick={() => setOpen(false)}
               className="flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-copper to-bronze-deep text-sm font-medium text-cream"
             >
-              Start your free trial <ArrowRight className="h-4 w-4" aria-hidden />
+              Start your free trial <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
-import { format } from "date-fns";
+import { formatShortDate } from "@/lib/utils/dates";
 import { Flame } from "lucide-react";
 
 interface HistoryPoint {
@@ -42,7 +42,7 @@ function ChartTooltip({
 
 export function NutritionTrendCharts({ history, streak }: NutritionTrendChartsProps) {
   const data = history.map((p) => ({
-    date: format(new Date(p.date), "MMM d"),
+    date: formatShortDate(p.date),
     calories: Math.round(p.consumed.calories),
     protein: Math.round(p.consumed.proteinG),
     carbs: Math.round(p.consumed.carbsG),
@@ -53,7 +53,7 @@ export function NutritionTrendCharts({ history, streak }: NutritionTrendChartsPr
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm">
-        <Flame className="h-4 w-4 text-warning-foreground" />
+        <Flame className="size-4 text-warning-foreground" />
         <span className="font-semibold">{streak}</span>
         <span className="text-muted-foreground">day logging streak</span>
       </div>
@@ -63,11 +63,11 @@ export function NutritionTrendCharts({ history, streak }: NutritionTrendChartsPr
         <div className="h-[180px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={36} />
               <Tooltip content={<ChartTooltip suffix=" kcal" />} />
-              <Line type="monotone" dataKey="calories" name="Calories" stroke="#f97316" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="calories" name="Calories" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -78,14 +78,14 @@ export function NutritionTrendCharts({ history, streak }: NutritionTrendChartsPr
         <div className="h-[180px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={36} />
               <Tooltip content={<ChartTooltip suffix="g" />} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Line type="monotone" dataKey="protein" name="Protein" stroke="#8b5a36" strokeWidth={2} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fat" name="Fat" stroke="#eab308" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="protein" name="Protein" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="var(--chart-3)" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fat" name="Fat" stroke="var(--chart-4)" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -96,15 +96,15 @@ export function NutritionTrendCharts({ history, streak }: NutritionTrendChartsPr
         <div className="h-[180px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={36} />
               <Tooltip content={<ChartTooltip suffix="%" />} />
               <Line
                 type="monotone"
                 dataKey="adherence"
                 name="Adherence"
-                stroke="#8b5cf6"
+                stroke="var(--chart-2)"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 connectNulls

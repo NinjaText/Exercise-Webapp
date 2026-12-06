@@ -49,7 +49,7 @@ export function GenerateProgramEntryDialog({
       href: "/programs/new",
       icon: Pencil,
       iconClassName: "bg-muted text-muted-foreground",
-      title: "Create Manually",
+      title: "Create manually",
       description: "Build week by week with full control over every exercise.",
     },
   ];
@@ -64,7 +64,7 @@ export function GenerateProgramEntryDialog({
       <DialogTrigger render={trigger}>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New Program</DialogTitle>
+          <DialogTitle>New program</DialogTitle>
           <DialogDescription>How would you like to start?</DialogDescription>
         </DialogHeader>
 
@@ -77,9 +77,9 @@ export function GenerateProgramEntryDialog({
               className="group flex flex-col gap-2 rounded-xl border border-border p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <span
-                className={`flex h-9 w-9 items-center justify-center rounded-lg ${choice.iconClassName}`}
+                className={`flex size-9 items-center justify-center rounded-lg ${choice.iconClassName}`}
               >
-                <choice.icon className="h-4.5 w-4.5" />
+                <choice.icon className="size-4.5" />
               </span>
               <span className="text-sm font-semibold">{choice.title}</span>
               <span className="text-xs text-muted-foreground">{choice.description}</span>
@@ -95,7 +95,7 @@ export function GenerateProgramEntryDialog({
               onClick={() => setOpen(false)}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              <choice.icon className="h-3.5 w-3.5" />
+              <choice.icon className="size-3.5" />
               {choice.label}
             </Link>
           ))}

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { runReferralSweepAction } from "./actions";
+import { pluralize } from "@/lib/utils/formatting";
 
 /** Runs the daily referral sweep now (Stripe payment backfill, churn, retention, bonuses). */
 export function RecalculateButton() {
@@ -22,13 +23,13 @@ export function RecalculateButton() {
           }
           const r = res.data!;
           const changes = [
-            r.backfilledPayments && `${r.backfilledPayments} payment${r.backfilledPayments === 1 ? "" : "s"} recovered`,
+            r.backfilledPayments && `${pluralize(r.backfilledPayments, "payment")} recovered`,
             r.retained && `${r.retained} newly retained`,
-            r.bonusesAwarded && `${r.bonusesAwarded} bonus${r.bonusesAwarded === 1 ? "" : "es"} earned`,
+            r.bonusesAwarded && `${pluralize(r.bonusesAwarded, "bonus", "bonuses")} earned`,
             r.churned && `${r.churned} churned`,
           ].filter(Boolean);
           toast.success(changes.length ? changes.join(" · ") : "Everything is up to date");
-          if (r.errors) toast.warning(`${r.errors} check${r.errors === 1 ? "" : "s"} couldn't reach Stripe — retried in the daily run.`);
+          if (r.errors) toast.warning(`${pluralize(r.errors, "check")} couldn't reach Stripe — retried in the daily run`);
         })
       }
     >

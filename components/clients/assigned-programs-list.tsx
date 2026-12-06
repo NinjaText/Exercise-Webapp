@@ -6,19 +6,11 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Library, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { deleteClientProgramAction } from "@/actions/program-actions";
 import { callAction } from "@/lib/utils/call-action";
-import { SchedulingPill } from "@/components/programs/program-picker";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
 import { pluralize } from "@/lib/utils/formatting";
 
@@ -37,7 +29,7 @@ export function AssignedProgramsList({ programs }: { programs: AssignedProgram[]
   const [deleting, setDeleting] = useState(false);
 
   async function handleConfirmDelete() {
-    if (!pendingDelete) return;
+    if (!pendingDelete || deleting) return;
     setDeleting(true);
     try {
       const result = await callAction(() => deleteClientProgramAction(pendingDelete.id));
@@ -81,7 +73,12 @@ export function AssignedProgramsList({ programs }: { programs: AssignedProgram[]
                 {pluralize(prog._count.workouts, "workout")}
               </p>
             </Link>
-            <SchedulingPill kind={getProgramSchedulingType(prog)} />
+            {/* Sentence-case type pill (the shared SchedulingPill reads "SCHEDULED"). */}
+            {getProgramSchedulingType(prog) === "ON_DEMAND" ? (
+              <StatusBadge status="ON_DEMAND" role="neutral" dot={false} label="On-demand" />
+            ) : (
+              <StatusBadge status="SCHEDULED_TYPE" role="brand" dot={false} label="Scheduled" />
+            )}
             <StatusBadge status={prog.status} />
             <Button
               variant="ghost"
@@ -90,31 +87,21 @@ export function AssignedProgramsList({ programs }: { programs: AssignedProgram[]
               aria-label={`Delete ${prog.name}`}
               onClick={() => setPendingDelete({ id: prog.id, name: prog.name })}
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="size-4" />
             </Button>
           </div>
         ))}
       </div>
 
-      <Dialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete &quot;{pendingDelete?.name}&quot;?</DialogTitle>
-            <DialogDescription>
-              This removes the program from this client and deletes all of its workouts —
-              including scheduled and completed sessions — from their calendar. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingDelete(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmDelete} disabled={deleting}>
-              {deleting ? "Deleting..." : "Delete Program"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => !open && !deleting && setPendingDelete(null)}
+        title={`Delete "${pendingDelete?.name ?? ""}"?`}
+        description="This removes the program from this client and deletes all of its workouts — including scheduled and completed sessions — from their calendar. This cannot be undone."
+        confirmLabel={deleting ? "Deleting…" : "Delete program"}
+        variant="destructive"
+        onConfirm={handleConfirmDelete}
+      />
     </>
   );
 }

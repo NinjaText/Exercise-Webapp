@@ -16,16 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { FormField } from "@/components/shared/form-section";
 import {
   generateProgramBriefUploadUrlAction,
   extractProgramMetadataFromBriefAction,
@@ -55,6 +47,7 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import { pluralize, formatDifficulty, formatBlockType } from "@/lib/utils/formatting";
 
 const NO_CLIENT_VALUE = "__none__";
 
@@ -113,6 +106,9 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const DIFFICULTY_OPTIONS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
+const DIFFICULTY_ITEMS: Record<string, string> = Object.fromEntries(
+  DIFFICULTY_OPTIONS.map((d) => [d, formatDifficulty(d)])
+);
 
 // Schedule is deliberately NOT in here — it gets baked into the generated
 // program's day assignments during generation, so it must be confirmed
@@ -189,15 +185,15 @@ function ProgressStepper({ stage }: { stage: Stage }) {
           <div
             className={cn(
               "flex items-center gap-1.5",
-              i < currentIndex ? "text-success" : i === currentIndex ? "font-medium text-info" : "text-muted-foreground"
+              i < currentIndex ? "text-success" : i === currentIndex ? "font-medium text-primary" : "text-muted-foreground"
             )}
           >
             {i < currentIndex ? (
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="size-4" />
             ) : i === currentIndex ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
             ) : (
-              <span className="h-4 w-4 rounded-full border" />
+              <span className="size-4 rounded-full border" />
             )}
             {STAGE_LABELS[s]}
           </div>
@@ -237,6 +233,8 @@ export function ProgramBriefUpload({
   // (not a Set) so opening one week always closes whichever other week was open.
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
   const [assignClientId, setAssignClientId] = useState(initialClientId ?? "");
+  const [clientError, setClientError] = useState<string | null>(null);
+  const clientTriggerRef = useRef<HTMLButtonElement>(null);
   const [assignStartDate, setAssignStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [saving, setSaving] = useState<"template" | "assign" | null>(null);
   const [exactOnly, setExactOnly] = useState(true);
@@ -415,7 +413,7 @@ export function ProgramBriefUpload({
         headers: { "Content-Type": contentType },
       });
       if (!uploadResp.ok) {
-        toast.error("Upload to storage failed. Please try again.");
+        toast.error("Upload to storage failed — try again");
         setStage("idle");
         return;
       }
@@ -441,7 +439,7 @@ export function ProgramBriefUpload({
       await runExtractionAndMatching(rawText, metadata);
     } catch (err) {
       console.error("[program-brief-upload]", err);
-      toast.error("Upload failed. Please try again.");
+      toast.error("Upload failed — try again");
       setStage("idle");
     }
   }
@@ -463,7 +461,7 @@ export function ProgramBriefUpload({
       await runExtractionAndMatching(rawText, confirmedMetadata);
     } catch (err) {
       console.error("[program-brief-upload]", err);
-      toast.error("Failed to process document. Please try again.");
+      toast.error("Failed to process document — try again");
       setStage("idle");
     }
   }
@@ -595,7 +593,7 @@ export function ProgramBriefUpload({
     toast.success(
       skipped > 0
         ? `Confirmed ${confirmable.length} of ${entries.length} — ${skipped} have no suggested match`
-        : `Confirmed ${confirmable.length} exercise${confirmable.length === 1 ? "" : "s"}`
+        : `Confirmed ${pluralize(confirmable.length, "exercise")}`
     );
   }
 
@@ -605,7 +603,7 @@ export function ProgramBriefUpload({
       entries.forEach(({ key }) => next.set(key, { skip: true }));
       return next;
     });
-    toast.success(`Deleted ${entries.length} exercise${entries.length === 1 ? "" : "s"}`);
+    toast.success(`Deleted ${pluralize(entries.length, "exercise")}`);
   }
 
   function resolutionLabel(resolution: Resolution | undefined) {
@@ -617,7 +615,7 @@ export function ProgramBriefUpload({
   function pendingApplyAllDescription() {
     if (!pendingApplyAll) return "";
     const { resolution, matches, exerciseName } = pendingApplyAll;
-    const placement = `${matches.length} other place${matches.length === 1 ? "" : "s"}`;
+    const placement = `${pluralize(matches.length, "other place")}`;
     if ("skip" in resolution) {
       return `This will delete "${exerciseName}" here and in ${placement} in this plan.`;
     }
@@ -669,17 +667,18 @@ export function ProgramBriefUpload({
   async function handleSave(isTemplate: boolean) {
     if (!preview || !editableFields) return;
     if (unresolvedCount > 0) {
-      toast.error(`Resolve ${unresolvedCount} flagged exercise${unresolvedCount === 1 ? "" : "s"} before saving`);
+      toast.error(`Resolve ${pluralize(unresolvedCount, "flagged exercise")} before saving`);
       return;
     }
     if (unconfirmedInferredCount > 0) {
       toast.error(
-        `Confirm ${unconfirmedInferredCount} field${unconfirmedInferredCount === 1 ? "" : "s"} not stated in the document before saving`
+        `Confirm ${pluralize(unconfirmedInferredCount, "field")} not stated in the document before saving`
       );
       return;
     }
     if (!isTemplate && !assignClientId) {
-      toast.error("Select a client to assign");
+      setClientError("Select a client to assign");
+      clientTriggerRef.current?.focus();
       return;
     }
 
@@ -811,7 +810,7 @@ export function ProgramBriefUpload({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-success" />
+              <CheckCircle2 className="size-5 text-success" />
               Review the program
             </CardTitle>
           </CardHeader>
@@ -819,7 +818,7 @@ export function ProgramBriefUpload({
             {preview.warnings.length > 0 && (
               <div className="rounded-lg border border-warning-border bg-warning-soft p-4 text-sm text-warning-foreground">
                 <div className="flex items-center gap-2 font-medium">
-                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTriangle className="size-4" />
                   Review before saving
                 </div>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -836,14 +835,14 @@ export function ProgramBriefUpload({
                 if (confirmed) {
                   return (
                     <p className="flex items-center gap-1 text-xs text-success-foreground">
-                      <CheckCircle2 className="h-3 w-3" /> Confirmed
+                      <CheckCircle2 className="size-3" /> Confirmed
                     </p>
                   );
                 }
                 return (
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-warning-foreground">
-                      Not stated in the document — please confirm.
+                      Not stated in the document — confirm it.
                     </p>
                     <button
                       type="button"
@@ -858,7 +857,7 @@ export function ProgramBriefUpload({
               return (
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>Program Title</Label>
+                    <Label>Program title</Label>
                     <Input
                       value={editableFields.programTitle}
                       onChange={(e) => {
@@ -876,6 +875,7 @@ export function ProgramBriefUpload({
                   <div className="space-y-2">
                     <Label>Difficulty</Label>
                     <Select
+                      items={DIFFICULTY_ITEMS}
                       value={editableFields.difficultyLevel}
                       onValueChange={(v) => {
                         setEditableFields((f) => (f ? { ...f, difficultyLevel: v ?? f.difficultyLevel } : f));
@@ -894,7 +894,7 @@ export function ProgramBriefUpload({
                       <SelectContent>
                         {DIFFICULTY_OPTIONS.map((d) => (
                           <SelectItem key={d} value={d}>
-                            {d}
+                            {formatDifficulty(d)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -902,7 +902,7 @@ export function ProgramBriefUpload({
                     {inferred.has("difficultyLevel") && inferredNote("difficultyLevel")}
                   </div>
                   <div className="space-y-2">
-                    <Label>Focus Areas (comma separated)</Label>
+                    <Label>Focus areas (comma separated)</Label>
                     <Input
                       value={editableFields.focusAreas}
                       onChange={(e) => {
@@ -927,7 +927,7 @@ export function ProgramBriefUpload({
                     </p>
                   </div>
                   <div className="space-y-2">
-                    <Label>Session Length (minutes)</Label>
+                    <Label>Session length (minutes)</Label>
                     <Input
                       type="number"
                       value={editableFields.durationMinutes}
@@ -949,7 +949,7 @@ export function ProgramBriefUpload({
 
             {unconfirmedInferredCount > 0 && (
               <div className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning-foreground">
-                {unconfirmedInferredCount} field{unconfirmedInferredCount === 1 ? "" : "s"} above{" "}
+                {pluralize(unconfirmedInferredCount, "field")} above{" "}
                 {unconfirmedInferredCount === 1 ? "was" : "were"} not stated in the document and need your
                 confirmation before this program can be saved.
               </div>
@@ -970,7 +970,7 @@ export function ProgramBriefUpload({
             {unresolvedCount > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger-foreground">
                 <span>
-                  {unresolvedCount} exercise{unresolvedCount === 1 ? "" : "s"} need{unresolvedCount === 1 ? "s" : ""}{" "}
+                  {pluralize(unresolvedCount, "exercise")} need{unresolvedCount === 1 ? "s" : ""}{" "}
                   your review before this program can be saved.
                 </span>
                 {missingNames.length > 0 && (
@@ -980,7 +980,7 @@ export function ProgramBriefUpload({
                     className="h-7 gap-1 text-xs"
                     onClick={() => setCreateNames(missingNames)}
                   >
-                    <Plus className="h-3 w-3" />
+                    <Plus className="size-3" />
                     Add {missingNames.length} missing to library
                   </Button>
                 )}
@@ -988,7 +988,7 @@ export function ProgramBriefUpload({
             )}
 
             <div className="space-y-2">
-              <Label>Generated Sessions</Label>
+              <Label>Generated sessions</Label>
               <div className="space-y-3">
                 {weekGroups.map(({ weekIndex, items }) => {
                   const isOpen = expandedWeek === weekIndex;
@@ -1001,14 +1001,14 @@ export function ProgramBriefUpload({
                       >
                         <span className="flex items-center gap-2 font-medium">
                           {isOpen ? (
-                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                            <ChevronDown className="size-4 text-muted-foreground" />
                           ) : (
-                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            <ChevronRight className="size-4 text-muted-foreground" />
                           )}
                           Week {weekIndex + 1}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {items.length} session{items.length === 1 ? "" : "s"}
+                          {pluralize(items.length, "session")}
                         </span>
                       </button>
                       {isOpen && (
@@ -1034,7 +1034,7 @@ export function ProgramBriefUpload({
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="text-sm font-semibold flex items-center gap-2">
                                           <span>{block.name || "Block"}</span>
-                                          {block.type !== "NORMAL" && <Badge variant="outline">{block.type}</Badge>}
+                                          {block.type !== "NORMAL" && <Badge variant="outline">{formatBlockType(block.type)}</Badge>}
                                         </div>
                                         {blockUnresolved.length > 1 && (
                                           <div className="flex items-center gap-2">
@@ -1122,13 +1122,20 @@ export function ProgramBriefUpload({
                 <SchedulingTypeSelector value={schedulingType} onChange={setSchedulingType} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Assign to Client (optional)</Label>
+                <FormField label="Assign to client (optional)" htmlFor="brief-assign-client" error={clientError ?? undefined}>
                   <Select
                     value={assignClientId || NO_CLIENT_VALUE}
-                    onValueChange={(v) => setAssignClientId(!v || v === NO_CLIENT_VALUE ? "" : v)}
+                    onValueChange={(v) => {
+                      setAssignClientId(!v || v === NO_CLIENT_VALUE ? "" : v);
+                      setClientError(null);
+                    }}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger
+                      id="brief-assign-client"
+                      ref={clientTriggerRef}
+                      aria-invalid={!!clientError}
+                      aria-describedby={clientError ? "brief-assign-client-error" : undefined}
+                    >
                       <SelectValue placeholder="Select a client">
                         {(value: string | null) => {
                           if (!value || value === NO_CLIENT_VALUE) return "No client — save as template";
@@ -1146,10 +1153,10 @@ export function ProgramBriefUpload({
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
+                </FormField>
                 {!isOnDemand && (
                   <div className="space-y-2">
-                    <Label>Start Date</Label>
+                    <Label>Start date</Label>
                     <Input type="date" value={assignStartDate} onChange={(e) => setAssignStartDate(e.target.value)} />
                   </div>
                 )}
@@ -1161,22 +1168,22 @@ export function ProgramBriefUpload({
                   onClick={() => handleSave(true)}
                   disabled={saving !== null || unresolvedCount > 0 || unconfirmedInferredCount > 0}
                 >
-                  {saving === "template" ? "Saving..." : isOnDemand ? "Save as Resource" : "Save as Template"}
+                  {saving === "template" ? "Saving..." : isOnDemand ? "Save as resource" : "Save as template"}
                 </Button>
                 <Button
                   onClick={() => handleSave(false)}
                   disabled={saving !== null || unresolvedCount > 0 || unconfirmedInferredCount > 0}
                 >
-                  {saving === "assign" ? "Assigning..." : "Save & Assign"}
+                  {saving === "assign" ? "Assigning..." : "Save and assign"}
                 </Button>
                 {unresolvedCount > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    {unresolvedCount} unresolved exercise{unresolvedCount === 1 ? "" : "s"}
+                    {pluralize(unresolvedCount, "unresolved exercise")}
                   </span>
                 )}
                 {unconfirmedInferredCount > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    {unconfirmedInferredCount} unconfirmed field{unconfirmedInferredCount === 1 ? "" : "s"}
+                    {pluralize(unconfirmedInferredCount, "unconfirmed field")}
                   </span>
                 )}
               </div>
@@ -1200,20 +1207,14 @@ export function ProgramBriefUpload({
         createNames={createNames ?? undefined}
       />
 
-      <AlertDialog open={!!pendingApplyAll} onOpenChange={(open) => !open && setPendingApplyAll(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Apply to {pendingApplyAll ? pendingApplyAll.matches.length + 1 : 0} exercises?
-            </AlertDialogTitle>
-            <AlertDialogDescription>{pendingApplyAllDescription()}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmApplyAll}>Apply to all</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={!!pendingApplyAll}
+        onOpenChange={(open) => !open && setPendingApplyAll(null)}
+        title={`Apply to ${pluralize(pendingApplyAll ? pendingApplyAll.matches.length + 1 : 0, "exercise")}?`}
+        description={pendingApplyAllDescription()}
+        confirmLabel="Apply to all"
+        onConfirm={confirmApplyAll}
+      />
     </div>
   );
 }

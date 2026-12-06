@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Library } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { getProgramCategoryVisual } from "@/lib/utils/program-visual";
+import { pluralize } from "@/lib/utils/formatting";
 
 export interface QuickResourceItem {
   id: string;
@@ -57,7 +58,7 @@ function ResourceRow({ resource }: { resource: QuickResourceItem }) {
   const { icon: Icon, label } = getProgramCategoryVisual(resource);
 
   const meta = [
-    `${resource.workoutCount} ${resource.workoutCount === 1 ? "workout" : "workouts"}`,
+    pluralize(resource.workoutCount, "workout"),
     resource.estimatedMinutes != null ? `~${resource.estimatedMinutes} min` : null,
   ]
     .filter(Boolean)
@@ -68,7 +69,7 @@ function ResourceRow({ resource }: { resource: QuickResourceItem }) {
       href={`/programs/${resource.id}`}
       className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors outline-none hover:border-border-strong hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
         <Icon className="size-4.5" />
       </span>
       <span className="min-w-0">

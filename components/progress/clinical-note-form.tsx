@@ -102,7 +102,7 @@ export function ClinicalNoteForm({
     <div className="space-y-4">
       {/* Appointment Date */}
       <div className="space-y-1.5">
-        <Label htmlFor="note-date">Appointment Date</Label>
+        <Label htmlFor="note-date">Appointment date</Label>
         <Input
           id="note-date"
           type="date"
@@ -117,7 +117,7 @@ export function ClinicalNoteForm({
         <Label className="font-semibold text-sm mb-1.5 block">
           Subjective (S)
         </Label>
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="text-caption mb-2">
           What the client reports — symptoms, pain levels, functional complaints
         </p>
         <Textarea
@@ -134,7 +134,7 @@ export function ClinicalNoteForm({
         <Label className="font-semibold text-sm mb-1.5 block">
           Objective (O)
         </Label>
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="text-caption mb-2">
           Clinical observations, measurements, test results, ROM findings
         </p>
         <Textarea
@@ -151,7 +151,7 @@ export function ClinicalNoteForm({
         <Label className="font-semibold text-sm mb-1.5 block">
           Assessment (A)
         </Label>
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="text-caption mb-2">
           Diagnosis, clinical reasoning, progress toward goals
         </p>
         <Textarea
@@ -168,7 +168,7 @@ export function ClinicalNoteForm({
         <Label className="font-semibold text-sm mb-1.5 block">
           Plan (P)
         </Label>
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="text-caption mb-2">
           Treatment plan, exercises prescribed, follow-up schedule
         </p>
         <Textarea
@@ -185,7 +185,7 @@ export function ClinicalNoteForm({
         <Label className="text-muted-foreground font-semibold text-sm mb-1.5 block">
           Private Notes (trainer only)
         </Label>
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="text-caption mb-2">
           Internal observations not visible to the client
         </p>
         <Textarea

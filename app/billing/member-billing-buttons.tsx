@@ -25,7 +25,7 @@ export function MemberBillingButtons({
       if (!data.url) throw new Error("No URL returned");
       window.location.href = data.url;
     } catch {
-      toast.error("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Try again");
       setLoading(null);
     }
   }

@@ -9,6 +9,8 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
+export const metadata = { title: "Edit exercise" };
+
 export default async function AdminEditExercisePage({ params }: Props) {
   await requireSuperAdmin();
   const { id } = await params;
@@ -19,16 +21,15 @@ export default async function AdminEditExercisePage({ params }: Props) {
   return (
     <PageShell width="narrow">
       <PageHeader
-        back={{ label: "Back to exercises", href: "/admin/exercises" }}
         breadcrumb={[
           { label: "Admin", href: "/admin" },
-          { label: "Exercise Library", href: "/admin/exercises" },
-          { label: "Edit Exercise" },
+          { label: "Exercises", href: "/admin/exercises" },
+          { label: "Edit exercise" },
         ]}
-        title="Edit Exercise"
+        title="Edit exercise"
         description="Update the exercise details, video, and media for the platform library."
       />
-      <ExerciseEditForm exercise={exercise} />
+      <ExerciseEditForm exercise={exercise} returnHref="/admin/exercises" />
     </PageShell>
   );
 }

@@ -16,12 +16,15 @@ interface AccountabilityScoreCardProps {
   weeklyScore: number;
 }
 
-const ROWS: { key: keyof Breakdown; label: string; max: number; icon: React.ElementType; role: StatusRole }[] = [
-  { key: "workout", label: "Workout", max: 30, icon: Dumbbell, role: "brand" },
-  { key: "calories", label: "Calories ±10%", max: 20, icon: Flame, role: "warning" },
-  { key: "protein", label: "Protein ±10%", max: 20, icon: Beef, role: "info" },
-  { key: "water", label: "Water goal", max: 10, icon: Droplet, role: "info" },
-  { key: "checkIn", label: "Check-in", max: 20, icon: ClipboardCheck, role: "success" },
+/** A row's points are a status (earned or not), so an earned row is success-tinted; no per-row decorative colours. */
+const HIT = ROLE_CLASSES.success;
+
+const ROWS: { key: keyof Breakdown; label: string; max: number; icon: React.ElementType }[] = [
+  { key: "workout", label: "Workout", max: 30, icon: Dumbbell },
+  { key: "calories", label: "Calories ±10%", max: 20, icon: Flame },
+  { key: "protein", label: "Protein ±10%", max: 20, icon: Beef },
+  { key: "water", label: "Water goal", max: 10, icon: Droplet },
+  { key: "checkIn", label: "Check-in", max: 20, icon: ClipboardCheck },
 ];
 
 function scoreRole(score: number): StatusRole {
@@ -78,13 +81,13 @@ export function AccountabilityScoreCard({ dailyScore, dailyBreakdown, weeklyScor
       <div className="flex items-center gap-4 rounded-lg bg-muted/30 p-3">
         <ScoreRing score={dailyScore} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-tight">Today&apos;s Score</p>
-          <p className="text-xs text-muted-foreground">out of 100</p>
+          <p className="text-label leading-tight">Today&apos;s score</p>
+          <p className="text-caption">out of 100</p>
         </div>
         <div className="h-9 w-px bg-border" />
         <div className="text-center">
           <p className={cn("text-xl font-bold tabular-nums", ROLE_CLASSES[weeklyRole].text)}>{weeklyScore}</p>
-          <p className="text-[10px] text-muted-foreground">7-day avg</p>
+          <p className="text-caption">7-day avg</p>
         </div>
       </div>
 
@@ -98,18 +101,18 @@ export function AccountabilityScoreCard({ dailyScore, dailyBreakdown, weeklyScor
               key={row.key}
               className={cn(
                 "flex items-center gap-1.5 rounded-lg px-2 py-1.5 ring-1",
-                hit ? cn(ROLE_CLASSES[row.role].soft, "ring-transparent") : "ring-border/40"
+                hit ? cn(HIT.soft, "ring-transparent") : "ring-border/40"
               )}
             >
-              <Icon className={cn("h-3.5 w-3.5 shrink-0", hit ? ROLE_CLASSES[row.role].text : "text-muted-foreground")} />
+              <Icon className={cn("size-3.5 shrink-0", hit ? HIT.text : "text-muted-foreground")} />
               <div className="min-w-0 flex-1">
-                <p className={cn("truncate text-[11px] leading-tight", hit ? "font-medium text-foreground" : "text-muted-foreground")}>
+                <p className={cn("truncate text-caption leading-tight", hit ? "font-medium text-foreground" : "text-muted-foreground")}>
                   {row.label}
                 </p>
                 <p
                   className={cn(
-                    "text-[10px] font-semibold tabular-nums leading-tight",
-                    hit ? ROLE_CLASSES[row.role].text : "text-muted-foreground"
+                    "text-caption font-semibold tabular-nums leading-tight",
+                    hit ? HIT.text : "text-muted-foreground"
                   )}
                 >
                   +{earned}/{row.max}

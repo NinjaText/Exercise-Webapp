@@ -15,6 +15,7 @@ import {
   type PendingFeedbackItem,
 } from "@/actions/feedback-actions";
 import { Loader2, TriangleAlert } from "lucide-react";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface PendingFeedbackSheetProps {
   open: boolean;
@@ -71,7 +72,7 @@ function PendingFeedbackPanel() {
     );
   }
 
-  return <FeedbackList items={items} isTrainer emptyMessage={"You're all caught up."} />;
+  return <FeedbackList items={items} isTrainer emptyMessage={"You're all caught up"} />;
 }
 
 /**
@@ -91,10 +92,10 @@ export function PendingFeedbackSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Pending Feedback</SheetTitle>
+          <SheetTitle>Pending feedback</SheetTitle>
           <SheetDescription>
             {pendingCount > 0
-              ? `${pendingCount} item${pendingCount === 1 ? "" : "s"} awaiting your response`
+              ? `${pluralize(pendingCount, "item")} awaiting your response`
               : "Feedback your clients are waiting on"}
           </SheetDescription>
         </SheetHeader>

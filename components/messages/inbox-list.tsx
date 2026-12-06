@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatRelativeTime } from "@/lib/utils/formatting";
@@ -13,7 +13,7 @@ import {
   MESSAGE_CATEGORY_LABEL,
   type MessageCategory,
 } from "@/lib/utils/message-category";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +139,7 @@ export function InboxList({
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-border p-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -158,7 +158,6 @@ export function InboxList({
             const hasUnread = thread.unreadCount > 0;
             const isSelected = thread.otherUser.id === selectedId;
             const fullName = getDisplayName(thread.otherUser);
-            const initials = getInitials(thread.otherUser);
             const isOnline = onlineUsers.has(thread.otherUser.id);
             const category: MessageCategory = thread.lastItemIsVoiceNote
               ? "voice_note"
@@ -184,16 +183,17 @@ export function InboxList({
                   )}
                 >
                   <div className="relative shrink-0">
-                    <Avatar className="size-10">
-                      <AvatarImage src={thread.otherUser.imageUrl || undefined} />
-                      <AvatarFallback className="bg-surface-muted text-caption font-medium text-foreground">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar
+                      size="md"
+                      imageUrl={thread.otherUser.imageUrl}
+                      firstName={thread.otherUser.firstName}
+                      lastName={thread.otherUser.lastName}
+                      email={thread.otherUser.email}
+                    />
                     {hasUnread ? (
-                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card bg-primary" />
+                      <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-card bg-primary" />
                     ) : isOnline ? (
-                      <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-success" />
+                      <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success" />
                     ) : null}
                   </div>
 
@@ -208,7 +208,7 @@ export function InboxList({
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       {category !== "message" && (
-                        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-medium">
+                        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-caption font-medium">
                           {MESSAGE_CATEGORY_LABEL[category]}
                         </Badge>
                       )}
@@ -219,7 +219,7 @@ export function InboxList({
                   </div>
 
                   {hasUnread && (
-                    <Badge className="h-5 min-w-5 shrink-0 justify-center border-0 bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+                    <Badge className="h-5 min-w-5 shrink-0 justify-center border-0 bg-primary px-1.5 text-caption font-bold text-primary-foreground">
                       {thread.unreadCount > 99 ? "99+" : thread.unreadCount}
                     </Badge>
                   )}

@@ -9,6 +9,7 @@ import type {
   ReferralSubscriberType,
   RetentionScope,
 } from "@prisma/client";
+import { formatStripeAmount } from "@/lib/utils/money";
 
 export const MAX_FIXED_CENTS = 10_000_00; // $10,000
 export const MAX_PERCENT_BP = 10_000; // 100%
@@ -160,8 +161,9 @@ export function retentionBonusSourceKey(contractorId: string, referralIds: strin
 
 // ── Display ──────────────────────────────────────────────────────────────
 
+/** USD cents -> "$49.00". Delegates to the app-wide money formatter. */
 export function formatCents(cents: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+  return formatStripeAmount(cents, "usd");
 }
 
 export function formatBasisPoints(bp: number): string {

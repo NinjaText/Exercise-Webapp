@@ -34,18 +34,20 @@ export function WeeklyReviewCard({ clientId, referenceDate, initialReview, title
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-heading text-foreground">
           <Sparkles className="size-4 text-primary" aria-hidden />
-          {title ?? "Weekly Nutrition Review"}
+          {title ?? "Weekly nutrition review"}
         </h3>
         {review && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={() => generate(true)}
             disabled={isPending}
             aria-label="Regenerate weekly review"
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-surface-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="text-muted-foreground"
           >
-            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          </button>
+            {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+          </Button>
         )}
       </div>
 
@@ -71,7 +73,7 @@ export function WeeklyReviewCard({ clientId, referenceDate, initialReview, title
               </ul>
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption">
             Missed days: <span className="font-semibold text-foreground">{review.missedDays}</span> / 7
           </p>
           {review.coachingSuggestions.length > 0 && (
@@ -91,7 +93,7 @@ export function WeeklyReviewCard({ clientId, referenceDate, initialReview, title
         </div>
       ) : (
         <Button type="button" size="sm" variant="outline" onClick={() => generate(false)} disabled={isPending}>
-          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
           Generate weekly review
         </Button>
       )}

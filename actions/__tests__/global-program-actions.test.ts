@@ -60,6 +60,15 @@ describe('assignGlobalProgramOrganizationsAction', () => {
 })
 
 describe('generateGlobalProgramAction', () => {
+  it('generates from UNIVERSAL exercises only (callerOrgId null), whatever the payload says', async () => {
+    mockGenerateProgram.mockResolvedValue({ name: 'AI Program', description: 'Generated', workouts: [] } as any)
+    mockProgramCreate.mockResolvedValue({ id: 'prog_ai_0' } as any)
+
+    await generateGlobalProgramAction({ callerOrgId: 'org_1' } as any)
+
+    expect(mockGenerateProgram).toHaveBeenCalledWith(expect.objectContaining({ callerOrgId: null }))
+  })
+
   it('writes organizationIds from params onto the created program', async () => {
     mockGenerateProgram.mockResolvedValue({
       name: 'AI Program',

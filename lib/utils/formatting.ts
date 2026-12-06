@@ -1,3 +1,5 @@
+import { statusLabel } from "@/lib/ui/status";
+
 export function formatFeedbackRating(rating: string): string {
   const map: Record<string, string> = {
     FELT_GOOD: "Felt Good",
@@ -30,16 +32,48 @@ export function formatDifficulty(level: string | null | undefined): string {
   return map[level] || level;
 }
 
+/** Session status label, matching StatusBadge ("In progress"). */
 export function formatSessionStatus(status: string): string {
-  const map: Record<string, string> = {
-    SCHEDULED: "Scheduled",
-    IN_PROGRESS: "In Progress",
-    COMPLETED: "Completed",
-    MISSED: "Missed",
-    ABANDONED: "Abandoned",
-  };
-  return map[status] || status;
+  return statusLabel(status);
 }
+
+/** PlanStatus label, matching StatusBadge ("Active", "Draft"). */
+export function formatProgramStatus(status: string): string {
+  return statusLabel(status);
+}
+
+const BLOCK_TYPE_LABELS: Record<string, string> = {
+  NORMAL: "Standard",
+  WARMUP: "Warm-up",
+  COOLDOWN: "Cool-down",
+  SUPERSET: "Superset",
+  CIRCUIT: "Circuit",
+  AMRAP: "AMRAP",
+  EMOM: "EMOM",
+};
+
+/** BlockType label ("Warm-up", "Superset", "AMRAP"). Also usable as a Select `items` map. */
+export function formatBlockType(type: string | null | undefined): string {
+  if (!type) return BLOCK_TYPE_LABELS.NORMAL;
+  return BLOCK_TYPE_LABELS[type] ?? statusLabel(type);
+}
+
+export { BLOCK_TYPE_LABELS };
+
+const EXERCISE_PHASE_LABELS: Record<string, string> = {
+  WARMUP: "Warm-up",
+  ACTIVATION: "Activation",
+  STRENGTHENING: "Strengthening",
+  MOBILITY: "Mobility",
+  COOLDOWN: "Cool-down",
+};
+
+/** ExercisePhase label ("Warm-up", "Cool-down"). Also usable as a Select `items` map. */
+export function formatExercisePhase(phase: string): string {
+  return EXERCISE_PHASE_LABELS[phase] ?? statusLabel(phase);
+}
+
+export { EXERCISE_PHASE_LABELS };
 
 export function formatUserRole(role: string): string {
   const map: Record<string, string> = {
@@ -49,69 +83,14 @@ export function formatUserRole(role: string): string {
   return map[role] || role;
 }
 
-export function formatDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-export function formatDateTime(date: Date | string): string {
-  return new Date(date).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-export function formatRelativeTime(date: Date | string): string {
-  const now = new Date();
-  const target = new Date(date);
-  const diffMs = now.getTime() - target.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return formatDate(date);
-}
-
-/**
- * Long-form day-granularity relative label — "today", "yesterday", "3 days ago".
- *
- * Distinct from `formatRelativeTime`, which is deliberately terse ("3d ago")
- * for dense timestamp columns. This one reads as prose inside a sentence, e.g.
- * "Active 3 days ago" on the dashboard's per-client workout rows.
- */
-export function formatDaysAgoLong(date: Date | string | null | undefined): string {
-  if (!date) return "no activity yet";
-
-  const target = new Date(date);
-  if (Number.isNaN(target.getTime())) return "no activity yet";
-
-  const startOfTargetDay = new Date(
-    target.getFullYear(),
-    target.getMonth(),
-    target.getDate()
-  );
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  const days = Math.round(
-    (startOfToday.getTime() - startOfTargetDay.getTime()) / 86400000
-  );
-
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
-  return formatDate(target);
-}
+// Date helpers live in lib/utils/dates.ts (UI standard 8). Re-exported here
+// so existing imports keep working; new code should import from dates.ts.
+export {
+  formatDate,
+  formatDateTime,
+  formatRelativeTime,
+  formatDaysAgoLong,
+} from "./dates";
 
 export function formatAssessmentType(type: string): string {
   return type

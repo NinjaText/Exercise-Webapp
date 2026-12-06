@@ -32,7 +32,7 @@ export function NewClientsTrendChart({ data }: { data: TrendPoint[] }) {
         <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
         <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
         <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--chart-1)", fillOpacity: 0.05 }} />
-        <Bar dataKey="value" fill="var(--chart-1)" radius={[4, 4, 0, 0]} name="New Clients" />
+        <Bar dataKey="value" fill="var(--chart-1)" radius={[4, 4, 0, 0]} name="New clients" />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -130,6 +130,6 @@ export const TRAINER_STEP_VALIDATORS: readonly (StepValidator<TrainerOnboardingV
   }),
   (v): FieldErrors => ({
     ...(v.organizationName ? {} : { organizationName: "Enter your organization's name." }),
-    ...(v.phiAttested ? {} : { phiAttested: "Please confirm to continue." }),
+    ...(v.phiAttested ? {} : { phiAttested: "Confirm to continue." }),
   }),
 ];

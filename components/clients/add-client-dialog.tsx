@@ -10,7 +10,7 @@ import {
 } from "@/actions/program-actions";
 import { Button, buttonVariants, type ButtonProps } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/shared/form-section";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +36,10 @@ interface InvitedClient {
 
 const EMPTY_FORM = { firstName: "", lastName: "", email: "", phone: "" };
 
+type FormErrors = Partial<Record<"firstName" | "email", string>>;
+/** Input ids per validated field, so the first invalid one can take focus on submit. */
+const FIELD_IDS = { firstName: "client-first-name", email: "client-email" } as const;
+
 export function AddClientDialog({
   triggerClassName,
   triggerVariant = "default",
@@ -45,6 +49,7 @@ export function AddClientDialog({
 } = {}) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState<FormErrors>({});
   const [invited, setInvited] = useState<InvitedClient | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [programs, setPrograms] = useState<AssignableProgramOption[]>([]);
@@ -54,11 +59,13 @@ export function AddClientDialog({
 
   function updateField(field: keyof typeof EMPTY_FORM, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (field in prev ? { ...prev, [field]: undefined } : prev));
   }
 
   function resetAndClose() {
     setOpen(false);
     setForm(EMPTY_FORM);
+    setErrors({});
     setInvited(null);
   }
 
@@ -67,12 +74,13 @@ export function AddClientDialog({
 
     const email = form.email.trim();
     const firstName = form.firstName.trim();
-    if (!email) {
-      toast.error("Please enter a client email address");
-      return;
-    }
-    if (!firstName) {
-      toast.error("Please enter the client's first name");
+    const found: FormErrors = {};
+    if (!firstName) found.firstName = "Enter the client's first name";
+    if (!email) found.email = "Enter the client's email address";
+    setErrors(found);
+    const first = (Object.keys(FIELD_IDS) as (keyof typeof FIELD_IDS)[]).find((key) => found[key]);
+    if (first) {
+      document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
 
@@ -90,7 +98,7 @@ export function AddClientDialog({
 
       if (result.success) {
         toast.success(
-          "Invitation sent! The client will receive an email to join your organization."
+          "Invitation sent"
         );
         // Stay open on a success panel so the trainer can immediately queue a
         // program for the invitee without re-finding them later.
@@ -102,7 +110,7 @@ export function AddClientDialog({
           action: { label: "Upgrade plan", onClick: () => router.push(upgradeHref) },
         });
       } else {
-        toast.error(result.error ?? "Failed to send invitation");
+        toast.error(result.error ?? "Couldn't send the invitation");
       }
     });
   }
@@ -137,15 +145,15 @@ export function AddClientDialog({
     <>
       <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : resetAndClose())}>
         <DialogTrigger className={cn(buttonVariants({ variant: triggerVariant }), triggerClassName)}>
-          <UserPlus className="h-4 w-4" />
-          Invite Client
+          <UserPlus className="size-4" />
+          Invite client
         </DialogTrigger>
         <DialogContent className="sm:max-w-lg">
           {invited ? (
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <CircleCheck className="h-5 w-5 text-success" />
+                  <CircleCheck className="size-5 text-success" />
                   Invitation sent
                 </DialogTitle>
                 <DialogDescription>
@@ -158,15 +166,15 @@ export function AddClientDialog({
                   Done
                 </Button>
                 <Button onClick={handleOpenAssign} disabled={loadingPrograms}>
-                  {loadingPrograms && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Assign a Program
+                  {loadingPrograms && <Loader2 className="mr-2 size-4 animate-spin" />}
+                  Assign a program
                 </Button>
               </div>
             </>
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>Invite Clients</DialogTitle>
+                <DialogTitle>Invite clients</DialogTitle>
                 <DialogDescription>
                   Invite one client by email, or upload a CSV to invite many at once.
                 </DialogDescription>
@@ -181,26 +189,22 @@ export function AddClientDialog({
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="single">
-                  <form onSubmit={handleSubmit}>
+                  <form onSubmit={handleSubmit} noValidate>
                     <div className="mt-4 space-y-3">
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="client-first-name">First Name</Label>
+                        <FormField label="First name" htmlFor="client-first-name" required error={errors.firstName}>
                           <Input
                             id="client-first-name"
                             placeholder="Jane"
                             value={form.firstName}
                             onChange={(e) => updateField("firstName", e.target.value)}
-                            required
                             autoFocus
                             disabled={isPending}
+                            aria-invalid={errors.firstName ? true : undefined}
+                            aria-describedby={errors.firstName ? "client-first-name-error" : undefined}
                           />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="client-last-name">
-                            Last Name{" "}
-                            <span className="font-normal text-muted-foreground">(optional)</span>
-                          </Label>
+                        </FormField>
+                        <FormField label="Last name (optional)" htmlFor="client-last-name">
                           <Input
                             id="client-last-name"
                             placeholder="Doe"
@@ -208,25 +212,21 @@ export function AddClientDialog({
                             onChange={(e) => updateField("lastName", e.target.value)}
                             disabled={isPending}
                           />
-                        </div>
+                        </FormField>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="client-email">Client Email</Label>
+                      <FormField label="Client email" htmlFor="client-email" required error={errors.email}>
                         <Input
                           id="client-email"
                           type="email"
                           placeholder="client@example.com"
                           value={form.email}
                           onChange={(e) => updateField("email", e.target.value)}
-                          required
                           disabled={isPending}
+                          aria-invalid={errors.email ? true : undefined}
+                          aria-describedby={errors.email ? "client-email-error" : undefined}
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="client-phone">
-                          Phone{" "}
-                          <span className="font-normal text-muted-foreground">(optional)</span>
-                        </Label>
+                      </FormField>
+                      <FormField label="Phone (optional)" htmlFor="client-phone">
                         <Input
                           id="client-phone"
                           type="tel"
@@ -235,15 +235,12 @@ export function AddClientDialog({
                           onChange={(e) => updateField("phone", e.target.value)}
                           disabled={isPending}
                         />
-                      </div>
+                      </FormField>
                     </div>
                     <div className="mt-4 flex justify-end">
-                      <Button
-                        type="submit"
-                        disabled={isPending || !form.email.trim() || !form.firstName.trim()}
-                      >
-                        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Send Invitation
+                      <Button type="submit" disabled={isPending}>
+                        {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+                        Send invitation
                       </Button>
                     </div>
                   </form>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatShortDate } from "@/lib/utils/dates";
 import { MessageSquare, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -43,7 +43,7 @@ export function SharedReflectionsList({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-label text-foreground">
               {showClient ? entry.clientName : "Shared reflection"}
-              <span className="font-normal text-muted-foreground"> · {format(entry.createdAt, "MMM d")}</span>
+              <span className="font-normal text-muted-foreground"> · {formatShortDate(entry.createdAt)}</span>
             </p>
             <Button size="sm" variant="ghost" asChild>
               <Link href={`/messages/${entry.clientId}`}>

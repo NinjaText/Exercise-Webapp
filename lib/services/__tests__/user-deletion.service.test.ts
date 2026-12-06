@@ -34,7 +34,7 @@ vi.mock("@/lib/prisma", () => ({
     progressPhoto: { deleteMany: vi.fn() },
     habitLog: { deleteMany: vi.fn() },
     clinicalNote: { deleteMany: vi.fn() },
-    trainerSubscription: { deleteMany: vi.fn() },
+    trainerSubscription: { deleteMany: vi.fn(), findUnique: vi.fn() },
     memberSubscription: { deleteMany: vi.fn() },
     memberCoaching: { deleteMany: vi.fn() },
     pendingProgramAssignment: { deleteMany: vi.fn() },
@@ -44,8 +44,11 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+const stripeMocks = vi.hoisted(() => ({ cancel: vi.fn() }));
+vi.mock("@/lib/stripe", () => ({ stripe: { subscriptions: { cancel: stripeMocks.cancel } } }));
+
 import { prisma } from "@/lib/prisma";
-import { findDeletionBlockers, deleteUserData } from "../user-deletion.service";
+import { findDeletionBlockers, deleteUserData, cancelTrainerBillingForDeletion } from "../user-deletion.service";
 
 const p = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
@@ -347,5 +350,34 @@ describe("deleteUserData", () => {
     }
     expect(p.sessionExercise.deleteMany).toHaveBeenCalledWith({ where: { sessionId: { in: ["ws1"] } } });
     expect(p.workoutSession.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["ws1"] } } });
+  });
+});
+
+describe("cancelTrainerBillingForDeletion", () => {
+  it("cancels the trainer's Stripe subscription", async () => {
+    p.trainerSubscription.findUnique.mockResolvedValue({ stripeSubscriptionId: "sub_1" });
+    await cancelTrainerBillingForDeletion("t1");
+    expect(p.trainerSubscription.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { trainerId: "t1" } })
+    );
+    expect(stripeMocks.cancel).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("is a no-op without a trainer subscription", async () => {
+    p.trainerSubscription.findUnique.mockResolvedValue(null);
+    await cancelTrainerBillingForDeletion("c1");
+    expect(stripeMocks.cancel).not.toHaveBeenCalled();
+  });
+
+  it("treats an already-cancelled subscription as done", async () => {
+    p.trainerSubscription.findUnique.mockResolvedValue({ stripeSubscriptionId: "sub_1" });
+    stripeMocks.cancel.mockRejectedValueOnce({ message: "This subscription is already canceled." });
+    await expect(cancelTrainerBillingForDeletion("t1")).resolves.toBeUndefined();
+  });
+
+  it("throws on any other Stripe failure so the caller aborts the delete", async () => {
+    p.trainerSubscription.findUnique.mockResolvedValue({ stripeSubscriptionId: "sub_1" });
+    stripeMocks.cancel.mockRejectedValueOnce(new Error("stripe down"));
+    await expect(cancelTrainerBillingForDeletion("t1")).rejects.toThrow("stripe down");
   });
 });

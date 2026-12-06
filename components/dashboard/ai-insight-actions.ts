@@ -38,15 +38,15 @@ export const INSIGHT_ACTION_CONFIG: Record<InsightActionKey, InsightActionConfig
   // The trainer inbox opens a thread by the *other* user's id at
   // /messages/{clientId} — same route the priority-alert "Message" button uses.
   message_client: {
-    label: "Message Client",
+    label: "Message client",
     href: ({ clientId }) => `/messages/${clientId}`,
   },
   review_program: {
-    label: "Review Program",
+    label: "Review program",
     href: ({ programId }) => (programId ? `/programs/${programId}` : null),
   },
   adjust_workout: {
-    label: "Adjust Workout",
+    label: "Adjust workout",
     href: ({ programId }) => (programId ? `/programs/${programId}/edit` : null),
   },
   dismiss: { label: "Dismiss", href: null },

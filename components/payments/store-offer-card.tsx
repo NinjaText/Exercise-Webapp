@@ -63,17 +63,17 @@ export function StoreOfferCard({ offer, showTrainer }: { offer: StoreOfferCardDa
         <ul className="flex flex-col gap-1.5 text-caption">
           {offer.programName && (
             <li className="flex items-start gap-2">
-              <Check className="mt-0.5 size-3.5 shrink-0 text-success-foreground" aria-hidden />
+              <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
               <span>{coaching ? `Includes ${offer.programName}` : `Unlocks ${offer.programName}`}</span>
             </li>
           )}
           <li className="flex items-start gap-2">
-            <Check className="mt-0.5 size-3.5 shrink-0 text-success-foreground" aria-hidden />
+            <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
             <span>{coaching ? "Billed monthly, cancel anytime" : "One-time payment, yours to keep"}</span>
           </li>
           {coaching && (
             <li className="flex items-start gap-2">
-              <Check className="mt-0.5 size-3.5 shrink-0 text-success-foreground" aria-hidden />
+              <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
               <span>
                 {CANCELLATION_POLICY_LABELS[offer.cancellationPolicy as CancellationPolicy] ?? "Cancel anytime"} if you cancel
               </span>

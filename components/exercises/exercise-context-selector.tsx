@@ -57,11 +57,11 @@ export function ExerciseContextSelector({ value, onChange, compact, className }:
             <span
               className={cn(
                 "flex shrink-0 items-center justify-center rounded-md",
-                compact ? "h-7 w-7" : "h-9 w-9",
+                compact ? "size-7" : "size-9",
                 selected ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
               )}
             >
-              <Icon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+              <Icon className={compact ? "size-3.5" : "size-4"} />
             </span>
             <span className="min-w-0 flex-1">
               <span className={cn("block font-medium", compact ? "text-xs" : "text-sm")}>{label}</span>
@@ -70,11 +70,11 @@ export function ExerciseContextSelector({ value, onChange, compact, className }:
             <span
               aria-hidden
               className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
                 selected ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-background"
               )}
             >
-              {selected && <Check className="h-3 w-3" strokeWidth={3} />}
+              {selected && <Check className="size-3" strokeWidth={3} />}
             </span>
           </button>
         );

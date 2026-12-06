@@ -44,10 +44,10 @@ const ACTIONS_BY_KIND: Record<AlertKind, ActionKey[]> = {
 };
 
 const ACTION_CONFIG: Record<ActionKey, { label: string; href: (alert: PriorityAlert) => string }> = {
-  view_client: { label: "View Client", href: (alert) => `/clients/${alert.clientId}` },
+  view_client: { label: "View client", href: (alert) => `/clients/${alert.clientId}` },
   message: { label: "Message", href: (alert) => `/messages/${alert.clientId}` },
   create_next_program: {
-    label: "Create Next Program",
+    label: "Create next program",
     href: (alert) => `/programs/generate?clientId=${alert.clientId}`,
   },
 };

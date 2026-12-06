@@ -19,7 +19,7 @@ export function ExerciseImageLightbox({
   videoUrl,
   alt,
   label,
-  thumbnailClassName = "relative w-24 h-24 shrink-0",
+  thumbnailClassName = "relative size-24 shrink-0",
 }: ExerciseImageLightboxProps) {
   const [open, setOpen] = useState(false);
 
@@ -40,7 +40,7 @@ export function ExerciseImageLightbox({
         />
         {/* Zoom hint overlay */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-          <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
+          <ZoomIn className="size-5 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
         </div>
       </button>
 
@@ -56,7 +56,7 @@ export function ExerciseImageLightbox({
                 alt={alt}
                 videoUrl={videoUrl}
                 label={label}
-                className="absolute inset-0 h-full w-full object-contain"
+                className="absolute inset-0 size-full object-contain"
                 gradientClassName="absolute inset-0 flex items-center justify-center"
               />
             </div>

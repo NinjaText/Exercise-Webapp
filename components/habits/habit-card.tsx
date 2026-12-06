@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { Check, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,17 +8,7 @@ import { logHabitAction, deleteHabitAction } from "@/actions/habit-actions";
 import { callAction } from "@/lib/utils/call-action";
 import { browserDayKey } from "@/lib/utils/local-day";
 import { HabitWeekGrid } from "./habit-week-grid";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,6 +44,7 @@ interface HabitCardProps {
 
 export function HabitCard({ habit, onToggle, showDelete = false, today }: HabitCardProps) {
   const [isPending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const todayLog = habit.logs[0] ?? null;
   const isCompleted = todayLog?.completed ?? false;
@@ -72,7 +63,7 @@ export function HabitCard({ habit, onToggle, showDelete = false, today }: HabitC
         if (nextCompleted) {
           // The "Done today" button does toggle back, but nothing says so;
           // an Undo on the toast makes a mis-tap recoverable on the spot.
-          toast.success("Habit logged!", {
+          toast.success("Habit logged", {
             action: {
               label: "Undo",
               onClick: () => {
@@ -154,35 +145,26 @@ export function HabitCard({ habit, onToggle, showDelete = false, today }: HabitC
 
         {/* Delete button (conditionally shown) */}
         {showDelete && (
-          <AlertDialog>
-            {/* base-ui AlertDialogTrigger does not support asChild — render the
-                button as children so the primitive wraps it with the open handler. */}
-            <AlertDialogTrigger
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
               className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 sm:size-8 outline-none transition-opacity group-hover:opacity-100 hover:bg-surface-muted hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none [@media(hover:none)]:opacity-100"
               aria-label="Remove habit"
               disabled={isPending}
             >
-              <Trash2 className="h-4 w-4" />
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Remove habit?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This will deactivate &ldquo;{habit.name}&rdquo;. Your historical log data
-                  will be preserved. You can re-add this habit at any time.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleDelete}
-                  variant="destructive"
-                >
-                  Remove
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+              <Trash2 className="size-4" />
+            </button>
+            <ConfirmDialog
+              open={confirmOpen}
+              onOpenChange={setConfirmOpen}
+              title="Remove habit?"
+              description={`This will deactivate \u201c${habit.name}\u201d. Your historical log data will be preserved. You can re-add this habit at any time.`}
+              confirmLabel="Remove"
+              variant="destructive"
+              onConfirm={handleDelete}
+            />
+          </>
         )}
       </div>
 
@@ -203,10 +185,10 @@ export function HabitCard({ habit, onToggle, showDelete = false, today }: HabitC
         )}
       >
         {isPending ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2 className="size-4 animate-spin" />
         ) : isCompleted ? (
           <>
-            <Check className="h-4 w-4" />
+            <Check className="size-4" />
             Done today
           </>
         ) : (

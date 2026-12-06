@@ -176,7 +176,7 @@ export default function IndividualsPage() {
             alt="Dr. Sharon Ackerman, PT, DPT, founder of MIA Performance"
             width={112}
             height={112}
-            className="h-24 w-24 rounded-full bg-sand object-cover object-top sm:h-28 sm:w-28"
+            className="size-24 rounded-full bg-sand object-cover object-top sm:h-28 sm:w-28"
           />
           <div className="flex-1">
             <Eyebrow>Expert care you can trust</Eyebrow>

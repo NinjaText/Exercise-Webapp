@@ -106,9 +106,9 @@ function AnswerDisplay({
 
 function frequencyLabel(frequency: string): string {
   const map: Record<string, string> = {
-    WEEKLY: "Weekly Check-in",
-    BIWEEKLY: "Bi-weekly Check-in",
-    MONTHLY: "Monthly Check-in",
+    WEEKLY: "Weekly check-in",
+    BIWEEKLY: "Bi-weekly check-in",
+    MONTHLY: "Monthly check-in",
   };
   return map[frequency] ?? "Check-in";
 }
@@ -122,10 +122,12 @@ export function ReviewClient({ response, questions, answers, viewer = "trainer" 
   const [savingNotes, setSavingNotes] = useState(false);
   const [markingReviewed, setMarkingReviewed] = useState(false);
   const [isReviewed, setIsReviewed] = useState(response.isReviewed);
+  const [notesError, setNotesError] = useState<string | null>(null);
 
   async function handleSaveNotes() {
     if (!notes.trim()) {
-      toast.error("Notes cannot be empty");
+      setNotesError("Enter a note before saving");
+      document.getElementById("coach-notes")?.focus();
       return;
     }
     setSavingNotes(true);
@@ -163,20 +165,19 @@ export function ReviewClient({ response, questions, answers, viewer = "trainer" 
     <PageShell width="narrow">
       <PageHeader
         title={response.templateName}
-        back={{ label: "Back to check-ins", href: "/check-ins" }}
         breadcrumb={[
           { label: "Check-ins", href: "/check-ins" },
           { label: isClient ? "Your response" : response.clientName },
         ]}
         meta={
           <>
-            <StatusBadge status={response.frequency} label={frequencyLabel(response.frequency)} role="info" dot={false} />
+            <StatusBadge status={response.frequency} label={frequencyLabel(response.frequency)} role="neutral" dot={false} />
             {isReviewed ? (
               <StatusBadge status="reviewed" label={isClient ? "Reviewed by your trainer" : "Reviewed"} role="success" />
             ) : isClient ? (
               <StatusBadge status="awaiting-review" label="Awaiting review" role="neutral" />
             ) : (
-              <StatusBadge status="needs-review" label="Needs Review" role="warning" />
+              <StatusBadge status="needs-review" label="Needs review" role="warning" />
             )}
             {!isClient && (
               <span className="flex items-center gap-1.5">
@@ -216,25 +217,38 @@ export function ReviewClient({ response, questions, answers, viewer = "trainer" 
           </SectionCard>
         )
       ) : (
-      <SectionCard title="Coach Notes">
+      <SectionCard title="Coach notes">
         <div className="flex flex-col gap-4">
-          <Textarea
-            aria-label="Coach notes"
-            placeholder="Add your notes, observations, or recommendations for the client..."
-            rows={5}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
+          <div className="flex flex-col gap-1.5">
+            <Textarea
+              id="coach-notes"
+              aria-label="Coach notes"
+              placeholder="Add your notes, observations, or recommendations for the client..."
+              rows={5}
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (notesError) setNotesError(null);
+              }}
+              aria-invalid={notesError ? true : undefined}
+              aria-describedby={notesError ? "coach-notes-error" : undefined}
+            />
+            {notesError && (
+              <p id="coach-notes-error" role="alert" className="text-caption text-danger-foreground">
+                {notesError}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {!isReviewed && (
               <Button variant="outline" onClick={handleMarkReviewed} disabled={markingReviewed}>
                 <CheckCircle2 />
-                {markingReviewed ? "Saving..." : "Mark as Reviewed"}
+                {markingReviewed ? "Saving..." : "Mark as reviewed"}
               </Button>
             )}
             <Button onClick={handleSaveNotes} disabled={savingNotes}>
               <Save />
-              {savingNotes ? "Saving..." : "Save Notes"}
+              {savingNotes ? "Saving..." : "Save notes"}
             </Button>
           </div>
         </div>

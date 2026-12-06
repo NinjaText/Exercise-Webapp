@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { format, subDays } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { CalendarRange, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,7 @@ function presetOf(range: JournalRangeKeys): Preset {
 
 function formatKey(key: string): string {
   const day = parseDateKey(key);
-  return day ? format(new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()), "MMM d, yyyy") : key;
+  return day ? formatDate(new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())) : key;
 }
 
 /** A human summary of the active range, e.g. "Oct 1, 2026 – Oct 15, 2026". */

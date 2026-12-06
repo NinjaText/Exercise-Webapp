@@ -18,6 +18,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { expandMuscleGroups } from "@/lib/utils/constants";
 import type { BodyRegion, DifficultyLevel, ExercisePhase, ExerciseSource } from "@prisma/client";
+import { pluralize } from "@/lib/utils/formatting";
 
 const PAGE_SIZE = 24;
 
@@ -50,8 +51,8 @@ export default async function ExercisesPage({ searchParams }: Props) {
   const sort = params.sort === "name_desc" ? "name_desc" : "name_asc";
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
-  // Prefer live session orgId — dbUser.clerkOrgId may be null for accounts created before orgs were set up
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  // DB org first (a session can be switched to another org the user belongs to); session org covers accounts created before orgs were set up
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
 
   const exercisePhases = params.exercisePhase
     ? (params.exercisePhase.split(",").filter(Boolean) as ExercisePhase[])
@@ -169,8 +170,8 @@ export default async function ExercisesPage({ searchParams }: Props) {
   return (
     <PageShell>
       <PageHeader
-        title="Exercise Library"
-        description={`${total} exercises`}
+        title="Exercises"
+        description={pluralize(total, "exercise")}
         // Single-exercise creation is admin-only (/exercises/new requires a
         // super admin); trainers add their organization's exercises via Import.
         primaryAction={
@@ -178,7 +179,7 @@ export default async function ExercisesPage({ searchParams }: Props) {
             <Button asChild>
               <Link href="/exercises/new">
                 <Plus className="size-4" />
-                New Exercise
+                New exercise
               </Link>
             </Button>
           ) : undefined

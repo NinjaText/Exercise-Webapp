@@ -9,7 +9,7 @@ import { PageShell } from "@/components/shared/page-shell";
 import { SectionCard } from "@/components/shared/section-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ClipboardList } from "lucide-react";
-import { formatDate } from "@/lib/utils/formatting";
+import { formatAssessmentType, formatDate } from "@/lib/utils/formatting";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -41,7 +41,6 @@ export default async function ClientOutcomesPage({ params }: Props) {
       <PageHeader
         title="Outcomes"
         description={clientName}
-        back={{ label: "Back to client", href: `/clients/${id}` }}
         breadcrumb={[
           { label: "Clients", href: "/clients" },
           { label: clientName, href: `/clients/${id}` },
@@ -62,7 +61,7 @@ export default async function ClientOutcomesPage({ params }: Props) {
           {Object.entries(grouped).map(([type, items]) => (
             <SectionCard
               key={type}
-              title={type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+              title={formatAssessmentType(type)}
               icon={ClipboardList}
               count={items.length}
             >

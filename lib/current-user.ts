@@ -62,6 +62,7 @@ export async function requireSuperAdmin(): Promise<User> {
 
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) redirect("/sign-in");
+  if (!user.isActive) redirect("/account-deactivated");
 
   // Clerk publicMetadata path (used once Clerk dashboard is configured)
   const meta = sessionClaims?.publicMetadata as { superAdmin?: boolean } | undefined;

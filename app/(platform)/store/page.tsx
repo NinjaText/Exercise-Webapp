@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { Dumbbell, ShoppingBag } from "lucide-react";
 import { requireRole } from "@/lib/current-user";
 import { arePaymentsAvailable } from "@/lib/payments/payments-access";
@@ -50,7 +50,7 @@ function PurchaseList({ purchases }: { purchases: PurchaseListItem[] }) {
                   <StatusBadge status={p.status} label={badge.label} role={badge.role} size="sm" />
                 </div>
                 <p className="text-caption">
-                  {formatStripeAmount(p.amountInCents, p.currency)} · {format(p.paidAt ?? p.createdAt, "MMM d, yyyy")}
+                  {formatStripeAmount(p.amountInCents, p.currency)} · {formatDate(p.paidAt ?? p.createdAt)}
                   {settingUp && " · Setting up your program…"}
                 </p>
               </div>

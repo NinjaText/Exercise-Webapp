@@ -6,8 +6,7 @@ import * as noteService from "@/lib/services/clinical-note.service";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getInitials } from "@/lib/utils/display-name";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { PhotosTab } from "@/components/progress/photos-tab";
 import { MetricsTab } from "@/components/progress/metrics-tab";
 import { SoapNotesTab } from "@/components/progress/soap-notes-tab";
@@ -44,19 +43,19 @@ export default async function ClientProgressPage({ params }: Props) {
           description={`${pluralize(photos.length, "photo")} · ${pluralize(metricTypes.length, "metric type")} · ${pluralize(notes.length, "note")}`}
           meta={
             <div className="flex min-w-0 items-center gap-3">
-              <Avatar className="size-10">
-                <AvatarImage src={client.imageUrl ?? undefined} alt="" />
-                <AvatarFallback className="bg-brand-soft text-label text-brand-foreground">
-                  {getInitials(client)}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                imageUrl={client.imageUrl}
+                firstName={client.firstName}
+                lastName={client.lastName}
+                email={client.email}
+                size="md"
+              />
               <div className="min-w-0">
                 <p className="truncate text-label text-foreground">{clientName}</p>
                 {client.email && <p className="truncate text-caption">{client.email}</p>}
               </div>
             </div>
           }
-          back={{ label: "Back to client", href: `/clients/${id}` }}
           breadcrumb={[
             { label: "Clients", href: "/clients" },
             { label: clientName, href: `/clients/${id}` },

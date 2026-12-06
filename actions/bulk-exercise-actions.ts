@@ -61,10 +61,9 @@ async function getBulkTrainer(options: BulkImportOptions = {}) {
 
   if (dbUser.role !== "TRAINER") return { error: "Forbidden" } as const;
 
-  // Route to org library if the trainer belongs to an org
-  const orgData = dbUser.clerkOrgId
-    ? { source: "ORGANIZATION" as const, organizationId: dbUser.clerkOrgId }
-    : {};
+  // A trainer's imports always go to their org library — never Universal.
+  if (!dbUser.clerkOrgId) return { error: "Your account isn't linked to an organization yet" } as const;
+  const orgData = { source: "ORGANIZATION" as const, organizationId: dbUser.clerkOrgId };
   return { dbUser, orgData, superAdmin: false } as const;
 }
 
@@ -90,7 +89,7 @@ export async function checkBulkExerciseConflictsAction(
 
   const conflicts = await findBatchExerciseConflictDetails(
     rows.map((r) => ({ name: r.name.trim(), videoUrl: r.videoUrl?.trim() || null })),
-    { source: "UNIVERSAL", ...caller.orgData }
+    caller.orgData
   );
   return { success: true as const, conflicts };
 }
@@ -107,7 +106,7 @@ export async function bulkCreateExercisesAction(
 
   const conflicts = await findBatchExerciseConflictDetails(
     exercises.map((ex) => ({ name: ex.name.trim(), videoUrl: ex.videoUrl?.trim() || null })),
-    { source: "UNIVERSAL", ...orgData }
+    orgData
   );
   if (conflicts.length > 0) {
     return { success: false as const, error: duplicateCountMessage(conflicts), conflicts };

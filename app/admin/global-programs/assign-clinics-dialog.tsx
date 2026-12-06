@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { assignGlobalProgramOrganizationsAction } from "@/actions/global-program-actions";
 import { ClinicVisibilitySelector } from "@/components/programs/clinic-visibility-selector";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface Props {
   programId: string;
@@ -41,7 +42,7 @@ export function AssignClinicsDialog({
         toast.success(
           selected.length === 0
             ? "Program is now available to all organizations"
-            : `Program assigned to ${selected.length} organization${selected.length === 1 ? "" : "s"}`
+            : `Program assigned to ${pluralize(selected.length, "organization")}`
         );
         onOpenChange(false);
         router.refresh();
@@ -57,7 +58,7 @@ export function AssignClinicsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign to Organizations</DialogTitle>
+          <DialogTitle>Assign to organizations</DialogTitle>
         </DialogHeader>
         <div className="py-4">
           <ClinicVisibilitySelector
@@ -71,7 +72,7 @@ export function AssignClinicsDialog({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save"}
+            {saving ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

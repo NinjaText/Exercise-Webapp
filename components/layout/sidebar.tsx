@@ -1,9 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { UserMenu } from "@/components/layout/user-menu";
 import { ExitClubButton } from "@/components/clubs/club-admin-banner";
-import { clerkAppearance } from "@/lib/ui/clerk-appearance";
 import { Settings, Shield } from "lucide-react";
 import { findActiveHref, getAccountNav, getPrimaryNav } from "./nav-items";
 import {
@@ -108,14 +107,14 @@ export function Sidebar({
       </ScrollArea>
 
       <SidebarUserBlock
-        menu={houseCoach ? <ExitClubButton /> : <UserButton signInUrl="/sign-in" appearance={clerkAppearance} />}
+        menu={houseCoach ? <ExitClubButton /> : <UserMenu align="start" side="top" />}
         name={userName}
         // The house coach's address is a synthetic internal one; don't show it.
         email={houseCoach ? null : userEmail}
         footer={
           // Spec §12.3 default: clients of a branded org see a small product credit.
           branding.enabled && role === "CLIENT" ? (
-            <p className="mt-1 text-center text-[10px] text-sidebar-foreground/60">
+            <p className="mt-1 text-center text-xs text-sidebar-foreground/60">
               Powered by {PRODUCT_NAME}
             </p>
           ) : undefined

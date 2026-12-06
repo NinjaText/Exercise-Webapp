@@ -56,7 +56,7 @@ export function BuyButton({
           />
           <span className="flex flex-col gap-0.5">
             <span className="font-medium text-foreground">
-              Add {bundle.name} — ${bundle.price}
+              Add {bundle.name} — {bundle.price}
             </span>
             {bundle.description && (
               <span className="text-sm text-muted-foreground">{bundle.description}</span>

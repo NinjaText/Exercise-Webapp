@@ -49,7 +49,6 @@ export default async function ThreadPage({ params }: Props) {
         // Phones get a full-screen chat: the thread header carries the back arrow.
         className="hidden md:flex"
         title="Conversation"
-        back={{ label: "Back to inbox", href: "/messages" }}
         breadcrumb={[{ label: "Inbox", href: "/messages" }, { label: recipientName }]}
       />
       <div className={cn("min-h-0 flex-1", MESSAGES_PANE_SURFACE)}>

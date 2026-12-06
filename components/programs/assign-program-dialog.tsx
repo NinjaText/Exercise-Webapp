@@ -9,7 +9,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { FormField } from "@/components/shared/form-section";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -25,7 +26,7 @@ import { assignProgramAction } from "@/actions/program-actions";
 import { queuePendingProgramAssignmentAction } from "@/actions/pending-program-assignment-actions";
 import { format } from "date-fns";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
 import {
   ASSIGN_KIND_COPY,
   AssignKindSelector,
@@ -114,6 +115,7 @@ export function AssignProgramDialog({
   const router = useRouter();
   const [clientId, setClientId] = useState(initialClientId ?? "");
   const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ program?: string; client?: string }>({});
   const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [saving, setSaving] = useState(false);
 
@@ -182,18 +184,17 @@ export function AssignProgramDialog({
   }
 
   async function handleAssign() {
-    if (!effectiveProgramId) {
-      toast.error(
-        picksProgram
-          ? isOnDemand
-            ? "Select a resource"
-            : "Select a program"
-          : "No program selected"
-      );
+    if (!effectiveProgramId && !picksProgram) {
+      // The program is fixed by the caller, so this is not a field the user can fix.
+      toast.error("No program selected");
       return;
     }
-    if (!picksProgram && !clientId) {
-      toast.error("Select a client");
+    const nextErrors: { program?: string; client?: string } = {};
+    if (!effectiveProgramId) nextErrors.program = isOnDemand ? "Select a resource" : "Select a program";
+    if (!picksProgram && !clientId) nextErrors.client = "Select a client";
+    setFieldErrors(nextErrors);
+    if (nextErrors.program || nextErrors.client) {
+      document.getElementById(nextErrors.program ? "assign-program-error" : "assign-client")?.focus();
       return;
     }
 
@@ -237,8 +238,8 @@ export function AssignProgramDialog({
   const title = person
     ? `Assign to ${personName}`
     : isOnDemand
-      ? "Assign Resource to Client"
-      : "Assign Program to Client";
+      ? "Assign resource to client"
+      : "Assign program to client";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -253,10 +254,13 @@ export function AssignProgramDialog({
         <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
           {person && (
             <div className="flex items-center gap-3">
-              <Avatar className="h-10 w-10">
-                <AvatarImage src={person.imageUrl ?? undefined} />
-                <AvatarFallback>{getInitials(person)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                imageUrl={person.imageUrl}
+                firstName={person.firstName}
+                lastName={person.lastName}
+                email={person.email}
+                size="md"
+              />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{personName}</p>
                 {person.email && person.email !== personName && (
@@ -284,7 +288,10 @@ export function AssignProgramDialog({
                 programs={programs}
                 kind={kind}
                 selectedId={selectedProgramId}
-                onSelect={setSelectedProgramId}
+                onSelect={(id) => {
+                  setSelectedProgramId(id);
+                  setFieldErrors((prev) => ({ ...prev, program: undefined }));
+                }}
                 search={search}
                 onSearchChange={setSearch}
                 facet={facet}
@@ -292,6 +299,11 @@ export function AssignProgramDialog({
                 sort={sort}
                 onSortChange={setSort}
               />
+              {fieldErrors.program && (
+                <p id="assign-program-error" role="alert" tabIndex={-1} className="text-caption text-danger-foreground outline-none">
+                  {fieldErrors.program}
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -313,10 +325,19 @@ export function AssignProgramDialog({
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label>Client</Label>
-                <Select value={clientId} onValueChange={(v) => setClientId(v ?? "")}>
-                  <SelectTrigger>
+              <FormField label="Client" htmlFor="assign-client" error={fieldErrors.client}>
+                <Select
+                  value={clientId}
+                  onValueChange={(v) => {
+                    setClientId(v ?? "");
+                    setFieldErrors((prev) => ({ ...prev, client: undefined }));
+                  }}
+                >
+                  <SelectTrigger
+                    id="assign-client"
+                    aria-invalid={!!fieldErrors.client}
+                    aria-describedby={fieldErrors.client ? "assign-client-error" : undefined}
+                  >
                     <SelectValue placeholder="Select a client">
                       {(value: string | null) => {
                         const client = clients.find((c) => c.id === value);
@@ -334,7 +355,7 @@ export function AssignProgramDialog({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
             </>
           )}
 
@@ -345,7 +366,7 @@ export function AssignProgramDialog({
             </p>
           ) : (
             <div className="space-y-2">
-              <Label htmlFor="assign-start-date">Start Date</Label>
+              <Label htmlFor="assign-start-date">Start date</Label>
               <Input
                 id="assign-start-date"
                 type="date"
@@ -377,11 +398,11 @@ export function AssignProgramDialog({
                 : "Assigning..."
               : isDeferred
                 ? isOnDemand
-                  ? "Queue Resource"
-                  : "Queue Program"
+                  ? "Queue resource"
+                  : "Queue program"
                 : isOnDemand
-                  ? "Assign Resource"
-                  : "Assign Program"}
+                  ? "Assign resource"
+                  : "Assign program"}
           </Button>
         </DialogFooter>
       </DialogContent>

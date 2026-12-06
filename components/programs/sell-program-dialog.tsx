@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { FormField } from "@/components/shared/form-section";
 import {
   createSellablePackageAction,
   getSellablePackageForProgramAction,
@@ -49,6 +50,7 @@ export function SellProgramDialog({ programId, open, onOpenChange }: Props) {
   const [existing, setExisting] = useState<ExistingPackage | null>(null);
   const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
   const [price, setPrice] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ price?: string; bundlePrice?: string }>({});
   const [bundleTemplateId, setBundleTemplateId] = useState("");
   const [bundlePrice, setBundlePrice] = useState("");
 
@@ -101,17 +103,17 @@ export function SellProgramDialog({ programId, open, onOpenChange }: Props) {
 
   async function handleSubmit() {
     const priceInCents = parseDollars(price);
-    if (priceInCents === null) {
-      toast.error("Enter a price greater than zero");
+    const bundlePriceInCents = bundleTemplateId ? parseDollars(bundlePrice) : null;
+    const nextErrors: { price?: string; bundlePrice?: string } = {};
+    if (priceInCents === null) nextErrors.price = "Enter a price greater than zero";
+    if (bundleTemplateId && bundlePriceInCents === null) nextErrors.bundlePrice = "Enter a bundle price greater than zero";
+    setFieldErrors(nextErrors);
+    if (priceInCents === null || nextErrors.bundlePrice) {
+      document.getElementById(nextErrors.price ? "sell-price" : "sell-bundle-price")?.focus();
       return;
     }
     let bundle: { programTemplateId: string; priceInCents: number } | null | undefined;
-    if (bundleTemplateId) {
-      const bundlePriceInCents = parseDollars(bundlePrice);
-      if (bundlePriceInCents === null) {
-        toast.error("Enter a bundle price greater than zero");
-        return;
-      }
+    if (bundleTemplateId && bundlePriceInCents !== null) {
       bundle = { programTemplateId: bundleTemplateId, priceInCents: bundlePriceInCents };
     } else if (existing?.upsell) {
       bundle = null;
@@ -198,17 +200,22 @@ export function SellProgramDialog({ programId, open, onOpenChange }: Props) {
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              <Label>Price (USD)</Label>
+            <FormField label="Price (USD)" htmlFor="sell-price" error={fieldErrors.price}>
               <Input
+                id="sell-price"
                 type="number"
                 min="0"
                 step="0.01"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                aria-invalid={!!fieldErrors.price}
+                aria-describedby={fieldErrors.price ? "sell-price-error" : undefined}
+                onChange={(e) => {
+                  setPrice(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, price: undefined }));
+                }}
                 placeholder="79.99"
               />
-            </div>
+            </FormField>
             <div className="space-y-2">
               <Label>Bundle upsell (optional)</Label>
               <Select
@@ -240,17 +247,22 @@ export function SellProgramDialog({ programId, open, onOpenChange }: Props) {
               )}
             </div>
             {bundleTemplateId && (
-              <div className="space-y-2">
-                <Label>Bundle price (USD)</Label>
+              <FormField label="Bundle price (USD)" htmlFor="sell-bundle-price" error={fieldErrors.bundlePrice}>
                 <Input
+                  id="sell-bundle-price"
                   type="number"
                   min="0"
                   step="0.01"
                   value={bundlePrice}
-                  onChange={(e) => setBundlePrice(e.target.value)}
+                  aria-invalid={!!fieldErrors.bundlePrice}
+                  aria-describedby={fieldErrors.bundlePrice ? "sell-bundle-price-error" : undefined}
+                  onChange={(e) => {
+                    setBundlePrice(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, bundlePrice: undefined }));
+                  }}
                   placeholder="29.99"
                 />
-              </div>
+              </FormField>
             )}
           </div>
         )}

@@ -9,7 +9,7 @@ import { ExerciseImage } from "@/components/exercises/exercise-image";
 import { instructionsToBullets } from "./format-instructions";
 import { getPrescriptionText, isCircuitBlock, type PrescriptionSet } from "./prescription";
 import { WORKOUT_STATE } from "./workout-tokens";
-import { pluralize } from "@/lib/utils/formatting";
+import { formatBlockType, pluralize } from "@/lib/utils/formatting";
 
 /** The slice of a session's workout the preview reads (both trackers' shapes satisfy it). */
 export type PreviewExercise = {
@@ -61,11 +61,11 @@ export function WorkoutExercisePreview({ blocks }: { blocks: PreviewBlock[] }) {
           return (
             <section
               key={block.id}
-              aria-label={block.name || block.type}
+              aria-label={block.name || formatBlockType(block.type)}
               className="overflow-hidden rounded-lg border border-border"
             >
               <header className="flex min-h-11 items-center gap-3 bg-surface-muted/50 px-3 py-2">
-                <span className="flex-1 truncate text-label text-foreground">{block.name || block.type}</span>
+                <span className="flex-1 truncate text-label text-foreground">{block.name || formatBlockType(block.type)}</span>
                 {rounds > 1 && (
                   <Badge variant="secondary" className="shrink-0">
                     <RotateCcw className="size-3" aria-hidden />
@@ -133,7 +133,7 @@ function ExerciseDetail({ exercise: ex, block }: Selected) {
       <DialogHeader>
         <DialogTitle>{ex.exercise.name}</DialogTitle>
         <DialogDescription>
-          {block.name || block.type}
+          {block.name || formatBlockType(block.type)}
           {prescription && ` · ${prescription}`}
         </DialogDescription>
       </DialogHeader>

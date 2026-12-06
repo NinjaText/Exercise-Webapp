@@ -8,19 +8,20 @@ import { PageShell } from "@/components/shared/page-shell";
  * against every active exercise. The trainer route (/exercises/bulk-import)
  * scopes both to the caller's organization.
  */
+export const metadata = { title: "Bulk import" };
+
 export default async function AdminBulkImportPage() {
   await requireSuperAdmin();
 
   return (
     <PageShell width="narrow">
       <PageHeader
-        back={{ label: "Back to exercises", href: "/admin/exercises" }}
         breadcrumb={[
           { label: "Admin", href: "/admin" },
-          { label: "Exercise Library", href: "/admin/exercises" },
+          { label: "Exercises", href: "/admin/exercises" },
           { label: "Bulk import" },
         ]}
-        title="Bulk Import Universal Exercises"
+        title="Bulk import Universal exercises"
         description="Upload multiple exercise videos at once, then use AI to generate metadata for each one. Published exercises go to the Universal library every organization sees."
       />
       <BulkImportForm scope="universal" />

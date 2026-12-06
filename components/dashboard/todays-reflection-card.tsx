@@ -171,8 +171,8 @@ function ReflectionCardBody({ data, onSaved }: { data: TodaysReflectionCardData;
         {mode === "reflect" && (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-xl bg-surface-muted p-6 text-center">
             <span className="relative flex size-14 items-center justify-center" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-success-soft motion-safe:animate-ping motion-safe:[animation-duration:3s]" />
-              <Leaf className="relative size-6 text-success" />
+              <span className="absolute inset-0 rounded-full bg-primary/10 motion-safe:animate-ping motion-safe:[animation-duration:3s]" />
+              <Leaf className="relative size-6 text-primary" />
             </span>
             <div>
               <p className="text-heading text-foreground">Take a moment</p>

@@ -60,6 +60,9 @@ import { AiGenerateProgramDialog } from "@/components/calendar/ai-generate-progr
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useClipboard } from "@/lib/clipboard-context";
+import { SESSION_STATUS_STYLE } from "@/lib/ui/status";
+import { pluralize } from "@/lib/utils/formatting";
+import { formatShortDate, formatDate, formatWeekdayDate, formatWith } from "@/lib/utils/dates";
 
 // ---------------------------------------------------------------------------
 // Context
@@ -139,13 +142,9 @@ interface ClientCalendarProps {
 // ---------------------------------------------------------------------------
 // Status config
 // ---------------------------------------------------------------------------
-const statusConfig: Record<string, { dot: string; label: string }> = {
-  SCHEDULED:   { dot: "#8b5a36", label: "Scheduled"   },
-  IN_PROGRESS: { dot: "#f59e0b", label: "In Progress" },
-  COMPLETED:   { dot: "#22c55e", label: "Completed"   },
-  MISSED:      { dot: "#ef4444", label: "Missed"      },
-  SKIPPED:     { dot: "#94a3b8", label: "Skipped"     },
-};
+// Colours come from lib/ui/status (CSS vars) so the calendar matches every
+// other session widget.
+const statusConfig = SESSION_STATUS_STYLE;
 
 // ---------------------------------------------------------------------------
 // DnD Calendar instance
@@ -226,7 +225,7 @@ function EventActions({
           onClick={(e) => e.stopPropagation()}
         >
           <DropdownMenuItem onClick={() => setDupeOpen(true)}>
-            <Copy className="mr-2 h-4 w-4" />
+            <Copy className="mr-2 size-4" />
             Duplicate to date
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -250,7 +249,7 @@ function EventActions({
           onClick={(e) => e.stopPropagation()}
         >
           <DialogHeader>
-            <DialogTitle>Duplicate Workout</DialogTitle>
+            <DialogTitle>Duplicate workout</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2">
             <p className="text-sm text-muted-foreground">
@@ -302,22 +301,22 @@ function EventComponent({ event }: { event: SessionEvent }) {
       <div className="px-2 py-1 flex items-start justify-between gap-1">
         <div className="flex items-start gap-1.5 flex-1 min-w-0">
           <span
-            className="mt-[3px] shrink-0 h-1.5 w-1.5 rounded-full"
+            className="mt-[3px] shrink-0 size-1.5 rounded-full"
             style={{ backgroundColor: dotColor }}
           />
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold leading-tight text-foreground">
+            <p className="truncate text-caption font-semibold leading-tight text-foreground">
               {event.workoutName}
             </p>
-            <p className="mt-0.5 flex items-center gap-0.5 text-[10px] text-muted-foreground">
-              <EventMeta event={event} iconClassName="h-2.5 w-2.5" />
+            <p className="mt-0.5 flex items-center gap-0.5 text-caption text-muted-foreground">
+              <EventMeta event={event} iconClassName="size-2.5" />
             </p>
           </div>
         </div>
         <EventActions
           event={event}
-          triggerClassName="shrink-0 flex h-5 w-5 items-center justify-center rounded opacity-60 hover:opacity-100 hover:bg-muted transition-opacity"
-          iconClassName="h-3 w-3"
+          triggerClassName="shrink-0 flex size-5 items-center justify-center rounded opacity-60 hover:opacity-100 hover:bg-muted transition-opacity"
+          iconClassName="size-3"
         />
       </div>
     </div>
@@ -373,7 +372,7 @@ function PhoneAgenda({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="w-full text-heading text-foreground">{format(date, "MMMM yyyy")}</h2>
+        <h2 className="w-full text-heading text-foreground">{formatWith(date, "MMMM yyyy")}</h2>
         <div className="flex items-center overflow-hidden rounded-md border border-input bg-surface shadow-xs">
           <button
             type="button"
@@ -407,7 +406,7 @@ function PhoneAgenda({
 
       {earlierCount > 0 && (
         <Button variant="ghost" className="h-10 w-full text-muted-foreground" onClick={() => setShowEarlier((v) => !v)}>
-          {showEarlier ? "Hide earlier days" : `Show ${earlierCount} earlier ${earlierCount === 1 ? "day" : "days"}`}
+          {showEarlier ? "Hide earlier days" : `Show ${pluralize(earlierCount, "earlier day")}`}
         </Button>
       )}
 
@@ -421,7 +420,7 @@ function PhoneAgenda({
                   isToday(day) ? "text-primary" : dayEvents.length > 0 ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                {format(day, "EEE, MMM d")}
+                {formatWeekdayDate(day)}
                 {isToday(day) && " · Today"}
               </p>
               <button
@@ -494,10 +493,10 @@ function CustomToolbar({
 }) {
   const title =
     view === Views.WEEK
-      ? `${format(startOfWeek(date), "MMM d")} – ${format(endOfWeek(date), "MMM d, yyyy")}`
+      ? `${formatShortDate(startOfWeek(date))} – ${formatDate(endOfWeek(date))}`
       : view === Views.DAY
-      ? format(date, "EEEE, MMM d, yyyy")
-      : format(date, "MMMM yyyy");
+      ? formatWeekdayDate(date)
+      : formatWith(date, "MMMM yyyy");
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -509,7 +508,7 @@ function CustomToolbar({
           aria-label="Previous"
           className="flex size-8 items-center justify-center border-r border-border text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="size-3.5" />
         </button>
         <button
           type="button"
@@ -524,7 +523,7 @@ function CustomToolbar({
           aria-label="Next"
           className="flex size-8 items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
         >
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="size-3.5" />
         </button>
       </div>
 
@@ -563,7 +562,7 @@ function CustomToolbar({
         onClick={onCreateClick}
       >
         <Plus />
-        <span className="hidden sm:inline">Create Workout</span>
+        <span className="hidden sm:inline">Create workout</span>
         <span className="sm:hidden">Create</span>
       </Button>
     </div>
@@ -643,7 +642,7 @@ export function ClientCalendar({
   const handleEventDrop = useCallback(
     async ({ event, start }: { event: SessionEvent; start: string | Date }) => {
       if (event.resource.workout.program.trainerId !== trainerId) {
-        toast.error("You can only reschedule sessions in your own programs.");
+        toast.error("You can only reschedule sessions in your own programs");
         return;
       }
       const result = await rescheduleSessionAction(
@@ -679,7 +678,7 @@ export function ClientCalendar({
         {Object.entries(statusConfig).map(([key, c]) => (
           <div key={key} className="flex items-center gap-1.5">
             <span
-              className="h-2 w-2 rounded-full shrink-0"
+              className="size-2 rounded-full shrink-0"
               style={{ backgroundColor: c.dot }}
             />
             <span className="text-caption">{c.label}</span>

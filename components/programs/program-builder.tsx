@@ -70,6 +70,8 @@ import {
   type BuilderViewMode,
 } from "@/lib/utils/builder-view";
 import { CollapsedExerciseRow } from "./collapsed-exercise-row";
+import { pluralize } from "@/lib/utils/formatting";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface Props {
   workouts: WorkoutInput[];
@@ -433,7 +435,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
     w.blocks = [
       ...w.blocks,
       {
-        name: "New Block",
+        name: "New block",
         type: "NORMAL",
         orderIndex: w.blocks.length,
         rounds: 1,
@@ -605,7 +607,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
         exs[0].exerciseId,
         (exs[0] as { _exerciseName?: string })._exerciseName
       );
-      const label = exs.length === 1 ? `"${firstName}"` : `${exs.length} exercises`;
+      const label = exs.length === 1 ? `"${firstName}"` : pluralize(exs.length, "exercise");
       copy({ type: "exercises", data: exs, label });
     }
   }
@@ -615,7 +617,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
     const selectedExercises = Array.from(selection.exerciseIdxs).sort((a, b) => a - b).map((index) => {
       const exercise = workouts[selection.workoutIdx!].blocks[selection.blockIdx!].exercises[index];
       const libraryExercise = exerciseLibrary.find((item) => item.id === exercise.exerciseId);
-      return { id: exercise.exerciseId, name: libraryExercise?.name ?? "Unknown Exercise" };
+      return { id: exercise.exerciseId, name: libraryExercise?.name ?? "Unknown exercise" };
     });
 
     setAiRevisionLoading(true);
@@ -645,7 +647,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
     setAiRevisionOpen(false);
     setAiRevisionInstructions("");
     setSelection(DEFAULT_SELECTION);
-    toast.success("Exercises revised. Review the changes before saving.");
+    toast.success("Exercises revised — review the changes before saving");
   }
 
   function handlePaste() {
@@ -776,7 +778,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
   // --- Look up exercise name from library ---
   function getExerciseName(exerciseId: string, fallback?: string): string {
     const ex = exerciseLibrary.find((e) => e.id === exerciseId);
-    return ex?.name || fallback || "Unknown Exercise";
+    return ex?.name || fallback || "Unknown exercise";
   }
 
   // Deleting a week or a day that holds exercises asks first; empty ones go
@@ -838,9 +840,9 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
       </div>
 
       {selection.level === "exercises" && selection.exerciseIdxs.size > 0 && (
-        <div className="sticky top-20 z-20 flex items-center justify-between gap-3 rounded-lg border border-info-border bg-info-soft px-3 py-2.5 shadow-sm sm:px-4">
-          <p className="text-label text-info-foreground">
-            {selection.exerciseIdxs.size} exercise{selection.exerciseIdxs.size === 1 ? "" : "s"} selected
+        <div className="sticky top-20 z-20 flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-brand-soft px-3 py-2.5 shadow-sm sm:px-4">
+          <p className="text-label text-brand-foreground">
+            {pluralize(selection.exerciseIdxs.size, "exercise")} selected
           </p>
           <Button
             type="button"
@@ -875,7 +877,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
               Cancel
             </Button>
             <Button type="button" onClick={handleAiRevision} disabled={aiRevisionLoading || !aiRevisionInstructions.trim()}>
-              {aiRevisionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              {aiRevisionLoading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
               {aiRevisionLoading ? "Revising..." : "Suggest replacements"}
             </Button>
           </DialogFooter>
@@ -920,7 +922,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
                 />
                 <h3 className="text-heading text-foreground">{weekLabel}</h3>
                 <span className="text-caption text-muted-foreground tabular-nums">
-                  {dayIdxs.length} {dayIdxs.length === 1 ? "day" : "days"}
+                  {pluralize(dayIdxs.length, "day")}
                 </span>
               </button>
               <RowMenu
@@ -963,9 +965,11 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
         >
           {/* Day header: collapse, inline-editable name, duration, actions. */}
           <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:flex-nowrap">
-            <button
+            <Button
               type="button"
-              className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-7"
+              variant="ghost"
+              size="icon-xs"
+              className="text-muted-foreground max-sm:size-9"
               onClick={() => toggleDay(weekIndex, workout.dayIndex)}
               aria-expanded={!isDayCollapsed}
               aria-label={isDayCollapsed ? "Expand day" : "Collapse day"}
@@ -976,7 +980,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
                   !isDayCollapsed && "rotate-90"
                 )}
               />
-            </button>
+            </Button>
             {/* The position chip only earns its place once the day has its own name. */}
             {workout.name.trim() !== `Day ${dayPos + 1}` && (
               <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">
@@ -994,8 +998,8 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
             />
             {isDayCollapsed && (
               <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">
-                {workout.blocks.length} block{workout.blocks.length === 1 ? "" : "s"} ·{" "}
-                {exerciseCount} exercise{exerciseCount === 1 ? "" : "s"}
+                {pluralize(workout.blocks.length, "block")} ·{" "}
+                {pluralize(exerciseCount, "exercise")}
               </span>
             )}
             <UnitNumberField
@@ -1040,7 +1044,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
                             : "",
                           clipboard?.type === "exercises" &&
                           hoveredPasteTarget === `block-${wi}-${bi}`
-                            ? "border-dashed border-info-border"
+                            ? "border-dashed border-primary/40"
                             : ""
                         )}
                         onMouseEnter={() => {
@@ -1168,22 +1172,18 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
                                     <div
                                       className={cn(
                                         "group p-3",
-                                        isChecked ? "bg-info-soft" : "bg-muted/30"
+                                        isChecked ? "bg-primary/10" : "bg-muted/30"
                                       )}
                                     >
                                       <div className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                                        <input
-                                          type="checkbox"
+                                        <Checkbox
                                           aria-label={`Select ${name}`}
                                           className={cn(
-                                            "size-4 shrink-0 cursor-pointer rounded border-border accent-primary transition-opacity",
+                                            "shrink-0 cursor-pointer transition-opacity",
                                             isChecked ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                           )}
                                           checked={isChecked}
-                                          onChange={(e) => {
-                                            e.stopPropagation();
-                                            handleExerciseCheck(wi, bi, ei, e.target.checked);
-                                          }}
+                                          onCheckedChange={(checked) => handleExerciseCheck(wi, bi, ei, checked === true)}
                                           onClick={(e) => e.stopPropagation()}
                                         />
                                         <button
@@ -1210,7 +1210,7 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
                                                 name: lib!.name,
                                               });
                                             }}
-                                            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-caption font-medium text-info-foreground hover:bg-info-soft"
+                                            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-caption font-medium text-primary hover:bg-primary/10"
                                           >
                                             <Play className="size-3" />
                                             Video
@@ -1420,13 +1420,16 @@ export function ProgramBuilder({ workouts, onChange, exerciseLibrary, organizati
         <DialogContent className="sm:max-w-2xl gap-0 p-0 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b">
             <p className="font-semibold text-sm truncate pr-4">{videoPreview?.name}</p>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Close"
               onClick={() => setVideoPreview(null)}
-              className="shrink-0 rounded-md p-2 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors sm:p-1"
-            >
-              <X className="h-4 w-4" />
-            </button>
+              className="shrink-0 text-muted-foreground max-sm:size-10"
+              >
+              <X className="size-4" />
+            </Button>
           </div>
           <div className="w-full bg-black">
             {videoPreview?.url && (

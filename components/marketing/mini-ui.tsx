@@ -42,8 +42,8 @@ export function WorkoutComplete() {
           <p className="text-xs font-medium">Workout complete</p>
           <p className="text-[10px] text-ink-soft">Great work today!</p>
         </div>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sand">
-          <Check className="h-3.5 w-3.5" aria-hidden />
+        <span className="flex size-6 items-center justify-center rounded-full bg-sand">
+          <Check className="size-3.5" aria-hidden />
         </span>
       </div>
       <div className="mt-4 grid grid-cols-2">
@@ -62,7 +62,7 @@ export function WorkoutComplete() {
 
 function Avatar({ initial }: { initial: string }) {
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-clay/80 text-[10px] font-medium text-white">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-clay/80 text-[10px] font-medium text-white">
       {initial}
     </span>
   );
@@ -109,7 +109,7 @@ export function NutritionRing() {
       <p className="text-xs font-medium">Today&apos;s nutrition</p>
       <div className="mt-3 flex items-center gap-4">
         <div className="relative h-[68px] w-[68px] shrink-0">
-          <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90" aria-hidden>
+          <svg viewBox="0 0 64 64" className="size-full -rotate-90" aria-hidden>
             <circle cx="32" cy="32" r={r} fill="none" strokeWidth="5" className="stroke-sand/60" />
             <circle
               cx="32"
@@ -131,7 +131,7 @@ export function NutritionRing() {
         <ul className="flex-1 space-y-1.5">
           {macros.map((m) => (
             <li key={m.label} className="flex items-center gap-1.5 text-[10px]">
-              <span className={cn("h-1.5 w-1.5 rounded-full", m.tone)} />
+              <span className={cn("size-1.5 rounded-full", m.tone)} />
               <span className="font-medium">{m.label}</span>
               <span className="ml-auto text-ink-soft">{m.value}</span>
             </li>
@@ -148,7 +148,7 @@ export function ProgressChart({ second = "Endurance" }: { second?: string }) {
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium">Progress</p>
         <span className="flex items-center gap-1 rounded-md border border-sand-line px-1.5 py-0.5 text-[9px]">
-          3 months <ChevronDown className="h-2.5 w-2.5" aria-hidden />
+          3 months <ChevronDown className="size-2.5" aria-hidden />
         </span>
       </div>
       <svg viewBox="0 0 160 44" className="mt-2 h-11 w-full" aria-hidden>
@@ -166,7 +166,7 @@ export function ProgressChart({ second = "Endurance" }: { second?: string }) {
           { v: "+18%", l: second },
         ].map((s) => (
           <div key={s.l} className="flex items-start gap-1.5">
-            <TrendingUp className="mt-0.5 h-3 w-3 text-clay" aria-hidden />
+            <TrendingUp className="mt-0.5 size-3 text-clay" aria-hidden />
             <div>
               <p className="text-xs font-medium">{s.v}</p>
               <p className="text-[9px] text-ink-soft">{s.l}</p>
@@ -195,7 +195,7 @@ export function CreateProgramMenu() {
             active ? "border-transparent bg-cream-deep" : "border-sand-line",
           )}
         >
-          <Icon className="h-3 w-3" aria-hidden />
+          <Icon className="size-3" aria-hidden />
           {label}
         </div>
       ))}
@@ -221,7 +221,7 @@ export function OnTrackCard() {
   return (
     <div className="w-72 rounded-2xl border border-white/40 bg-white/25 p-5 text-white shadow-lg backdrop-blur-md">
       <div className="flex items-center gap-3">
-        <BarChart3 className="h-5 w-5" aria-hidden />
+        <BarChart3 className="size-5" aria-hidden />
         <p className="text-base">You&apos;re on track.</p>
       </div>
       <ul className="mt-4 space-y-3">

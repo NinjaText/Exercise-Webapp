@@ -16,16 +16,18 @@ export const STATUS_ROLES = [
 export type StatusRole = (typeof STATUS_ROLES)[number];
 
 const ROLE_BY_STATUS: Record<string, StatusRole> = {
-  // Sessions / calendar day states
-  SCHEDULED: "info",
-  IN_PROGRESS: "info",
+  // Sessions / calendar day states. Scheduled = bronze, Completed = success,
+  // Missed = danger, Skipped/Cancelled = muted (UI standard 5, 2026-12-04).
+  SCHEDULED: "brand",
+  IN_PROGRESS: "warning",
   COMPLETED: "success",
-  MISSED: "warning",
+  MISSED: "danger",
   SKIPPED: "neutral",
+  CANCELLED: "neutral",
   ABANDONED: "danger",
 
   // Plan / program lifecycle (PlanStatus + derived assigned-program states)
-  DRAFT: "info",
+  DRAFT: "neutral",
   ACTIVE: "success",
   PAUSED: "warning",
   ARCHIVED: "neutral",
@@ -132,3 +134,61 @@ export const ROLE_CLASSES: Record<
   neutral: { soft: "bg-neutral-soft", text: "text-neutral-foreground", dot: "bg-neutral", border: "border-neutral-border" },
   brand: { soft: "bg-brand-soft", text: "text-brand-foreground", dot: "bg-brand", border: "border-brand-border" },
 };
+
+/**
+ * CSS custom property per role, for places that need a raw colour value
+ * (inline `style`, SVG fills, react-big-calendar event styles) instead of a
+ * Tailwind class. Theme tokens only — never hex.
+ */
+export const ROLE_CSS_VAR: Record<StatusRole, string> = {
+  info: "var(--info)",
+  success: "var(--success)",
+  warning: "var(--warning)",
+  danger: "var(--danger)",
+  neutral: "var(--neutral)",
+  brand: "var(--brand)",
+};
+
+/** Soft-tinted badge classes (background + text + border) for a status. */
+export function statusBadgeClasses(status: string | null | undefined): string {
+  const c = ROLE_CLASSES[statusRole(status)];
+  return `${c.soft} ${c.text} ${c.border}`;
+}
+
+/** Tailwind dot class (bg-*) for a status. */
+export function statusDotClass(status: string | null | undefined): string {
+  return ROLE_CLASSES[statusRole(status)].dot;
+}
+
+/** CSS colour value (`var(--…)`) for a status, for inline styles. */
+export function statusDotColor(status: string | null | undefined): string {
+  return ROLE_CSS_VAR[statusRole(status)];
+}
+
+// ---------------------------------------------------------------------------
+// Sessions (WorkoutSessionV2.status)
+// ---------------------------------------------------------------------------
+
+/** Session statuses in legend/reading order. */
+export const SESSION_STATUSES = [
+  "SCHEDULED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "MISSED",
+  "SKIPPED",
+] as const;
+
+/**
+ * `{ dot, label }` per session status, where `dot` is a CSS colour
+ * (`var(--brand)` …) usable in `style={{ backgroundColor }}`. Replaces the
+ * hex maps the calendars used to define locally.
+ */
+export const SESSION_STATUS_STYLE: Record<string, { dot: string; label: string }> =
+  Object.fromEntries(
+    SESSION_STATUSES.map((s) => [s, { dot: statusDotColor(s), label: statusLabel(s) }])
+  );
+
+/** Dot colour + label for a session status; unknown values render as Scheduled. */
+export function sessionStatusStyle(status: string | null | undefined): { dot: string; label: string } {
+  return (status && SESSION_STATUS_STYLE[status]) || SESSION_STATUS_STYLE.SCHEDULED;
+}

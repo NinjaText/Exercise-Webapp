@@ -29,6 +29,8 @@ vi.mock('@/lib/services/audit-log.service', async (importOriginal) => {
 
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/services/audit-log.service'
+import { isSuperAdmin } from '@/lib/current-user'
+import * as exerciseService from '@/lib/services/exercise.service'
 import { createExerciseAction, updateExerciseAction, deleteExerciseAction } from '../exercise-actions'
 
 const mockUserFindUnique = vi.mocked(prisma.user.findUnique)
@@ -73,4 +75,35 @@ it('logs EXERCISE_DELETED', async () => {
   mockExerciseFindUnique.mockResolvedValue({ id: 'ex_1', name: 'Squat', source: 'ORGANIZATION', organizationId: 'org_1' } as never)
   await deleteExerciseAction('ex_1')
   expect(mockLogAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'EXERCISE_DELETED' }))
+})
+
+describe('createExerciseAction — admin Universal scope', () => {
+  const input = { name: 'Squat', bodyRegion: ['LOWER_BODY'], equipmentRequired: [], difficultyLevel: 'BEGINNER', contraindications: [] } as never
+
+  it('a trainer without the universal flag creates an ORGANIZATION exercise in their org', async () => {
+    const result = await createExerciseAction(input)
+    expect(result.success).toBe(true)
+    expect(exerciseService.createExercise).toHaveBeenCalledWith(expect.objectContaining({
+      source: 'ORGANIZATION', organizationId: 'org_1',
+    }))
+  })
+
+  it('a super admin with the universal flag creates a UNIVERSAL exercise with no org, whatever their role or org', async () => {
+    vi.mocked(isSuperAdmin).mockResolvedValueOnce(true)
+    mockUserFindUnique.mockResolvedValue({ ...trainer, role: 'CLIENT' } as never)
+
+    const result = await createExerciseAction(input, { universal: true })
+
+    expect(result.success).toBe(true)
+    expect(exerciseService.createExercise).toHaveBeenCalledWith(expect.objectContaining({
+      source: 'UNIVERSAL', organizationId: undefined,
+    }))
+    expect(mockLogAudit).toHaveBeenCalledWith(expect.objectContaining({ actorType: 'SUPER_ADMIN', orgId: null }))
+  })
+
+  it('a trainer asking for universal is refused, not routed to their org', async () => {
+    const result = await createExerciseAction(input, { universal: true })
+    expect(result).toEqual({ success: false, error: 'Forbidden' })
+    expect(exerciseService.createExercise).not.toHaveBeenCalled()
+  })
 })

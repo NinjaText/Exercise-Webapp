@@ -126,6 +126,8 @@ const columns: Column<ClubRow>[] = [
   },
 ];
 
+export const metadata = { title: "Clubs" };
+
 export default async function AdminClubsPage() {
   const admin = await requireSuperAdmin();
   const [stats, attention, muted] = await Promise.all([
@@ -158,7 +160,7 @@ export default async function AdminClubsPage() {
         primaryAction={
           <Button asChild>
             <Link href="/admin/clubs/new">
-              <Plus className="h-4 w-4" />
+              <Plus className="size-4" />
               New club
             </Link>
           </Button>
@@ -177,7 +179,7 @@ export default async function AdminClubsPage() {
         keyExtractor={(r) => r.org.clerkOrgId}
         rowHref={(r) => `/admin/clubs/${r.org.clerkOrgId}`}
         emptyState={
-          <EmptyState size="compact" icon={Flag} title="No clubs yet. Create one to get a join link." />
+          <EmptyState size="compact" icon={Flag} title="No clubs yet" description="Create one to get a join link." />
         }
       />
     </PageShell>

@@ -101,7 +101,7 @@ export function ExerciseFilters({ equipmentOptions }: { equipmentOptions: string
   return (
     <>
       <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
         <Input
           placeholder="Search exercises..."
           value={searchValue}
@@ -113,7 +113,7 @@ export function ExerciseFilters({ equipmentOptions }: { equipmentOptions: string
       </div>
 
       <Button variant="outline" className="h-10 shrink-0 sm:h-9" onClick={() => setPanelOpen((v) => !v)}>
-        <SlidersHorizontal className="mr-2 h-4 w-4" />
+        <SlidersHorizontal className="mr-2 size-4" />
         Filters
         {activeCount > 0 && (
           <Badge variant="secondary" className="ml-2 px-1.5">
@@ -136,40 +136,42 @@ export function ExerciseFilters({ equipmentOptions }: { equipmentOptions: string
                   Clear all
                 </button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => setPanelOpen(false)}
-                className="-m-2 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:size-8"
+                className="-m-2 text-muted-foreground max-sm:size-10"
                 aria-label="Close filters"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X className="size-4" />
+              </Button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <MultiSelectFacet
               label="Category"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
-              allLabel="All Categories"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
+              allLabel="All categories"
               values={toList(current.exercisePhase)}
               options={EXERCISE_PHASES}
               onChange={(vals) => pushParams({ exercisePhase: vals.join(",") })}
               searchPlaceholder="Search categories..."
             />
             <MultiSelectFacet
-              label="Body Area"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
-              allLabel="All Body Areas"
+              label="Body region"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
+              allLabel="All body regions"
               values={toList(current.bodyRegion)}
               options={BODY_REGIONS}
               onChange={(vals) => pushParams({ bodyRegion: vals.join(",") })}
-              searchPlaceholder="Search body areas..."
+              searchPlaceholder="Search body regions..."
             />
             <MultiSelectFacet
-              label="Muscle Group"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
-              allLabel="All Muscle Groups"
+              label="Muscle group"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
+              allLabel="All muscle groups"
               values={toList(current.muscleGroup)}
               options={MUSCLE_GROUPS}
               onChange={(vals) => pushParams({ muscleGroup: vals.join(",") })}
@@ -177,8 +179,8 @@ export function ExerciseFilters({ equipmentOptions }: { equipmentOptions: string
             />
             <MultiSelectFacet
               label="Equipment"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
-              allLabel="All Equipment"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
+              allLabel="All equipment"
               values={toList(current.equipment)}
               options={equipmentFacetOptions}
               onChange={(vals) => pushParams({ equipment: vals.join(",") })}
@@ -186,22 +188,22 @@ export function ExerciseFilters({ equipmentOptions }: { equipmentOptions: string
             />
             <MultiSelectFacet
               label="Difficulty"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
-              allLabel="All Levels"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
+              allLabel="All levels"
               values={toList(current.difficultyLevel)}
               options={DIFFICULTY_LEVELS}
               onChange={(vals) => pushParams({ difficultyLevel: vals.join(",") })}
               searchPlaceholder="Search levels..."
             />
             <BooleanFacet
-              label="Has Video"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
+              label="Has video"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
               checked={current.hasVideo === "true"}
               onChange={(checked) => pushParams({ hasVideo: checked ? "true" : "" })}
             />
             <BooleanFacet
-              label="Favorites Only"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
+              label="Favorites only"
+              icon={<SlidersHorizontal className="size-3.5 text-muted-foreground" />}
               checked={current.favorite === "true"}
               onChange={(checked) => pushParams({ favorite: checked ? "true" : "" })}
             />

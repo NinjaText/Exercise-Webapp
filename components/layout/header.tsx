@@ -1,9 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { UserMenu } from "@/components/layout/user-menu";
 import { ExitClubButton } from "@/components/clubs/club-admin-banner";
-import { clerkAppearance } from "@/lib/ui/clerk-appearance";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "./sidebar";
@@ -79,7 +78,7 @@ export function Header({
         >
           <Search className="size-3.5" aria-hidden />
           <span className="flex-1 text-left text-label font-normal">Search...</span>
-          <kbd className="pointer-events-none rounded border border-border bg-surface px-1.5 text-[10px] font-medium text-muted-foreground">
+          <kbd className="pointer-events-none rounded border border-border bg-surface px-1.5 text-caption font-medium">
             ⌘K
           </kbd>
         </Button>
@@ -92,7 +91,7 @@ export function Header({
 
         {/* User button (always visible top-right; contains sign out) */}
         <div className="flex h-11 min-w-11 shrink-0 items-center justify-center lg:h-9 lg:min-w-9">
-          {houseCoach ? <ExitClubButton /> : <UserButton signInUrl="/sign-in" appearance={clerkAppearance} />}
+          {houseCoach ? <ExitClubButton /> : <UserMenu />}
         </div>
       </div>
     </header>

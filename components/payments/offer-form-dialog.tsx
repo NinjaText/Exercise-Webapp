@@ -7,7 +7,7 @@ import { CalendarSync, Dumbbell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/shared/form-section";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -64,18 +64,25 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
     (offer?.cancellationPolicy as CancellationPolicy | undefined) ?? "END_OF_PERIOD"
   );
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; price?: string; program?: string }>({});
+  const clearError = (key: keyof typeof errors) =>
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   const priceChanged = editing && offer && parseDollarsToCents(price) !== offer.priceInCents;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const priceInCents = parseDollarsToCents(price);
+    const found: typeof errors = {};
+    if (!name.trim()) found.name = "Enter a name";
     if (priceInCents === null || priceInCents < OFFER_MIN_PRICE_CENTS || priceInCents > OFFER_MAX_PRICE_CENTS) {
-      toast.error("Enter a price between $1.00 and $10,000.00");
-      return;
+      found.price = "Enter a price between $1.00 and $10,000.00";
     }
-    if (kind === "PROGRAM" && !programId) {
-      toast.error("Choose the program this purchase unlocks");
+    if (kind === "PROGRAM" && !programId) found.program = "Choose the program this purchase unlocks";
+    setErrors(found);
+    const first = (["name", "price", "program"] as const).find((key) => found[key]);
+    if (first || priceInCents === null) {
+      if (first) document.getElementById(`offer-${first}`)?.focus();
       return;
     }
 
@@ -110,7 +117,7 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <form onSubmit={submit} className="flex flex-col gap-5">
+        <form onSubmit={submit} noValidate className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit offer" : "New offer"}</DialogTitle>
             <DialogDescription>
@@ -145,20 +152,23 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
             </fieldset>
           )}
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="offer-name">Name</Label>
+          <FormField label="Name" htmlFor="offer-name" required error={errors.name}>
             <Input
               id="offer-name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearError("name");
+              }}
               maxLength={80}
               placeholder={kind === "PROGRAM" ? "12-week strength program" : "Monthly 1:1 coaching"}
               required
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? "offer-name-error" : undefined}
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="offer-description">Description (optional)</Label>
+          <FormField label="Description (optional)" htmlFor="offer-description">
             <Textarea
               id="offer-description"
               value={description}
@@ -167,30 +177,54 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
               rows={3}
               placeholder="What's included, who it's for…"
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="offer-price">{kind === "COACHING" ? "Price per month (USD)" : "Price (USD)"}</Label>
+          <FormField
+            label={kind === "COACHING" ? "Price per month (USD)" : "Price (USD)"}
+            htmlFor="offer-price"
+            required
+            error={errors.price}
+            hint={
+              priceChanged && kind === "COACHING"
+                ? "New members pay the new price. Existing members keep their current price."
+                : undefined
+            }
+          >
             <Input
               id="offer-price"
               inputMode="decimal"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onChange={(e) => {
+                setPrice(e.target.value);
+                clearError("price");
+              }}
               placeholder="99.00"
               required
+              aria-invalid={errors.price ? true : undefined}
+              aria-describedby={errors.price ? "offer-price-error" : undefined}
             />
-            {priceChanged && kind === "COACHING" && (
-              <p className="text-caption">New members pay the new price. Existing members keep their current price.</p>
-            )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label>{kind === "PROGRAM" ? "Program this unlocks" : "Program assigned when membership starts (optional)"}</Label>
+          <FormField
+            label={kind === "PROGRAM" ? "Program this unlocks" : "Program assigned when membership starts (optional)"}
+            htmlFor="offer-program"
+            required={kind === "PROGRAM"}
+            error={errors.program}
+            hint={templates.length === 0 ? "Create a program template first; buyers get their own copy." : undefined}
+          >
             <Select
               value={programId || NO_PROGRAM}
-              onValueChange={(v) => setProgramId(!v || v === NO_PROGRAM ? "" : v)}
+              onValueChange={(v) => {
+                setProgramId(!v || v === NO_PROGRAM ? "" : v);
+                clearError("program");
+              }}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger
+                id="offer-program"
+                className="w-full"
+                aria-invalid={errors.program ? true : undefined}
+                aria-describedby={errors.program ? "offer-program-error" : undefined}
+              >
                 <SelectValue placeholder={programLabel("")}>{(value: string) => programLabel(value)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -202,16 +236,12 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
                 ))}
               </SelectContent>
             </Select>
-            {templates.length === 0 && (
-              <p className="text-caption">Create a program template first; buyers get their own copy.</p>
-            )}
-          </div>
+          </FormField>
 
           {kind === "COACHING" && (
-            <div className="flex flex-col gap-2">
-              <Label>When a client cancels</Label>
+            <FormField label="When a client cancels" htmlFor="offer-policy">
               <Select value={policy} onValueChange={(v) => v && setPolicy(v as CancellationPolicy)}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="offer-policy" className="w-full">
                   <SelectValue>{(value: string) => CANCELLATION_POLICY_LABELS[value as CancellationPolicy]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -222,7 +252,7 @@ export function OfferFormDialog({ open, onOpenChange, templates, offer }: OfferF
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
           )}
 
           <DialogFooter>

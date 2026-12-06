@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import {
   Table,
   TableBody,
@@ -76,6 +76,7 @@ import {
   duplicateProgramAction,
   deleteProgramAction,
   hardDeleteProgramAction,
+  deleteClientProgramAction,
   restoreProgramAction,
   copyGlobalProgramAction,
   shareProgramToUniversalAction,
@@ -89,11 +90,13 @@ import {
   touchCollectionViewedAction,
 } from "@/actions/collection-actions";
 import { cn } from "@/lib/utils";
-import { format, formatDistanceToNow } from "date-fns";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
-import { getProgramStatusConfig } from "@/lib/utils/program-status";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
 import type { ProgramProgress, ProgramUsage } from "@/lib/services/program.service";
+import { pluralize } from "@/lib/utils/formatting";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { formatRelative, formatDate } from "@/lib/utils/dates";
 
 const RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -143,8 +146,8 @@ const LIBRARY_SORT_OPTIONS = [
   { value: "recent", label: "Recently updated" },
   { value: "name_asc", label: "Name A-Z" },
   { value: "name_desc", label: "Name Z-A" },
-  { value: "workouts_desc", label: "Most Workouts" },
-  { value: "workouts_asc", label: "Fewest Workouts" },
+  { value: "workouts_desc", label: "Most workouts" },
+  { value: "workouts_asc", label: "Fewest workouts" },
 ] as const;
 type LibrarySort = (typeof LIBRARY_SORT_OPTIONS)[number]["value"];
 
@@ -232,7 +235,7 @@ function SchedulingPillFilter({
 function ResourcesCallout({ onDismiss }: { onDismiss: () => void }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-info-border bg-info-soft p-3 text-body">
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-foreground" />
+      <Info className="mt-0.5 size-4 shrink-0 text-info-foreground" />
       <p className="flex-1 text-muted-foreground">
         <span className="font-medium text-foreground">What are Resources?</span>{" "}
         Resources are on-demand programs (warm-ups, mobility routines, recovery,
@@ -329,17 +332,14 @@ function clientLabel(client: { firstName: string; lastName: string; email?: stri
   return getDisplayName(client);
 }
 
-function initials(person: { firstName: string; lastName: string; email?: string | null }): string {
-  return getInitials(person);
-}
-
 // --- Assigned tab: a derived status distinct from the raw PlanStatus, since
 // "Starting Soon" isn't a real stored value — it's ACTIVE + a future startDate.
-type AssignedStatus = "ACTIVE" | "STARTING_SOON" | "ON_HOLD" | "COMPLETED" | "OTHER";
+type AssignedStatus = "ACTIVE" | "STARTING_SOON" | "ON_HOLD" | "COMPLETED" | "ARCHIVED" | "OTHER";
 
 function deriveAssignedStatus(program: { status: string; startDate?: Date | null }): AssignedStatus {
   if (program.status === "PAUSED") return "ON_HOLD";
   if (program.status === "COMPLETED") return "COMPLETED";
+  if (program.status === "ARCHIVED") return "ARCHIVED";
   if (program.status === "ACTIVE") {
     if (program.startDate && new Date(program.startDate).getTime() > Date.now()) return "STARTING_SOON";
     return "ACTIVE";
@@ -349,9 +349,10 @@ function deriveAssignedStatus(program: { status: string; startDate?: Date | null
 
 const assignedStatusConfig: Record<AssignedStatus, { label: string }> = {
   ACTIVE:         { label: "Active" },
-  STARTING_SOON:  { label: "Starting Soon" },
-  ON_HOLD:        { label: "On Hold" },
+  STARTING_SOON:  { label: "Starting soon" },
+  ON_HOLD:        { label: "On hold" },
   COMPLETED:      { label: "Completed" },
+  ARCHIVED:       { label: "Archived" },
   OTHER:          { label: "Draft" },
 };
 
@@ -369,7 +370,7 @@ type AssignedSort =
   | "progress_desc" | "progress_asc" | "start_desc" | "start_asc";
 
 const SORT_OPTIONS: { value: AssignedSort; label: string }[] = [
-  { value: "updated_desc", label: "Recently Updated" },
+  { value: "updated_desc", label: "Recently updated" },
   { value: "client_asc", label: "Client Name A-Z" },
   { value: "client_desc", label: "Client Name Z-A" },
   { value: "progress_desc", label: "Progress: Highest" },
@@ -394,7 +395,7 @@ function downloadCsv(filename: string, rows: string[][]) {
 function WorkoutCount({ count }: { count: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-      <Dumbbell className="h-3.5 w-3.5 shrink-0" />
+      <Dumbbell className="size-3.5 shrink-0" />
       {count}
     </span>
   );
@@ -403,15 +404,15 @@ function WorkoutCount({ count }: { count: number }) {
 function UpdatedAt({ date }: { date: Date }) {
   return (
     <span className="text-muted-foreground">
-      {formatDistanceToNow(new Date(date), { addSuffix: true })}
+      {formatRelative(date)}
     </span>
   );
 }
 
 function SharedToUniversalBadge() {
   return (
-    <Badge variant="outline" className="gap-1 text-[10px] font-medium" title="A copy of this program is in the Universal library">
-      <Globe className="h-3 w-3" /> Shared to Universal
+    <Badge variant="outline" className="gap-1 text-caption font-medium" title="A copy of this program is in the Universal library">
+      <Globe className="size-3" /> Shared to Universal
     </Badge>
   );
 }
@@ -442,24 +443,24 @@ function LibraryProgramMenu({
         aria-label="Program actions"
         className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-opacity hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
       >
-        <MoreVertical className="h-4 w-4" />
+        <MoreVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onClick={() => router.push(`/programs/${program.id}/edit`)}>
-          <Pencil className="mr-2 h-4 w-4" /> Edit
+          <Pencil className="mr-2 size-4" /> Edit
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onDuplicate(program.id)}>
-          <Copy className="mr-2 h-4 w-4" /> Duplicate
+          <Copy className="mr-2 size-4" /> Duplicate
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => router.push(`/programs/${program.id}?assign=true`)}>
-          <UserPlus className="mr-2 h-4 w-4" /> Assign Client
+          <UserPlus className="mr-2 size-4" /> Assign Client
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onAddToCollection(program)}>
-          <Folder className="mr-2 h-4 w-4" /> Add to Collection
+          <Folder className="mr-2 size-4" /> Add to Collection
         </DropdownMenuItem>
         {program.status !== "ARCHIVED" && (
           <DropdownMenuItem onClick={() => onShareToUniversal(program.id, program.name)}>
-            <Globe className="mr-2 h-4 w-4" />
+            <Globe className="mr-2 size-4" />
             {program.sharedToUniversalAt ? "Share to Universal again" : "Share to Universal"}
           </DropdownMenuItem>
         )}
@@ -467,13 +468,13 @@ function LibraryProgramMenu({
         {program.status === "ARCHIVED" ? (
           <>
             <DropdownMenuItem onClick={() => onRestore(program.id)}>
-              <RotateCcw className="mr-2 h-4 w-4" /> Restore
+              <RotateCcw className="mr-2 size-4" /> Restore
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => onRequestHardDelete(program.id, program.name)}
               className="text-destructive focus:text-destructive"
             >
-              <Trash2 className="mr-2 h-4 w-4" /> Delete Permanently
+              <Trash2 className="mr-2 size-4" /> Delete Permanently
             </DropdownMenuItem>
           </>
         ) : (
@@ -481,7 +482,7 @@ function LibraryProgramMenu({
             onClick={() => onArchive(program.id)}
             className="text-destructive focus:text-destructive"
           >
-            <Archive className="mr-2 h-4 w-4" /> Archive
+            <Archive className="mr-2 size-4" /> Archive
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -493,11 +494,13 @@ function AssignedProgramMenu({
   program,
   onDuplicate,
   onArchive,
+  onRestore,
   onRequestHardDelete,
 }: {
   program: ProgramListItem;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
 }) {
   const router = useRouter();
@@ -507,27 +510,33 @@ function AssignedProgramMenu({
         aria-label="Program actions"
         className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-opacity hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
       >
-        <MoreVertical className="h-4 w-4" />
+        <MoreVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem onClick={() => router.push(`/programs/${program.id}/edit`)}>
-          <Pencil className="mr-2 h-4 w-4" /> Edit
+          <Pencil className="mr-2 size-4" /> Edit
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onDuplicate(program.id)}>
-          <Copy className="mr-2 h-4 w-4" /> Duplicate
+          <Copy className="mr-2 size-4" /> Duplicate
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {program.status === "ARCHIVED" ? (
+          <DropdownMenuItem onClick={() => onRestore(program.id)}>
+            <RotateCcw className="mr-2 size-4" /> Restore
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            onClick={() => onArchive(program.id)}
+            className="text-destructive focus:text-destructive"
+          >
+            <Archive className="mr-2 size-4" /> Archive
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onClick={() => onRequestHardDelete(program.id, program.name)}
           className="text-destructive focus:text-destructive"
         >
-          <Trash2 className="mr-2 h-4 w-4" /> Delete Permanently
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => onArchive(program.id)}
-          className="text-destructive focus:text-destructive"
-        >
-          <Archive className="mr-2 h-4 w-4" /> Archive
+          <Trash2 className="mr-2 size-4" /> Delete Permanently
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -582,8 +591,8 @@ function LibraryProgramRow({
     <TableRow className="group">
       <TableCell className="max-w-64">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Dumbbell className="h-4 w-4" />
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Dumbbell className="size-4" />
           </div>
           <div className="min-w-0">
             <Link href={detailHref} className="block truncate font-medium hover:text-primary hover:underline">
@@ -591,7 +600,7 @@ function LibraryProgramRow({
             </Link>
             <div className="mt-0.5 flex flex-wrap items-center gap-1">
               {updatableSet.has(program.id) && (
-                <Badge variant="outline" className="text-[10px] font-medium">Update available</Badge>
+                <Badge variant="outline" className="text-caption font-medium">Update available</Badge>
               )}
               {program.sharedToUniversalAt && <SharedToUniversalBadge />}
             </div>
@@ -642,7 +651,7 @@ function LibraryProgramRow({
                 : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             )}
           >
-            <Star className={cn("h-4 w-4", program.isFavorite && "fill-current")} />
+            <Star className={cn("size-4", program.isFavorite && "fill-current")} />
           </button>
           <Link
             href={detailHref}
@@ -650,7 +659,7 @@ function LibraryProgramRow({
             title={matchedWorkoutId ? "View workout" : "View program"}
             aria-label={matchedWorkoutId ? "View workout" : "View program"}
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="size-4" />
           </Link>
           <LibraryProgramMenu
             program={program}
@@ -681,7 +690,7 @@ function GlobalProgramRow({
     <TableRow className="group">
       <TableCell className="max-w-64">
         <div className="flex items-start gap-2">
-          <Globe className="mt-0.5 h-4 w-4 shrink-0 text-primary/60" />
+          <Globe className="mt-0.5 size-4 shrink-0 text-primary/60" />
           <div className="min-w-0">
             <p className="font-medium truncate">{program.name}</p>
             {program.description && (
@@ -696,7 +705,7 @@ function GlobalProgramRow({
       <TableCell className="hidden md:table-cell text-muted-foreground">—</TableCell>
       <TableCell className="hidden lg:table-cell">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary" className="text-[11px] font-medium">
+          <Badge variant="secondary" className="text-caption font-medium">
             {program.isGlobal ? "Global" : "Community"}
           </Badge>
           {!program.isGlobal && author && (
@@ -705,7 +714,7 @@ function GlobalProgramRow({
             </span>
           )}
           {program.tags.slice(0, 2).map((tag) => (
-            <Badge key={tag} variant="secondary" className="text-[10px]">{tag}</Badge>
+            <Badge key={tag} variant="secondary" className="text-caption">{tag}</Badge>
           ))}
         </div>
       </TableCell>
@@ -713,7 +722,7 @@ function GlobalProgramRow({
         <WorkoutCount count={program._count.workouts} />
       </TableCell>
       <TableCell className="hidden md:table-cell text-muted-foreground">
-        {program.globalUpdatedAt ? formatDistanceToNow(new Date(program.globalUpdatedAt), { addSuffix: true }) : "—"}
+        {formatRelative(program.globalUpdatedAt)}
       </TableCell>
       <TableCell className="text-right">
         <Button
@@ -736,6 +745,7 @@ function AssignedProgramRow({
   usage,
   onDuplicate,
   onArchive,
+  onRestore,
   onRequestHardDelete,
 }: {
   program: ProgramListItem;
@@ -743,6 +753,7 @@ function AssignedProgramRow({
   usage?: ProgramUsage;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
 }) {
   const derivedStatus = deriveAssignedStatus(program);
@@ -760,9 +771,7 @@ function AssignedProgramRow({
       <TableCell className="max-w-36 sm:max-w-none">
         {program.client ? (
           <Link href={`/clients/${program.client.id}`} className="flex min-w-0 items-center gap-2.5 hover:underline">
-            <Avatar size="sm" className="h-8 w-8 shrink-0">
-              <AvatarFallback className="text-xs">{initials(program.client)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar firstName={program.client.firstName} lastName={program.client.lastName} email={program.client.email} size="sm" />
             <span className="truncate font-medium">{clientLabel(program.client)}</span>
           </Link>
         ) : (
@@ -774,8 +783,8 @@ function AssignedProgramRow({
           {program.name}
         </Link>
         {!resource && program.durationWeeks != null && (
-          <Badge variant="outline" className="mt-1 text-[10px] font-medium">
-            {program.durationWeeks} week{program.durationWeeks === 1 ? "" : "s"}
+          <Badge variant="outline" className="mt-1 text-caption font-medium">
+            {pluralize(program.durationWeeks, "week")}
           </Badge>
         )}
       </TableCell>
@@ -786,14 +795,14 @@ function AssignedProgramRow({
         <>
           <TableCell className="min-w-44">
             <div className="flex items-center gap-1.5 text-sm">
-              <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <Repeat className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="font-medium">
-                Used {usageCount} time{usageCount === 1 ? "" : "s"}
+                Used {pluralize(usageCount, "time")}
               </span>
             </div>
             <p className="text-caption">
               {usage?.lastUsedAt
-                ? `Last used ${format(new Date(usage.lastUsedAt), "d MMM yyyy")}`
+                ? `Last used ${formatDate(usage.lastUsedAt)}`
                 : "Not used yet"}
             </p>
           </TableCell>
@@ -840,12 +849,13 @@ function AssignedProgramRow({
             title="View program"
             aria-label="View program"
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="size-4" />
           </Link>
           <AssignedProgramMenu
             program={program}
             onDuplicate={onDuplicate}
             onArchive={onArchive}
+            onRestore={onRestore}
             onRequestHardDelete={onRequestHardDelete}
           />
         </div>
@@ -900,7 +910,7 @@ function LibraryProgramCard({
         {(updatableSet.has(program.id) || program.sharedToUniversalAt) && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {updatableSet.has(program.id) && (
-              <Badge variant="outline" className="text-[10px] font-medium">Update available</Badge>
+              <Badge variant="outline" className="text-caption font-medium">Update available</Badge>
             )}
             {program.sharedToUniversalAt && <SharedToUniversalBadge />}
           </div>
@@ -918,7 +928,7 @@ function LibraryProgramCard({
             program.isFavorite ? "text-warning" : "text-muted-foreground"
           )}
         >
-          <Star className={cn("h-4 w-4", program.isFavorite && "fill-current")} />
+          <Star className={cn("size-4", program.isFavorite && "fill-current")} />
         </button>
         <LibraryProgramMenu program={program} {...menuProps} />
       </div>
@@ -948,7 +958,7 @@ function GlobalProgramCard({
           )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption">
             <SchedulingTypeBadge program={program} />
-            <Badge variant="secondary" className="text-[11px] font-medium">
+            <Badge variant="secondary" className="text-caption font-medium">
               {program.isGlobal ? "Global" : "Community"}
             </Badge>
             <WorkoutCount count={program._count.workouts} />
@@ -973,6 +983,7 @@ function AssignedProgramCard({
   usage,
   onDuplicate,
   onArchive,
+  onRestore,
   onRequestHardDelete,
 }: {
   program: ProgramListItem;
@@ -980,6 +991,7 @@ function AssignedProgramCard({
   usage?: ProgramUsage;
   onDuplicate: (id: string) => void;
   onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
   onRequestHardDelete: (id: string, name: string) => void;
 }) {
   const derivedStatus = deriveAssignedStatus(program);
@@ -996,9 +1008,7 @@ function AssignedProgramCard({
         <div className="min-w-0 flex-1">
           {program.client ? (
             <Link href={`/clients/${program.client.id}`} className="flex min-w-0 items-center gap-2.5 hover:underline">
-              <Avatar size="sm" className="h-8 w-8 shrink-0">
-                <AvatarFallback className="text-xs">{initials(program.client)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar firstName={program.client.firstName} lastName={program.client.lastName} email={program.client.email} size="sm" />
               <span className="truncate font-medium">{clientLabel(program.client)}</span>
             </Link>
           ) : (
@@ -1017,15 +1027,16 @@ function AssignedProgramCard({
             program={program}
             onDuplicate={onDuplicate}
             onArchive={onArchive}
+            onRestore={onRestore}
             onRequestHardDelete={onRequestHardDelete}
           />
         </div>
       </div>
       {resource ? (
         <p className="flex items-center gap-1.5 text-caption">
-          <Repeat className="h-3.5 w-3.5 shrink-0" />
-          Used {usageCount} time{usageCount === 1 ? "" : "s"}
-          {usage?.lastUsedAt && ` · last ${format(new Date(usage.lastUsedAt), "d MMM yyyy")}`}
+          <Repeat className="size-3.5 shrink-0" />
+          Used {pluralize(usageCount, "time")}
+          {usage?.lastUsedAt && ` · last ${formatDate(usage.lastUsedAt)}`}
         </p>
       ) : total === 0 ? (
         <p className="text-caption">Not started</p>
@@ -1054,11 +1065,14 @@ function ProgramsEmptyState({
   description,
   showCreateActions,
   onUseTemplate,
+  onClearFilters,
 }: {
   title: string;
   description: string;
   showCreateActions: boolean;
   onUseTemplate?: () => void;
+  /** Shown instead of the create menu when filters hid every program. */
+  onClearFilters?: () => void;
 }) {
   return (
     <EmptyState
@@ -1067,10 +1081,14 @@ function ProgramsEmptyState({
       description={description}
       className="rounded-xl bg-card shadow-xs ring-1 ring-border"
       action={
-        showCreateActions ? (
+        onClearFilters ? (
+          <Button variant="outline" size="sm" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        ) : showCreateActions ? (
           <CreateProgramMenu onUseTemplate={onUseTemplate} trigger={<Button variant="outline" size="sm" />}>
             <Plus className="size-4" />
-            Create Program
+            Create program
           </CreateProgramMenu>
         ) : undefined
       }
@@ -1147,12 +1165,12 @@ function CollectionChip({
           <DropdownMenuContent align="end" className="w-36">
             {onRename && (
               <DropdownMenuItem onClick={onRename}>
-                <Pencil className="mr-2 h-4 w-4" /> Rename
+                <Pencil className="mr-2 size-4" /> Rename
               </DropdownMenuItem>
             )}
             {onDelete && (
               <DropdownMenuItem onClick={onDelete} variant="destructive">
-                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                <Trash2 className="mr-2 size-4" /> Delete
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -1261,38 +1279,36 @@ function ProgramFiltersPanel({
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <div className="space-y-1.5">
           <p className="flex items-center gap-1.5 text-label text-foreground"><Users className="size-3.5 text-muted-foreground" /> Source</p>
-          <div className="flex flex-wrap items-center gap-4">
+          <RadioGroup
+            aria-label="Source"
+            value={typeFilter}
+            onValueChange={(v) => onTypeFilterChange(v as "all" | "clinical" | "global")}
+            className="flex flex-wrap items-center gap-4"
+          >
             {(["all", "clinical", "global"] as const).map((v) => (
               <label key={v} className="flex items-center gap-1.5 text-sm">
-                <input
-                  type="radio"
-                  name="program-source"
-                  checked={typeFilter === v}
-                  onChange={() => onTypeFilterChange(v)}
-                  className="h-3.5 w-3.5 accent-primary"
-                />
-                {v === "all" ? "All Sources" : v === "clinical" ? "My Programs" : "MIA Programs"}
+                <RadioGroupItem value={v} />
+                {v === "all" ? "All sources" : v === "clinical" ? "My programs" : "MIA programs"}
               </label>
             ))}
-          </div>
+          </RadioGroup>
         </div>
 
         <div className="space-y-1.5">
           <p className="flex items-center gap-1.5 text-label text-foreground"><CalendarDays className="size-3.5 text-muted-foreground" /> Schedule</p>
-          <div className="flex flex-wrap items-center gap-4">
+          <RadioGroup
+            aria-label="Schedule"
+            value={schedulingPill}
+            onValueChange={(v) => onSchedulingPillChange(v as SchedulingPill)}
+            className="flex flex-wrap items-center gap-4"
+          >
             {SCHEDULING_PILLS.map((o) => (
               <label key={o.value} className="flex items-center gap-1.5 text-sm">
-                <input
-                  type="radio"
-                  name="program-scheduling"
-                  checked={schedulingPill === o.value}
-                  onChange={() => onSchedulingPillChange(o.value)}
-                  className="h-3.5 w-3.5 accent-primary"
-                />
+                <RadioGroupItem value={o.value} />
                 {o.value === "all" ? "Any" : o.label}
               </label>
             ))}
-          </div>
+          </RadioGroup>
         </div>
 
         <div className="space-y-1.5">
@@ -1301,7 +1317,7 @@ function ProgramFiltersPanel({
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-label text-foreground">Body Area</p>
+          <p className="text-label text-foreground">Body area</p>
           <CheckboxGroup options={BODY_AREA_OPTIONS} selected={bodyAreaFilter} onToggle={onToggleBodyArea} onClear={() => bodyAreaFilter.forEach(onToggleBodyArea)} limit={5} />
         </div>
 
@@ -1325,7 +1341,7 @@ function ProgramFiltersPanel({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-1.5 text-sm">
               <Checkbox checked={durationFilter.size === 0} onCheckedChange={() => durationFilter.forEach(onToggleDuration)} />
-              Any Duration
+              Any duration
             </label>
             {DURATION_OPTIONS.map((opt) => (
               <label key={opt.value} className="flex items-center gap-1.5 text-sm">
@@ -1385,7 +1401,7 @@ export function ProgramListClient({
   const [copying, setCopying] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<"all" | "clinical" | "global">("all");
   const [librarySort, setLibrarySort] = useState<LibrarySort>("recent");
-  const [pendingHardDelete, setPendingHardDelete] = useState<{ id: string; name: string } | null>(null);
+  const [pendingHardDelete, setPendingHardDelete] = useState<{ id: string; name: string; clientProgram?: boolean } | null>(null);
   const [hardDeleting, setHardDeleting] = useState(false);
   const [pendingArchive, setPendingArchive] = useState<{ id: string; name: string } | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -1514,7 +1530,8 @@ export function ProgramListClient({
     statusParam === "ACTIVE" ||
     statusParam === "STARTING_SOON" ||
     statusParam === "ON_HOLD" ||
-    statusParam === "COMPLETED"
+    statusParam === "COMPLETED" ||
+    statusParam === "ARCHIVED"
       ? statusParam
       : "all";
 
@@ -1526,7 +1543,7 @@ export function ProgramListClient({
   const assignedPrograms = programs; // page.tsx already scoped this fetch to hasClient:true
 
   const assignedStatCounts = useMemo(() => {
-    const counts: Record<AssignedStatus, number> = { ACTIVE: 0, STARTING_SOON: 0, ON_HOLD: 0, COMPLETED: 0, OTHER: 0 };
+    const counts: Record<AssignedStatus, number> = { ACTIVE: 0, STARTING_SOON: 0, ON_HOLD: 0, COMPLETED: 0, ARCHIVED: 0, OTHER: 0 };
     for (const p of assignedPrograms) counts[deriveAssignedStatus(p)] += 1;
     return counts;
   }, [assignedPrograms]);
@@ -1537,6 +1554,9 @@ export function ProgramListClient({
         const clientMatch = p.client && clientLabel(p.client).toLowerCase().includes(assignedSearch.toLowerCase());
         if (!matchesSearch(p, assignedSearch) && !clientMatch) return false;
       }
+      // Archived client copies only show under their own chip, like the
+      // Library's Archived view.
+      if (assignedStatusFilter === "all" && p.status === "ARCHIVED") return false;
       if (assignedStatusFilter !== "all" && deriveAssignedStatus(p) !== assignedStatusFilter) return false;
       if (!matchesSchedulingPill(p, schedulingPill)) return false;
       return true;
@@ -1674,6 +1694,21 @@ export function ProgramListClient({
     (p) => p.globalUpdatedAt
   );
 
+  // Search, chips, facets or a collection hid every program: say so instead
+  // of "Your library is empty".
+  const libraryNarrowed =
+    programs.length + globalPrograms.length > 0 &&
+    !(typeFilter === "global" && globalPrograms.length === 0) &&
+    (!!search || chipFilter !== "all" || activeFilterCount > 0 || schedulingPill !== "all" || !!selectedCollectionId);
+
+  function clearLibraryFilters() {
+    handleResetFilters();
+    handleSchedulingPillChange("all");
+    setSearch("");
+    setChipFilter("all");
+    setSelectedCollectionId(null);
+  }
+
   async function handleDuplicate(id: string) {
     const result = await duplicateProgramAction(id);
     if (result.success) {
@@ -1731,7 +1766,11 @@ export function ProgramListClient({
     if (!pendingHardDelete) return;
     setHardDeleting(true);
     try {
-      const result = await hardDeleteProgramAction(pendingHardDelete.id);
+      // Assigned-tab rows are client copies: they delete in one step (no
+      // archive-first rule), which only deleteClientProgramAction allows.
+      const result = pendingHardDelete.clientProgram
+        ? await deleteClientProgramAction(pendingHardDelete.id)
+        : await hardDeleteProgramAction(pendingHardDelete.id);
       if (result.success) {
         toast.success("Program permanently deleted");
         setPendingHardDelete(null);
@@ -1878,7 +1917,7 @@ export function ProgramListClient({
       );
       const failed = results.filter((r) => !r.success);
       if (failed.length > 0) {
-        toast.error(`Failed to update ${failed.length} program${failed.length === 1 ? "" : "s"}`);
+        toast.error(`Failed to update ${pluralize(failed.length, "program")}`);
       } else if (changed.length > 0) {
         toast.success(`Collection updated`);
       }
@@ -1945,7 +1984,7 @@ export function ProgramListClient({
             trigger={<Button />}
           >
             <Plus className="size-4" />
-            Create Program
+            Create program
           </CreateProgramMenu>
         }
         tabs={
@@ -1990,11 +2029,11 @@ export function ProgramListClient({
           {selectedCollectionId && (
             <div className="flex items-center justify-between gap-2">
               <h2 className="min-w-0 text-heading break-words text-foreground">
-                {allCollections.find((c) => c.id === selectedCollectionId)?.name} · {collectionPrograms.length} program{collectionPrograms.length === 1 ? "" : "s"}
+                {allCollections.find((c) => c.id === selectedCollectionId)?.name} · {pluralize(collectionPrograms.length, "program")}
               </h2>
               <Button variant="outline" size="sm" onClick={openManageMembers}>
                 <Plus className="size-4" />
-                Add Programs
+                Add programs
               </Button>
             </div>
           )}
@@ -2019,7 +2058,7 @@ export function ProgramListClient({
             }
           >
             <div className="relative basis-full sm:max-w-sm sm:min-w-48 sm:flex-1 sm:basis-auto">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search programs..."
                 value={search}
@@ -2069,7 +2108,7 @@ export function ProgramListClient({
               className="h-10 grow basis-[calc(50%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto"
               onClick={() => setFiltersOpen((v) => !v)}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="size-3.5" />
               Filters
               {activeFilterCount + (schedulingPill !== "all" ? 1 : 0) > 0 && (
                 <StatusBadge
@@ -2114,6 +2153,14 @@ export function ProgramListClient({
           )}
 
           {filteredClinical.length === 0 && filteredGlobal.length === 0 ? (
+            libraryNarrowed ? (
+              <ProgramsEmptyState
+                title="No programs match"
+                description="Try a different search, or clear the filters to see your whole library."
+                showCreateActions={false}
+                onClearFilters={clearLibraryFilters}
+              />
+            ) : (
             <ProgramsEmptyState
               title={typeFilter === "global" ? "No global templates" : "Your library is empty"}
               description={
@@ -2123,6 +2170,7 @@ export function ProgramListClient({
               }
               showCreateActions={typeFilter !== "global"}
             />
+            )
           ) : (
             <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-border">
               <ul className="divide-y divide-border lg:hidden">
@@ -2204,11 +2252,12 @@ export function ProgramListClient({
             className="-mx-4 flex scrollbar-none items-center gap-2 overflow-x-auto px-4 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           >
             {([
-              { value: "all", label: "All", count: assignedPrograms.length },
+              { value: "all", label: "All", count: assignedPrograms.length - assignedStatCounts.ARCHIVED },
               { value: "ACTIVE", label: "Active", count: assignedStatCounts.ACTIVE },
               { value: "STARTING_SOON", label: "Starting soon", count: assignedStatCounts.STARTING_SOON },
               { value: "ON_HOLD", label: "On hold", count: assignedStatCounts.ON_HOLD },
               { value: "COMPLETED", label: "Completed", count: assignedStatCounts.COMPLETED },
+              { value: "ARCHIVED", label: "Archived", count: assignedStatCounts.ARCHIVED },
             ] as const).map((t) => {
               const active = assignedStatusFilter === t.value;
               return (
@@ -2242,13 +2291,13 @@ export function ProgramListClient({
           <PageToolbar
             end={
               <Button variant="outline" className="h-10 sm:h-9" onClick={handleExportAssigned}>
-                <Download className="h-3.5 w-3.5" />
+                <Download className="size-3.5" />
                 Export
               </Button>
             }
           >
             <div className="relative basis-full sm:max-w-sm sm:min-w-48 sm:flex-1 sm:basis-auto">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search client or program..."
                 value={assignedSearch}
@@ -2260,7 +2309,7 @@ export function ProgramListClient({
             <Select value={assignedSort} onValueChange={(v) => setAssignedSort((v as AssignedSort) ?? "updated_desc")}>
               <SelectTrigger className="h-10 min-w-0 grow basis-[calc(50%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto sm:w-52 sm:flex-none">
                 <SelectValue>
-                  {(value: string | null) => `Sort: ${SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently Updated"}`}
+                  {(value: string | null) => `Sort: ${SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently updated"}`}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -2276,12 +2325,28 @@ export function ProgramListClient({
           )}
 
           {filteredAssigned.length === 0 ? (
+            assignedPrograms.length > 0 && (!!assignedSearch || schedulingPill !== "all") ? (
+              <ProgramsEmptyState
+                title="No programs match"
+                description="Try a different search, or clear the filters."
+                showCreateActions={false}
+                onClearFilters={() => {
+                  setAssignedSearch("");
+                  handleSchedulingPillChange("all");
+                }}
+              />
+            ) : (
             <ProgramsEmptyState
-              title="No assigned programs"
-              description="Assign a program from your Library to a client to see it here."
-              showCreateActions
+              title={assignedStatusFilter === "ARCHIVED" ? "No archived client programs" : "No assigned programs"}
+              description={
+                assignedStatusFilter === "ARCHIVED"
+                  ? "Client programs you archive show here, where you can restore them."
+                  : "Assign a program from your Library to a client to see it here."
+              }
+              showCreateActions={assignedStatusFilter !== "ARCHIVED"}
               onUseTemplate={() => handleTabChange("templates")}
             />
+            )
           ) : (
             <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-border">
               <ul className="divide-y divide-border lg:hidden">
@@ -2293,7 +2358,8 @@ export function ProgramListClient({
                     usage={usageByProgramId[program.id]}
                     onDuplicate={handleDuplicate}
                     onArchive={handleArchive}
-                    onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name })}
+                    onRestore={handleRestore}
+                    onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name, clientProgram: true })}
                   />
                 ))}
               </ul>
@@ -2305,9 +2371,9 @@ export function ProgramListClient({
                       <TableHead>Program</TableHead>
                       <TableHead className="hidden md:table-cell">Type</TableHead>
                       <TableHead>Progress</TableHead>
-                      <TableHead className="hidden sm:table-cell">Next Workout</TableHead>
+                      <TableHead className="hidden sm:table-cell">Next workout</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="hidden lg:table-cell">Last Updated</TableHead>
+                      <TableHead className="hidden lg:table-cell">Last updated</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -2320,7 +2386,8 @@ export function ProgramListClient({
                         usage={usageByProgramId[program.id]}
                         onDuplicate={handleDuplicate}
                         onArchive={handleArchive}
-                        onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name })}
+                        onRestore={handleRestore}
+                        onRequestHardDelete={(id, name) => setPendingHardDelete({ id, name, clientProgram: true })}
                       />
                     ))}
                   </TableBody>
@@ -2331,78 +2398,54 @@ export function ProgramListClient({
         </div>
       )}
 
-      <Dialog open={!!pendingShare} onOpenChange={(open) => !open && !sharing && setPendingShare(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Share &quot;{pendingShare?.name}&quot; to Universal?</DialogTitle>
-            <DialogDescription>
-              A copy of this program will be added to the Universal library, where every
-              trainer can see it and add it to their own library.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm text-warning-foreground">
-            <Globe className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              <span className="font-semibold">Once shared, the Universal copy stays permanently.</span>{" "}
-              Editing, archiving or deleting your own program won&apos;t change or remove it. Only a
-              MIA administrator can remove it.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingShare(null)} disabled={sharing}>
-              Cancel
-            </Button>
-            <Button onClick={handleConfirmShare} disabled={sharing}>
-              {sharing ? "Sharing..." : "Share to Universal"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!pendingShare}
+        onOpenChange={(open) => !open && setPendingShare(null)}
+        title={`Share "${pendingShare?.name ?? ""}" to Universal?`}
+        description="A copy of this program will be added to the Universal library, where every trainer can see it and add it to their own library."
+        confirmLabel="Share to Universal"
+        pendingLabel="Sharing..."
+        pending={sharing}
+        onConfirm={handleConfirmShare}
+      >
+        <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm text-warning-foreground">
+          <Globe className="mt-0.5 size-4 shrink-0" />
+          <p>
+            <span className="font-semibold">Once shared, the Universal copy stays permanently.</span>{" "}
+            Editing, archiving or deleting your own program won&apos;t change or remove it. Only a
+            MIA administrator can remove it.
+          </p>
+        </div>
+      </ConfirmDialog>
 
-      <Dialog open={!!pendingHardDelete} onOpenChange={(open) => !open && setPendingHardDelete(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete &quot;{pendingHardDelete?.name}&quot; permanently?</DialogTitle>
-            <DialogDescription>
-              This permanently deletes the program and all of its workouts, scheduled
-              and completed sessions, feedback, and voice memos. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingHardDelete(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmHardDelete} disabled={hardDeleting}>
-              {hardDeleting ? "Deleting..." : "Delete Permanently"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!pendingHardDelete}
+        onOpenChange={(open) => !open && setPendingHardDelete(null)}
+        title={`Delete "${pendingHardDelete?.name ?? ""}" permanently?`}
+        description="This permanently deletes the program and all of its workouts, scheduled and completed sessions, feedback, and voice memos. This cannot be undone."
+        confirmLabel="Delete permanently"
+        pendingLabel="Deleting..."
+        pending={hardDeleting}
+        variant="destructive"
+        onConfirm={handleConfirmHardDelete}
+      />
 
-      <Dialog open={!!pendingArchive} onOpenChange={(open) => !open && !archiving && setPendingArchive(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Archive &quot;{pendingArchive?.name}&quot;?</DialogTitle>
-            <DialogDescription>
-              The program moves to Archived and leaves the assign picker. Nothing is
-              deleted — you can restore it from the Archived view at any time.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingArchive(null)} disabled={archiving}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmArchive} disabled={archiving}>
-              {archiving ? "Archiving..." : "Archive"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!pendingArchive}
+        onOpenChange={(open) => !open && setPendingArchive(null)}
+        title={`Archive "${pendingArchive?.name ?? ""}"?`}
+        description="The program moves to Archived and leaves the assign picker. Nothing is deleted — you can restore it from the Archived view at any time."
+        confirmLabel="Archive"
+        pendingLabel="Archiving..."
+        pending={archiving}
+        variant="destructive"
+        onConfirm={handleConfirmArchive}
+      />
 
       <Dialog open={createCollectionOpen} onOpenChange={setCreateCollectionOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Collection</DialogTitle>
+            <DialogTitle>Create collection</DialogTitle>
             <DialogDescription>
               Group related programs together — a program can belong to more than one collection.
             </DialogDescription>
@@ -2432,7 +2475,7 @@ export function ProgramListClient({
       <Dialog open={!!renamingCollection} onOpenChange={(open) => !open && setRenamingCollection(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename Collection</DialogTitle>
+            <DialogTitle>Rename collection</DialogTitle>
           </DialogHeader>
           <Input
             value={renameCollectionValue}
@@ -2456,25 +2499,17 @@ export function ProgramListClient({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!pendingDeleteCollection} onOpenChange={(open) => !open && setPendingDeleteCollection(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete &quot;{pendingDeleteCollection?.name}&quot;?</DialogTitle>
-            <DialogDescription>
-              This removes the collection. Programs in it are not deleted — they just
-              lose this grouping. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingDeleteCollection(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteCollection} disabled={deletingCollection}>
-              {deletingCollection ? "Deleting..." : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!pendingDeleteCollection}
+        onOpenChange={(open) => !open && setPendingDeleteCollection(null)}
+        title={`Delete "${pendingDeleteCollection?.name ?? ""}"?`}
+        description="This removes the collection. Programs in it are not deleted — they just lose this grouping. This cannot be undone."
+        confirmLabel="Delete"
+        pendingLabel="Deleting..."
+        pending={deletingCollection}
+        variant="destructive"
+        onConfirm={handleDeleteCollection}
+      />
 
       <Dialog open={manageMembersOpen} onOpenChange={setManageMembersOpen}>
         <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-2xl">
@@ -2489,7 +2524,7 @@ export function ProgramListClient({
 
           {programs.length > 0 && (
             <div className="relative shrink-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
                 value={memberSearch}
                 onChange={(e) => setMemberSearch(e.target.value)}
@@ -2511,7 +2546,6 @@ export function ProgramListClient({
               .filter((p) => p.name.toLowerCase().includes(memberSearch.toLowerCase()))
               .map((p) => {
                 const id = `member-${p.id}`;
-                const status = getProgramStatusConfig(p.status);
                 return (
                   <div key={p.id} className="flex items-center gap-3 rounded-md px-2.5 py-2 hover:bg-muted">
                     <Checkbox
@@ -2529,7 +2563,7 @@ export function ProgramListClient({
                     <Label htmlFor={id} className="flex flex-1 min-w-0 cursor-pointer items-center justify-between gap-3 font-normal">
                       <span className="truncate text-sm" title={p.name}>{p.name}</span>
                       <span className="flex shrink-0 items-center gap-2">
-                        <Badge className={`border text-[10px] font-medium ${status.className}`}>{status.label}</Badge>
+                        <StatusBadge status={p.status} size="sm" />
                         <WorkoutCount count={p._count.workouts} />
                       </span>
                     </Label>
@@ -2540,7 +2574,7 @@ export function ProgramListClient({
 
           <DialogFooter className="items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
-              {memberSelection.size} program{memberSelection.size === 1 ? "" : "s"} selected
+              {pluralize(memberSelection.size, "program")} selected
             </p>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setManageMembersOpen(false)}>

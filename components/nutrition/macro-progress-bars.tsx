@@ -7,8 +7,7 @@ interface MacroRow {
   target: number | null;
   unit: string;
   icon: React.ElementType;
-  soft: string;
-  text: string;
+  /** Bar fill: the chart token shared with the macro calculator and trend charts. */
   dot: string;
 }
 
@@ -19,18 +18,18 @@ interface MacroProgressBarsProps {
   fatG: { consumed: number; target: number | null };
 }
 
-function Bar({ label, consumed, target, unit, icon: Icon, soft, text, dot }: MacroRow) {
+function Bar({ label, consumed, target, unit, icon: Icon, dot }: MacroRow) {
   const pct = target ? Math.round((consumed / target) * 100) : null;
   const exceeded = pct !== null && pct > 100;
   const width = pct === null ? 0 : Math.min(pct, 100);
 
   return (
     <div className="flex items-center gap-3">
-      <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", soft)}>
-        <Icon className={cn("h-4 w-4", text)} />
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+        <Icon className="size-4 text-primary" />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-baseline justify-between gap-2 text-xs">
+        <div className="flex items-baseline justify-between gap-2 text-caption">
           <span className="font-medium text-foreground/80">{label}</span>
           <span className="text-muted-foreground tabular-nums">
             {Math.round(consumed)}
@@ -58,9 +57,7 @@ export function MacroProgressBars({ calories, proteinG, carbsG, fatG }: MacroPro
         target={calories.target}
         unit=" kcal"
         icon={Flame}
-        soft="bg-primary/10"
-        text="text-primary"
-        dot="bg-primary"
+        dot="bg-chart-2"
       />
       <Bar
         label="Protein"
@@ -68,9 +65,7 @@ export function MacroProgressBars({ calories, proteinG, carbsG, fatG }: MacroPro
         target={proteinG.target}
         unit="g"
         icon={Beef}
-        soft="bg-info-soft"
-        text="text-info-foreground"
-        dot="bg-info"
+        dot="bg-chart-1"
       />
       <Bar
         label="Carbs"
@@ -78,9 +73,7 @@ export function MacroProgressBars({ calories, proteinG, carbsG, fatG }: MacroPro
         target={carbsG.target}
         unit="g"
         icon={Wheat}
-        soft="bg-warning-soft"
-        text="text-warning-foreground"
-        dot="bg-warning"
+        dot="bg-chart-3"
       />
       <Bar
         label="Fat"
@@ -88,9 +81,7 @@ export function MacroProgressBars({ calories, proteinG, carbsG, fatG }: MacroPro
         target={fatG.target}
         unit="g"
         icon={Cookie}
-        soft="bg-brand-soft"
-        text="text-brand-foreground"
-        dot="bg-brand"
+        dot="bg-chart-4"
       />
     </div>
   );

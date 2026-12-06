@@ -7,15 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsPanel } from "@/components/settings/settings-section";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { deleteOwnAccountAction } from "@/actions/account-actions";
 import { DELETE_CONFIRMATION_PHRASE } from "@/lib/constants/account";
 import type { DeletionBlocker } from "@/lib/services/user-deletion.service";
@@ -111,52 +103,57 @@ export function DeleteAccountSection({ role }: DeleteAccountSectionProps) {
         </p>
       </div>
 
-        <AlertDialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setConfirmation(""); setBlockers([]); } }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Type <span className="font-mono font-semibold text-foreground">{DELETE_CONFIRMATION_PHRASE}</span> to
-                confirm. Everything you have logged and every message you have sent will be removed.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setConfirmation("");
+            setBlockers([]);
+          }
+        }}
+        title="Delete your account?"
+        description={
+          <>
+            Type <span className="font-mono font-semibold text-foreground">{DELETE_CONFIRMATION_PHRASE}</span> to
+            confirm. Everything you have logged and every message you have sent will be removed.
+          </>
+        }
+        confirmLabel="Delete account"
+        pendingLabel="Deleting…"
+        variant="destructive"
+        pending={pending}
+        confirmDisabled={!canSubmit}
+        onConfirm={handleDelete}
+      >
+        <Input
+          autoFocus
+          value={confirmation}
+          onChange={(e) => setConfirmation(e.target.value)}
+          placeholder={DELETE_CONFIRMATION_PHRASE}
+          aria-label={`Type ${DELETE_CONFIRMATION_PHRASE} to confirm`}
+          autoCapitalize="characters"
+          autoComplete="off"
+        />
 
-            <Input
-              autoFocus
-              value={confirmation}
-              onChange={(e) => setConfirmation(e.target.value)}
-              placeholder={DELETE_CONFIRMATION_PHRASE}
-              aria-label={`Type ${DELETE_CONFIRMATION_PHRASE} to confirm`}
-              autoCapitalize="characters"
-              autoComplete="off"
-            />
-
-            {blockers.length > 0 && (
-              <ul className="flex flex-col gap-1 rounded-lg border border-warning-border bg-warning-soft p-3 text-body text-warning-foreground">
-                {blockers.map((b) => (
-                  <li key={b.code}>
-                    {b.message.charAt(0).toUpperCase() + b.message.slice(1)}
-                    {b.code === "ACTIVE_CLIENTS" && (
-                      <>
-                        {" "}
-                        <Link href="/clients" className="underline" onClick={() => setOpen(false)}>
-                          Go to clients
-                        </Link>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-              <Button variant="destructive" onClick={handleDelete} disabled={!canSubmit}>
-                {pending ? "Deleting…" : "Delete account"}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {blockers.length > 0 && (
+          <ul className="flex flex-col gap-1 rounded-lg border border-warning-border bg-warning-soft p-3 text-body text-warning-foreground">
+            {blockers.map((b) => (
+              <li key={b.code}>
+                {b.message.charAt(0).toUpperCase() + b.message.slice(1)}
+                {b.code === "ACTIVE_CLIENTS" && (
+                  <>
+                    {" "}
+                    <Link href="/clients" className="underline" onClick={() => setOpen(false)}>
+                      Go to clients
+                    </Link>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ConfirmDialog>
     </SettingsPanel>
   );
 }

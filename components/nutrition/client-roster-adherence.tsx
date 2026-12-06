@@ -2,8 +2,9 @@ import { UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DataList, type Column } from "@/components/shared/data-list";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { getDisplayName } from "@/lib/utils/display-name";
+import { pluralize } from "@/lib/utils/formatting";
 import type { StatusRole } from "@/lib/ui/status";
 
 interface ClientAdherenceRow {
@@ -54,14 +55,11 @@ const columns: Column<ClientAdherenceRow>[] = [
       const displayName = getDisplayName(client);
       return (
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-8 shrink-0">
-            <AvatarImage src={client.imageUrl ?? undefined} alt="" />
-            <AvatarFallback>{getInitials(client)}</AvatarFallback>
-          </Avatar>
+          <UserAvatar imageUrl={client.imageUrl} firstName={client.firstName} lastName={client.lastName} email={client.email} />
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium leading-tight">{displayName}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {client.mealsLogged} meal{client.mealsLogged !== 1 ? "s" : ""} today
+            <p className="truncate text-label leading-tight">{displayName}</p>
+            <p className="truncate text-caption">
+              {pluralize(client.mealsLogged, "meal")} today
             </p>
           </div>
         </div>

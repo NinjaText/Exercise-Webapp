@@ -16,12 +16,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagListInput } from "@/components/programs/tag-list-input";
 import { ACTIVITY_LEVELS, FITNESS_GOALS } from "@/lib/utils/constants";
 import { EquipmentPicker } from "@/components/equipment/equipment-picker";
 import { updateClientProfileAction } from "@/actions/client-actions";
 import { callAction } from "@/lib/utils/call-action";
 import { cn } from "@/lib/utils";
+
+/** Select label map; "NONE" stands in for an unrecorded (empty) level. */
+const ACTIVITY_LEVEL_ITEMS: Record<string, string> = {
+  NONE: "Not recorded",
+  ...Object.fromEntries(ACTIVITY_LEVELS.map((level) => [level.value, level.label])),
+};
 
 /** The client as this dialog edits them: personal fields plus the intake record. */
 export interface EditableClientProfile {
@@ -276,19 +283,23 @@ function ProfileForm({
               />
             </Field>
             <Field label="Activity level" htmlFor="cp-activity">
-              <select
-                id="cp-activity"
-                value={form.activityLevel}
-                onChange={(e) => set("activityLevel", e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-base sm:h-9 sm:text-sm"
+              <Select
+                items={ACTIVITY_LEVEL_ITEMS}
+                value={form.activityLevel || "NONE"}
+                onValueChange={(v) => set("activityLevel", !v || v === "NONE" ? "" : (v as string))}
               >
-                <option value="">Not recorded</option>
-                {ACTIVITY_LEVELS.map((level) => (
-                  <option key={level.value} value={level.value}>
-                    {level.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="cp-activity" className="h-10 w-full sm:h-9">
+                  <SelectValue placeholder="Not recorded" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">Not recorded</SelectItem>
+                  {ACTIVITY_LEVELS.map((level) => (
+                    <SelectItem key={level.value} value={level.value}>
+                      {level.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Date of injury / surgery" htmlFor="cp-injury">
               <Input
@@ -406,7 +417,7 @@ function ProfileForm({
           Cancel
         </Button>
         <Button onClick={handleSave} disabled={saving}>
-          {saving ? "Saving..." : "Save profile"}
+          {saving ? "Saving…" : "Save profile"}
         </Button>
       </DialogFooter>
     </>
@@ -416,7 +427,7 @@ function ProfileForm({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
+      <h3 className="text-label font-semibold text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -437,7 +448,7 @@ function Field({
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-caption">{hint}</p>}
     </div>
   );
 }
@@ -495,7 +506,7 @@ export function ClientProfileEditButton({
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <Pencil className="h-3.5 w-3.5" />
+        <Pencil className="size-3.5" />
         {label}
       </Button>
       <ClientProfileDialog

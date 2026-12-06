@@ -1,8 +1,8 @@
 "use client";
 
-import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { filterPainPointsByWeeks, type PainPoint } from "@/lib/services/client-progress.service";
+import { formatShortDate } from "@/lib/utils/dates";
 
 const WEEK_OPTIONS = [4, 8, 12] as const;
 
@@ -46,8 +46,8 @@ export function PainTrendChart({
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-base font-semibold">Pain Level Trend</p>
-          <p className="text-xs text-muted-foreground">Self-reported pain (0–10)</p>
+          <p className="text-heading text-foreground">Pain level trend</p>
+          <p className="text-caption">Self-reported pain (0–10)</p>
         </div>
         <div className="flex gap-1">
           {WEEK_OPTIONS.map((w) => (
@@ -101,7 +101,7 @@ export function PainTrendChart({
               <span
                 key={tick}
                 aria-hidden
-                className="absolute left-0 -translate-y-1/2 pr-1 text-right text-[10px] leading-none text-muted-foreground tabular-nums"
+                className="absolute left-0 -translate-y-1/2 pr-1 text-right text-caption leading-none text-muted-foreground tabular-nums"
                 style={{ top: `${(y(tick) / H) * 100}%`, width: `${(PAD.left / W) * 100}%` }}
               >
                 {tick}
@@ -110,11 +110,11 @@ export function PainTrendChart({
           </div>
           {visible.length > 1 && (
             <div
-              className="mt-1 flex justify-between text-[10px] text-muted-foreground"
+              className="mt-1 flex justify-between text-caption text-muted-foreground"
               style={{ paddingLeft: `${(PAD.left / W) * 100}%`, paddingRight: `${(PAD.right / W) * 100}%` }}
             >
-              <span>{format(visible[0].recordedAt, "MMM d")}</span>
-              <span>{format(visible[visible.length - 1].recordedAt, "MMM d")}</span>
+              <span>{formatShortDate(visible[0].recordedAt)}</span>
+              <span>{formatShortDate(visible[visible.length - 1].recordedAt)}</span>
             </div>
           )}
         </div>

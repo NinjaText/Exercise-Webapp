@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -65,7 +65,7 @@ export function MultiSelectFacet({
           }
         >
           <span className="truncate">{triggerLabel}</span>
-          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronDown className="ml-2 size-4 shrink-0 opacity-50" />
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0" align="start">
           <Command>
@@ -75,7 +75,7 @@ export function MultiSelectFacet({
               <CommandGroup>
                 {options.map((opt) => (
                   <CommandItem key={opt.value} value={opt.label} onSelect={() => toggle(opt.value)}>
-                    <Check className={cn("mr-2 h-4 w-4", values.includes(opt.value) ? "opacity-100" : "opacity-0")} />
+                    <Check className={cn("mr-2 size-4", values.includes(opt.value) ? "opacity-100" : "opacity-0")} />
                     {opt.label}
                   </CommandItem>
                 ))}
@@ -92,8 +92,13 @@ export function MultiSelectFacet({
               className="inline-flex items-center gap-1 rounded-full border bg-secondary px-2 py-0.5 text-xs font-medium"
             >
               {options.find((o) => o.value === v)?.label ?? v}
-              <button type="button" onClick={() => toggle(v)} className="text-muted-foreground hover:text-foreground">
-                ×
+              <button
+                type="button"
+                onClick={() => toggle(v)}
+                aria-label={`Remove ${options.find((o) => o.value === v)?.label ?? v}`}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3" aria-hidden />
               </button>
             </span>
           ))}

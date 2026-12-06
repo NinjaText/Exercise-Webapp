@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ExternalLink, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PainTrendChart } from "./pain-trend-chart";
 import type { ClientProgressReport } from "@/lib/services/client-progress.service";
+import { formatDate } from "@/lib/utils/dates";
 
 const RADIUS = 52;
 const STROKE = 16;
@@ -37,7 +38,7 @@ function Delta({ value, goodDirection }: { value: number | null; goodDirection: 
   const Icon = rising ? ArrowUp : ArrowDown;
   return (
     <span className={cn("flex items-center gap-1 text-sm font-semibold", good ? "text-success" : "text-danger")}>
-      <Icon className="h-4 w-4" />
+      <Icon className="size-4" />
       {Math.abs(value)}%
     </span>
   );
@@ -85,7 +86,7 @@ function RangePicker({
         ))}
       </div>
       <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-        {format(range.from, "MMM d, yyyy")} – {format(range.to, "MMM d, yyyy")}
+        {formatDate(range.from)} – {formatDate(range.to)}
       </span>
     </div>
   );
@@ -121,18 +122,19 @@ export function ClientProgressOverviewDialog({
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           {onBack && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={onBack}
-              className="-ml-1 mb-1 inline-flex w-fit items-center gap-1 rounded-md px-1 py-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="-ml-2 mb-1 w-fit text-muted-foreground"
             >
               <ArrowLeft className="size-4" aria-hidden />
-              All clients
-            </button>
+              Back to all clients
+            </Button>
           )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <DialogTitle className="text-xl font-bold">Client Progress Overview</DialogTitle>
+              <DialogTitle className="text-title">Client progress overview</DialogTitle>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p className="truncate text-sm text-muted-foreground">{clientName}</p>
                 {showProfileLink && (
@@ -199,7 +201,7 @@ function CompletionCard({ completion }: { completion: ClientProgressReport["comp
   return (
     <Card className="py-0">
       <CardContent className="p-4 sm:p-5">
-        <p className="mb-4 text-base font-semibold">Workout Completion</p>
+        <p className="mb-4 text-heading text-foreground">Workout completion</p>
         {scheduled === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             No workouts scheduled in this period
@@ -214,7 +216,7 @@ function CompletionCard({ completion }: { completion: ClientProgressReport["comp
                   cy={64}
                   r={RADIUS}
                   fill="none"
-                  stroke="var(--success)"
+                  stroke="var(--primary)"
                   strokeWidth={STROKE}
                   strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
                 />
@@ -231,7 +233,7 @@ function CompletionCard({ completion }: { completion: ClientProgressReport["comp
               <div className="mt-2">
                 <Delta value={changeVsPrevious} goodDirection="up" />
                 {changeVsPrevious !== null && (
-                  <p className="text-xs text-muted-foreground">vs. previous period</p>
+                  <p className="text-caption">vs. previous period</p>
                 )}
               </div>
             </div>
@@ -246,7 +248,7 @@ function PainCard({ pain }: { pain: ClientProgressReport["pain"] }) {
   return (
     <Card className="py-0">
       <CardContent className="p-4 sm:p-5">
-        <p className="mb-4 text-base font-semibold">Pain Level</p>
+        <p className="mb-4 text-heading text-foreground">Pain level</p>
         {pain.latest === null ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             No pain scores logged in this period
@@ -262,7 +264,7 @@ function PainCard({ pain }: { pain: ClientProgressReport["pain"] }) {
                 {/* Falling pain is improvement, so "down" is the good direction. */}
                 <Delta value={pain.percentChange} goodDirection="down" />
                 {pain.percentChange !== null && (
-                  <p className="text-xs text-muted-foreground">vs. start ({pain.baseline}/10)</p>
+                  <p className="text-caption">vs. start ({pain.baseline}/10)</p>
                 )}
               </div>
             </div>
@@ -292,7 +294,7 @@ function RecentActivityCard({
     <Card className="py-0">
       <CardContent className="p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-base font-semibold">Recent Activity</p>
+          <p className="text-heading text-foreground">Recent activity</p>
           <Link href={`/clients/${clientId}/adherence`} className="text-xs font-medium text-primary hover:underline">
             View all
           </Link>
@@ -307,18 +309,18 @@ function RecentActivityCard({
                 <div key={`${s.scheduledDate.toISOString()}-${s.workoutName}`} className="flex items-center gap-3">
                   <span
                     className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                      "flex size-6 shrink-0 items-center justify-center rounded-full",
                       done ? "bg-success" : "bg-danger"
                     )}
                   >
-                    {done ? <Check className="h-3.5 w-3.5 text-white" /> : <X className="h-3.5 w-3.5 text-white" />}
+                    {done ? <Check className="size-3.5 text-white" /> : <X className="size-3.5 text-white" />}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{done ? "Completed workout" : "Missed workout"}</p>
-                    <p className="truncate text-xs text-muted-foreground">{s.workoutName ?? "Workout"}</p>
+                    <p className="truncate text-caption">{s.workoutName ?? "Workout"}</p>
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {format(s.scheduledDate, "MMM d, yyyy")}
+                  <span className="shrink-0 text-caption">
+                    {formatDate(s.scheduledDate)}
                   </span>
                 </div>
               );
@@ -343,7 +345,7 @@ function ClientNotesCard({
     <Card className="py-0">
       <CardContent className="p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-base font-semibold">Client Notes</p>
+          <p className="text-heading text-foreground">Client notes</p>
         </div>
         {shown.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No client notes in this period</p>
@@ -355,8 +357,8 @@ function ClientNotesCard({
                   <p className="mb-1 text-xs font-medium text-muted-foreground">{note.context}</p>
                 )}
                 <p className="text-sm">&ldquo;{note.text}&rdquo;</p>
-                <footer className="mt-2 text-xs text-muted-foreground">
-                  — {note.author}, {format(note.createdAt, "MMM d, yyyy")}
+                <footer className="mt-2 text-caption">
+                  — {note.author}, {formatDate(note.createdAt)}
                 </footer>
               </blockquote>
             ))}

@@ -27,6 +27,7 @@ vi.mock('@/lib/services/program.service', () => ({
   createProgram: vi.fn().mockResolvedValue({ id: 'prog_1', name: 'New Program' }),
   updateProgram: vi.fn().mockResolvedValue({ id: 'prog_1', name: 'Updated', status: 'ACTIVE' }),
   deleteProgram: vi.fn().mockResolvedValue({}),
+  restoreProgram: vi.fn().mockResolvedValue({}),
   hardDeleteProgram: vi.fn().mockResolvedValue({}),
   deleteClientProgram: vi.fn().mockResolvedValue({}),
   duplicateProgram: vi.fn(),
@@ -69,11 +70,14 @@ import {
   hardDeleteProgramAction,
   assignProgramAction,
   deleteClientProgramAction,
+  restoreProgramAction,
   shareProgramToUniversalAction,
   generateProgramAction,
   saveGeneratedProgramAction,
   getAssignableProgramsAction,
 } from '../program-actions'
+
+import { generateProgram } from '@/lib/services/ai.service'
 
 const mockUserFindUnique = vi.mocked(prisma.user.findUnique)
 const mockProgramFindUnique = vi.mocked(prisma.program.findUnique)
@@ -291,6 +295,41 @@ describe('deleteClientProgramAction', () => {
   })
 })
 
+describe('restoreProgramAction', () => {
+  it('restores an archived client copy (status + schedule live in programService.restoreProgram)', async () => {
+    mockProgramFindUnique.mockResolvedValue({
+      trainerId: 'trainer_1', name: 'Old', status: 'ARCHIVED', clientId: 'client_1',
+    } as never)
+
+    const result = await restoreProgramAction('prog_1')
+
+    expect(result).toEqual({ success: true })
+    expect(programService.restoreProgram).toHaveBeenCalledWith('prog_1')
+    expect(revalidatePath).toHaveBeenCalledWith('/clients/client_1')
+  })
+
+  it('restores an archived library program', async () => {
+    mockProgramFindUnique.mockResolvedValue({
+      trainerId: 'trainer_1', name: 'Old', status: 'ARCHIVED', clientId: null,
+    } as never)
+
+    await restoreProgramAction('prog_1')
+
+    expect(programService.restoreProgram).toHaveBeenCalledWith('prog_1')
+  })
+
+  it('rejects a program that is not archived', async () => {
+    mockProgramFindUnique.mockResolvedValue({
+      trainerId: 'trainer_1', name: 'Old', status: 'ACTIVE', clientId: 'client_1',
+    } as never)
+
+    const result = await restoreProgramAction('prog_1')
+
+    expect(result).toEqual({ success: false, error: "This program isn't archived" })
+    expect(programService.restoreProgram).not.toHaveBeenCalled()
+  })
+})
+
 describe('shareProgramToUniversalAction', () => {
   const ownedTemplate = {
     trainerId: 'trainer_1',
@@ -360,6 +399,14 @@ describe('generateProgramAction', () => {
     const result = await generateProgramAction({ clientId: 'client_1' })
 
     expect(result).toEqual({ success: false, error: 'Forbidden' })
+  })
+
+  it("scopes generation to the trainer's own org, ignoring a callerOrgId in the payload", async () => {
+    vi.mocked(generateProgram).mockRejectedValueOnce(new Error('stop here'))
+
+    await generateProgramAction({ callerOrgId: 'org_victim' })
+
+    expect(generateProgram).toHaveBeenCalledWith(expect.objectContaining({ callerOrgId: 'org_1' }))
   })
 })
 

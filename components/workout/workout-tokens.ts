@@ -8,7 +8,7 @@ import { ROLE_CLASSES } from "@/lib/ui/status";
  */
 export const WORKOUT_STATE = {
   completed: { ...ROLE_CLASSES.success, ring: "ring-success/40" },
-  current: { ...ROLE_CLASSES.info, ring: "ring-info/40" },
+  current: { ...ROLE_CLASSES.brand, ring: "ring-brand/40" },
   skipped: { ...ROLE_CLASSES.neutral, ring: "ring-border" },
   pain: { ...ROLE_CLASSES.warning, ring: "ring-warning/40" },
   partial: { ...ROLE_CLASSES.warning, ring: "ring-warning/40" },

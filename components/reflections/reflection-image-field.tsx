@@ -25,16 +25,21 @@ export function ReflectionImageField({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   async function upload(file: File) {
+    // A bad pick is a field error, shown under the field; toasts are for upload failures.
     if (!isAllowedType(file.type)) {
-      toast.error("Use a JPG, PNG or WebP image");
+      setFileError("Use a JPG, PNG or WebP image");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
     if (file.size > REFLECTION_IMAGE_MAX_BYTES) {
-      toast.error("Images must be 5 MB or smaller");
+      setFileError("Choose an image of 5 MB or smaller");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
+    setFileError(null);
 
     setUploading(true);
     try {
@@ -49,12 +54,12 @@ export function ReflectionImageField({
         headers: { "Content-Type": file.type },
       });
       if (!response.ok) {
-        toast.error("Upload failed. Please try again.");
+        toast.error("Upload failed, try again");
         return;
       }
       onChange(presign.data.fileUrl);
     } catch {
-      toast.error("Upload failed. Please try again.");
+      toast.error("Upload failed, try again");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -84,6 +89,7 @@ export function ReflectionImageField({
           variant="outline"
           className="w-fit"
           disabled={uploading}
+          aria-invalid={fileError ? true : undefined}
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
@@ -100,7 +106,13 @@ export function ReflectionImageField({
           if (file) void upload(file);
         }}
       />
-      <p className="text-caption text-muted-foreground">Optional · JPG, PNG or WebP up to 5 MB.</p>
+      {fileError ? (
+        <p role="alert" className="text-caption text-danger-foreground">
+          {fileError}
+        </p>
+      ) : (
+        <p className="text-caption">Optional · JPG, PNG or WebP up to 5 MB.</p>
+      )}
     </div>
   );
 }

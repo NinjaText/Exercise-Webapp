@@ -67,7 +67,7 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
               icon={ClipboardList}
               title="No templates yet"
               description="Create a check-in template to start collecting weekly updates from your clients."
-              actionLabel="Create First Template"
+              actionLabel="Create first template"
               actionHref="/check-ins/new"
             />
           </Card>
@@ -134,7 +134,7 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
 
       {/* ── Recent responses section ── */}
       <SectionCard
-        title="Recent Responses"
+        title="Recent responses"
         icon={MessageSquare}
         count={responses.length > 0 ? responses.length : undefined}
         description={unreviewed > 0 ? `${unreviewed} waiting for your review` : undefined}
@@ -178,7 +178,7 @@ async function TrainerView({ trainerId }: { trainerId: string }) {
                     {isUnreviewed && (
                       <StatusBadge
                         status="needs-review"
-                        label="Needs Review"
+                        label="Needs review"
                         role="warning"
                         size="sm"
                         className="hidden sm:inline-flex"
@@ -217,7 +217,7 @@ async function ClientView({ clientId }: { clientId: string }) {
     <>
       {/* ── Pending check-ins ── */}
       <SectionCard
-        title="Due Check-ins"
+        title="Due check-ins"
         icon={Clock}
         count={pending.length > 0 ? pending.length : undefined}
         contentClassName="px-0 pb-0"
@@ -253,7 +253,7 @@ async function ClientView({ clientId }: { clientId: string }) {
                   </div>
                 </div>
                 <Button size="sm" className="w-full shrink-0 sm:w-auto" asChild>
-                  <Link href={`/check-ins/${assignment.id}/respond`}>Complete Check-in</Link>
+                  <Link href={`/check-ins/${assignment.id}/respond`}>Complete check-in</Link>
                 </Button>
               </li>
             ))}
@@ -264,15 +264,20 @@ async function ClientView({ clientId }: { clientId: string }) {
       {/* ── All assignments (upcoming) ── */}
       {allAssignments.length > 0 && (
         <SectionCard
-          title="All Check-ins"
+          title="All check-ins"
           icon={ClipboardList}
           description="You can send an update any time — you don't have to wait for the due date."
           contentClassName="px-0 pb-0"
         >
           {upcoming.length === 0 ? (
-            <p className="border-t border-border px-5 py-4 text-body text-muted-foreground">
-              Every check-in you have is due now.
-            </p>
+            <div className="border-t border-border">
+              <EmptyState
+                size="compact"
+                icon={Clock}
+                title="Everything is due now"
+                description="Every check-in you have is listed under Due check-ins above."
+              />
+            </div>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
               {upcoming.map((assignment) => {
@@ -304,7 +309,7 @@ async function ClientView({ clientId }: { clientId: string }) {
       {/* ── Past responses ── */}
       {history.length > 0 && (
         <SectionCard
-          title="Your Responses"
+          title="Your responses"
           icon={MessageSquare}
           count={history.length}
           contentClassName="px-0 pb-0"
@@ -361,7 +366,7 @@ export default async function CheckInsPage() {
             <Button asChild>
               <Link href="/check-ins/new">
                 <Plus />
-                New Template
+                New template
               </Link>
             </Button>
           ) : undefined

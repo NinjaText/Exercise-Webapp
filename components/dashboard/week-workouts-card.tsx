@@ -22,6 +22,7 @@ import {
 } from "@/components/dashboard/week-workout-client-row";
 import type { ClientMetrics } from "@/lib/services/dashboard-insights.service";
 import { getDisplayName } from "@/lib/utils/display-name";
+import { pluralize } from "@/lib/utils/formatting";
 
 interface WeekSession {
   id: string;
@@ -229,7 +230,7 @@ export function WeekWorkoutsCard({
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Clients</SelectItem>
+              <SelectItem value="all">All clients</SelectItem>
               {clients.map((client) => (
                 <SelectItem key={client.id} value={client.id}>
                   {client.name}
@@ -264,7 +265,7 @@ export function WeekWorkoutsCard({
             >
               {expanded
                 ? "Show fewer clients"
-                : `Show ${hiddenCount} more client${hiddenCount === 1 ? "" : "s"}`}
+                : `Show ${pluralize(hiddenCount, "more client", "more clients")}`}
             </Button>
           )}
         </div>

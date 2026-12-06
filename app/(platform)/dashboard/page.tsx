@@ -18,7 +18,10 @@ import type { TrainerMessagePreview } from "@/components/dashboard/trainer-messa
 import type { QuickResourceItem } from "@/components/dashboard/quick-resources-list";
 import type { FailedPaymentNotice } from "@/components/dashboard/payment-failed-banner";
 import { listSubscriptionsForClient } from "@/lib/services/offer-subscription.service";
-import { startOfWeek, endOfWeek, startOfDay } from "date-fns";
+import { startOfWeek, endOfWeek } from "date-fns";
+import { getViewerTimeZone } from "@/lib/utils/viewer-day.server";
+import { localDayInZone } from "@/lib/utils/local-day";
+import { toLocalCalendarDate } from "@/lib/utils/calendar-date";
 import { getAiUsageSummaryForTrainer } from "@/lib/ai/usage/service";
 import { AiUsageMeterCard } from "@/components/dashboard/ai-usage-meter-card";
 
@@ -29,6 +32,9 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
 
   const now = new Date();
+  // The viewer's wall clock (mia_tz cookie) — the server runs in UTC.
+  const timeZone = await getViewerTimeZone();
+  const viewerToday = localDayInZone(now, timeZone);
 
   if (user.role === "TRAINER") {
     // The trainer dashboard renders a Mon–Sun status strip per client, so its
@@ -92,6 +98,7 @@ export default async function DashboardPage() {
     return (
       <PageShell>
         <TrainerDashboard
+          timeZone={timeZone}
           clientCount={clientIds.length}
           activePlans={activePlans}
           pendingFeedback={pendingFeedback}
@@ -190,14 +197,17 @@ export default async function DashboardPage() {
       bodyAreas: p.bodyAreas,
     }));
 
-  // The hero "next workout" uses the first upcoming session
+  // Open sessions; the hero picks today's / the next one / a still-open
+  // catch-up from these on the viewer's day (lib/utils/session-picker.ts).
   const upcomingSessions = calendarSessions.filter(
-    (s) => (s.status === "SCHEDULED" || s.status === "IN_PROGRESS") && new Date(s.scheduledDate) >= startOfDay(now)
+    (s) => s.status === "SCHEDULED" || s.status === "IN_PROGRESS"
   );
 
+  // computeCurrentStreak keys days by local (server = UTC) components, so hand
+  // it each workout's calendar day on the viewer's clock as a local-midnight Date.
   const currentStreak = computeCurrentStreak(
-    completedSessionDates.map((s) => s.completedAt ?? new Date()).filter(Boolean) as Date[],
-    now
+    completedSessionDates.map((s) => toLocalCalendarDate(localDayInZone(s.completedAt ?? now, timeZone))),
+    toLocalCalendarDate(viewerToday)
   );
   // The tracker's own elapsed time when it reported one (guided timer,
   // follow-along watch time); otherwise wall-clock from start to finish.
@@ -227,6 +237,7 @@ export default async function DashboardPage() {
         coaching={coaching}
         todaysReflection={await todaysReflectionPromise}
         failedPayment={await failedPaymentPromise}
+        viewerToday={viewerToday}
       />
     </PageShell>
   );

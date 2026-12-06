@@ -64,7 +64,7 @@ export function SessionsPanel() {
       toast.success("Signed out of that device");
     } catch (error) {
       if (!isCancelledReverification(error)) {
-        toast.error(clerkErrorMessage(error, "We couldn't sign out that device. Please try again."));
+        toast.error(clerkErrorMessage(error, "Couldn't sign out that device. Try again"));
       }
     } finally {
       setRevoking(null);

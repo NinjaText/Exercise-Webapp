@@ -1,6 +1,8 @@
+import { requireSuperAdmin } from "@/lib/current-user";
 import { getAllUsers, getTrainersForOrgFilter, getTrainersWithClients } from "@/lib/services/admin.service";
-import { format } from "date-fns";
-import Image from "next/image";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { LocalDate } from "@/components/shared/local-date";
+import { pluralize } from "@/lib/utils/formatting";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,15 +49,7 @@ const userColumns: Column<UserRow>[] = [
     header: "User",
     render: (u) => (
       <div className="flex w-full min-w-0 items-center gap-3">
-        <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted overflow-hidden">
-          {u.imageUrl ? (
-            <Image src={u.imageUrl} alt="" fill className="object-cover" />
-          ) : (
-            <span className="text-label font-bold text-muted-foreground">
-              {u.firstName[0]}{u.lastName[0]}
-            </span>
-          )}
-        </div>
+        <UserAvatar imageUrl={u.imageUrl} firstName={u.firstName} lastName={u.lastName} email={u.email} />
         <div className="min-w-0">
           <p className={`font-medium truncate ${u.isActive === false ? "italic text-muted-foreground" : "text-foreground"}`}>
             {u.firstName} {u.lastName}
@@ -83,8 +77,8 @@ const userColumns: Column<UserRow>[] = [
     render: (u) => (
       <span className="text-caption">
         {u.role === "TRAINER"
-          ? `${u.connectionCount} client${u.connectionCount !== 1 ? "s" : ""}`
-          : `${u.connectionCount} trainer${u.connectionCount !== 1 ? "s" : ""}`}
+          ? pluralize(u.connectionCount, "client")
+          : pluralize(u.connectionCount, "trainer")}
       </span>
     ),
   },
@@ -114,9 +108,7 @@ const userColumns: Column<UserRow>[] = [
     align: "right",
     className: "hidden md:table-cell",
     render: (u) => (
-      <span className="text-caption tabular-nums">
-        {format(new Date(u.createdAt), "MMM d, yyyy")}
-      </span>
+      <LocalDate value={u.createdAt} className="text-caption tabular-nums" />
     ),
   },
   {
@@ -136,11 +128,22 @@ const userColumns: Column<UserRow>[] = [
   },
 ];
 
+export const metadata = { title: "Users" };
+
+/** Query string for this page's links; values are URL-encoded (search can hold "+", "&", "#"). */
+function usersHref(params: Record<string, string | number | undefined>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+  return `?${qs.toString()}`;
+}
+
 export default async function AdminUsersPage({ searchParams }: PageProps) {
+  // Defense in depth: never rely on the admin layout alone.
+  await requireSuperAdmin();
   const params = await searchParams;
   const search = params.search ?? "";
   const role = (params.role as "TRAINER" | "CLIENT" | "ALL") ?? "ALL";
-  const page = parseInt(params.page ?? "1", 10);
+  const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const view = params.view === "orgs" ? "orgs" : "all";
   const archivedOnly = params.archived === "1";
   const orgId = params.org && params.org !== "ALL" ? params.org : "";
@@ -167,7 +170,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
 
   const viewTabs = (
     <div className="flex gap-5">
-      {([["all", "All Users"], ["orgs", "By Organization"]] as const).map(([v, label]) => (
+      {([["all", "All users"], ["orgs", "By organization"]] as const).map(([v, label]) => (
         <a
           key={v}
           href={`?view=${v}`}
@@ -200,17 +203,17 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           <PageToolbar
             end={
               <a
-                href={archivedOnly ? `?view=all&search=${search}&role=${role}&org=${orgId}&sort=${sort}` : `?view=all&search=${search}&role=${role}&org=${orgId}&sort=${sort}&archived=1`}
+                href={usersHref({ view: "all", search, role, org: orgId, sort, archived: archivedOnly ? undefined : "1" })}
                 className="text-body text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
               >
-                {archivedOnly ? "Hide archived" : "Show archived"}
+                {archivedOnly ? "Back to active users" : "Archived only"}
               </a>
             }
           >
             <form method="GET" className="flex w-full flex-wrap items-center gap-2">
               <input type="hidden" name="view" value="all" />
               <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:max-w-sm sm:flex-1">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   name="search"
                   defaultValue={search}
@@ -275,7 +278,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
               pageSize={25}
               total={total}
               itemLabel="users"
-              buildHref={(p) => `?view=all&search=${search}&role=${role}&org=${orgId}&sort=${sort}&page=${p}${archivedOnly ? "&archived=1" : ""}`}
+              buildHref={(p) =>
+                usersHref({ view: "all", search, role, org: orgId, sort, page: p, archived: archivedOnly ? "1" : undefined })
+              }
             />
           )}
         </>

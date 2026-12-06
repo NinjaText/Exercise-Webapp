@@ -35,7 +35,7 @@ export function CoachingRequestsCard({ requests }: { requests: CoachingRequestIt
         toast.error(res.error);
         return;
       }
-      toast.success(accept ? "Request accepted." : "Request declined.");
+      toast.success(accept ? "Request accepted" : "Request declined");
       setDeclining(null);
       setNote("");
       router.refresh();

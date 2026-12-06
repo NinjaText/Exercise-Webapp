@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { UserMenu } from "@/components/layout/user-menu";
 import {
   LayoutDashboard,
   Users,
@@ -32,12 +32,12 @@ const adminLinks = [
   { href: "/admin/users",            label: "Users",           icon: Users },
   { href: "/admin/analytics",        label: "Analytics",       icon: BarChart3 },
   { href: "/admin/exercises",        label: "Exercises",       icon: Dumbbell },
-  { href: "/admin/programs",         label: "All Programs",    icon: Library },
-  { href: "/admin/global-programs",  label: "Global Programs", icon: Globe },
+  { href: "/admin/programs",         label: "All programs",    icon: Library },
+  { href: "/admin/global-programs",  label: "Global programs", icon: Globe },
   { href: "/admin/clubs",            label: "Clubs",           icon: Flag },
   { href: "/admin/referrals",        label: "Referrals",       icon: HandCoins },
-  { href: "/admin/ai-usage",         label: "AI Usage",        icon: Cpu },
-  { href: "/admin/audit-log",        label: "Audit Log",       icon: ScrollText },
+  { href: "/admin/ai-usage",         label: "AI usage",        icon: Cpu },
+  { href: "/admin/audit-log",        label: "Audit log",       icon: ScrollText },
 ];
 
 interface AdminSidebarProps {
@@ -60,7 +60,7 @@ export function AdminSidebar({ userName, userEmail, clubAttention = 0, mobileMod
       <SidebarIdentityRow>
         <div className="min-w-0">
           <ProductLogo surface="dark" className="h-5" />
-          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold tracking-widest text-sidebar-foreground/60 uppercase">
+          <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold tracking-widest text-sidebar-foreground/60 uppercase">
             <Shield className="size-3" aria-hidden />
             Super Admin
           </p>
@@ -90,7 +90,7 @@ export function AdminSidebar({ userName, userEmail, clubAttention = 0, mobileMod
         </div>
       </ScrollArea>
 
-      <SidebarUserBlock menu={<UserButton signInUrl="/sign-in" />} name={userName} email={userEmail} />
+      <SidebarUserBlock menu={<UserMenu align="start" side="top" />} name={userName} email={userEmail} />
     </aside>
   );
 }

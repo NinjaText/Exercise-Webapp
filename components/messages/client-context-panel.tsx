@@ -39,7 +39,7 @@ export function ClientContextPanel({ client, data }: ClientContextPanelProps) {
               </p>
               {program && (
                 <Link href={`/programs/${program.id}`} className="w-fit rounded-sm text-caption text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                  View Program
+                  View program
                 </Link>
               )}
             </div>
@@ -49,7 +49,7 @@ export function ClientContextPanel({ client, data }: ClientContextPanelProps) {
 
       <section className="p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-caption font-medium uppercase tracking-wide">Client Overview</h3>
+          <h3 className="text-caption font-medium uppercase tracking-wide">Client overview</h3>
           <Link href={`/clients/${client.id}`} className="rounded-sm text-caption text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             View profile
           </Link>
@@ -77,7 +77,7 @@ export function ClientContextPanel({ client, data }: ClientContextPanelProps) {
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-muted-foreground">Last Check-in</dt>
+            <dt className="text-muted-foreground">Last check-in</dt>
             <dd className="font-medium text-foreground">
               {lastCheckIn ? formatRelativeTime(lastCheckIn) : "No sessions yet"}
             </dd>
@@ -86,23 +86,23 @@ export function ClientContextPanel({ client, data }: ClientContextPanelProps) {
       </section>
 
       <section className="p-4">
-        <h3 className={sectionTitle}>Quick Actions</h3>
+        <h3 className={sectionTitle}>Quick actions</h3>
         <div className="-mx-2 flex flex-col gap-0.5">
           <Button variant="ghost" size="sm" className="w-full justify-start" asChild>
             <Link href={`/clients/${client.id}`}>
-              <MessageSquare /> Client Profile
+              <MessageSquare /> Client profile
             </Link>
           </Button>
           {program && (
             <Button variant="ghost" size="sm" className="w-full justify-start" asChild>
               <Link href={`/programs/${program.id}`}>
-                <Dumbbell /> Adjust Program
+                <Dumbbell /> Adjust program
               </Link>
             </Button>
           )}
           <Button variant="ghost" size="sm" className="w-full justify-start" asChild>
             <Link href={`/clients/${client.id}/progress`}>
-              <TrendingUp /> View Progress
+              <TrendingUp /> View progress
             </Link>
           </Button>
         </div>

@@ -22,6 +22,7 @@ import { centsToDollars, parseDollarsToCents } from "@/lib/utils/money";
 import { commissionValueInput, parseCommissionValue } from "@/lib/referrals/form";
 import { MAX_RETENTION_COUNT, MAX_RETENTION_MONTHS, describeCommission, describeRetention } from "@/lib/referrals/terms";
 import { savePlanAction } from "../actions";
+import { pluralize } from "@/lib/utils/formatting";
 
 export interface PlanValues {
   id: string;
@@ -179,7 +180,7 @@ export function PlanDialog({ plan, trigger, inUseBy = 0 }: { plan?: PlanValues; 
           <DialogTitle>{editing ? `Edit ${plan!.name}` : "New commission plan"}</DialogTitle>
           <DialogDescription>
             {editing && inUseBy > 0
-              ? `Used by ${inUseBy} contractor${inUseBy === 1 ? "" : "s"}. `
+              ? `Used by ${pluralize(inUseBy, "contractor")}. `
               : ""}
             Changes apply to referrals made after you save. Referrals already made keep the terms they signed up under, and
             earned commissions never change.

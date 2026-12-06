@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -14,6 +13,7 @@ import { DataList, type Column } from "@/components/shared/data-list";
 import { Activity, Plus } from "lucide-react";
 import { BodyMetricChart } from "@/components/progress/body-metric-chart";
 import { AddBodyMetricDialog } from "@/components/progress/add-body-metric-dialog";
+import { formatDate } from "@/lib/utils/dates";
 
 interface BodyMetric {
   id: string;
@@ -25,7 +25,7 @@ interface BodyMetric {
 }
 
 const READING_COLUMNS: Column<BodyMetric>[] = [
-  { key: "date", header: "Date", render: (m) => format(new Date(m.recordedAt), "MMM d, yyyy") },
+  { key: "date", header: "Date", render: (m) => formatDate(m.recordedAt) },
   { key: "value", header: "Value", className: "font-medium", render: (m) => m.value },
   { key: "unit", header: "Unit", className: "text-muted-foreground", render: (m) => m.unit },
   {
@@ -65,7 +65,7 @@ export function MetricsTab({
       <>
         <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
           <div className="rounded-full bg-muted p-4">
-            <Activity className="h-8 w-8 text-muted-foreground" />
+            <Activity className="size-8 text-muted-foreground" />
           </div>
           <p className="text-base font-medium text-muted-foreground">
             No measurements recorded yet
@@ -74,8 +74,8 @@ export function MetricsTab({
             Track weight, pain score, range of motion, and more.
           </p>
           <Button size="sm" className="mt-2" onClick={() => setDialogOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Add First Measurement
+            <Plus className="mr-1.5 size-4" />
+            Add first measurement
           </Button>
         </div>
 
@@ -109,8 +109,8 @@ export function MetricsTab({
         </Select>
 
         <Button size="sm" className="h-10 w-full sm:h-8 sm:w-auto" onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          Add Measurement
+          <Plus className="mr-1.5 size-4" />
+          Add measurement
         </Button>
       </div>
 

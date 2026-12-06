@@ -5,9 +5,11 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { notifyUser, NOTIFICATION_TYPES } from "@/lib/services/notification.service";
 import { appBaseUrl } from "@/lib/utils/app-url";
 import { computeScheduleVariance } from "@/lib/services/session.service";
+import { getViewerTimeZone } from "@/lib/utils/viewer-day.server";
 import { getProgramSchedulingType } from "@/lib/services/program.service";
 import { logUserAudit, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
 import { getCapabilitiesForUser, canCoachInteract } from "@/lib/org-capabilities.server";
@@ -30,6 +32,20 @@ import {
   deriveExerciseLogStatus,
   prescribedSetCount,
 } from "@/lib/utils/exercise-log-status";
+
+/**
+ * What a client may write on a set log. Unknown keys (sessionExerciseLogId,
+ * setIndex…) are stripped so a payload can't re-parent the log into another
+ * client's session; the Prisma data is then built field by field.
+ */
+const setLogDataSchema = z.object({
+  actualReps: z.number().int().min(0).max(10_000).optional(),
+  actualWeight: z.number().min(0).max(100_000).optional(),
+  actualDuration: z.number().int().min(0).max(86_400).optional(),
+  actualDistance: z.number().min(0).max(1_000_000).optional(),
+  actualRPE: z.number().int().min(0).max(10).optional(),
+  notes: z.string().max(2_000).optional(),
+});
 
 /** Longest session a client can report, in minutes (a day). */
 const MAX_SESSION_DURATION_MINUTES = 24 * 60;
@@ -306,10 +322,32 @@ export async function updateSetLogV2Action(
     const dbUser = await activeCallerOnly(await prisma.user.findUnique({ where: { clerkId: userId } }));
     if (!dbUser) return { success: false, error: "User not found" };
 
+    const parsed = setLogDataSchema.safeParse(data);
+    if (!parsed.success || !Number.isInteger(setIndex) || setIndex < 0 || setIndex > 1_000) {
+      return { success: false, error: "Invalid set values" };
+    }
+    const values = parsed.data;
+
     const session = await prisma.workoutSessionV2.findUnique({
       where: { id: sessionId, clientId: dbUser.id }
     });
     if (!session) return { success: false, error: "Session not found" };
+
+    // The prescription decides when the exercise counts as complete. It must
+    // belong to this session's workout, or the log would land against another
+    // program's exercise.
+    const blockEx = await prisma.blockExerciseV2.findUnique({
+      where: { id: blockExerciseId },
+      select: {
+        orderIndex: true,
+        activityType: true,
+        sets: { select: { id: true } },
+        block: { select: { type: true, rounds: true, workoutId: true } },
+      },
+    });
+    if (!blockEx || blockEx.block.workoutId !== session.workoutId) {
+      return { success: false, error: "Exercise not found" };
+    }
 
     if (session.status === "SCHEDULED" || session.status === "MISSED") {
       await prisma.workoutSessionV2.update({
@@ -317,17 +355,6 @@ export async function updateSetLogV2Action(
         data: { status: "IN_PROGRESS", startedAt: new Date() },
       });
     }
-
-    // The prescription decides when the exercise counts as complete.
-    const blockEx = await prisma.blockExerciseV2.findUnique({
-      where: { id: blockExerciseId },
-      select: {
-        orderIndex: true,
-        activityType: true,
-        sets: { select: { id: true } },
-        block: { select: { type: true, rounds: true } },
-      },
-    });
 
     let exerciseLog = await prisma.sessionExerciseLog.findFirst({
       where: { sessionId, blockExerciseId }
@@ -338,7 +365,7 @@ export async function updateSetLogV2Action(
         data: {
           sessionId,
           blockExerciseId,
-          orderIndex: blockEx?.orderIndex || 0,
+          orderIndex: blockEx.orderIndex || 0,
           status: "IN_PROGRESS"
         }
       });
@@ -348,18 +375,27 @@ export async function updateSetLogV2Action(
       where: { sessionExerciseLogId: exerciseLog.id, setIndex }
     });
 
+    const setValues = {
+      actualReps: values.actualReps,
+      actualWeight: values.actualWeight,
+      actualDuration: values.actualDuration,
+      actualDistance: values.actualDistance,
+      actualRPE: values.actualRPE,
+      notes: values.notes,
+      completedAt: new Date(),
+    };
+
     if (setLog) {
       setLog = await prisma.setLog.update({
         where: { id: setLog.id },
-        data: { ...data, completedAt: new Date() }
+        data: setValues
       });
     } else {
       setLog = await prisma.setLog.create({
         data: {
           sessionExerciseLogId: exerciseLog.id,
           setIndex,
-          ...data,
-          completedAt: new Date()
+          ...setValues,
         }
       });
     }
@@ -482,7 +518,8 @@ async function finalizeSessionCompletion(
 ): Promise<{ completed: boolean }> {
   const { overallRPE, overallNotes, feelingRating, watchedSeconds, durationMinutes } = result;
   const completedAt = new Date();
-  const scheduleVariance = computeScheduleVariance(session.scheduledDate, completedAt);
+  // Judged on the client's own calendar day — they're the one finishing it.
+  const scheduleVariance = computeScheduleVariance(session.scheduledDate, completedAt, await getViewerTimeZone());
   const data = {
     status: "COMPLETED",
     completedAt,

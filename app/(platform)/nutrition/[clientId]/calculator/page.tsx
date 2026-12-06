@@ -45,7 +45,6 @@ export default async function MacroCalculatorPage({
           { label: clientName, href: clientHref },
           { label: "Macro calculator" },
         ]}
-        back={{ label: `Back to ${clientName}`, href: clientHref }}
         title="Macro calculator"
         description={`Work out ${clientName}'s daily calories and macros, then save them as their nutrition targets.`}
       />

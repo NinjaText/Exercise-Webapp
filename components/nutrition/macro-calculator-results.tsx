@@ -15,14 +15,15 @@ import {
 } from "@/lib/nutrition/macro-calculator";
 
 /**
- * Macro colours match components/nutrition/macro-progress-bars.tsx so the
- * calculator, the client's daily progress bars and this donut read as one
- * system: protein = info, carbs = warning, fat = brand.
+ * Macro colours match components/nutrition/macro-progress-bars.tsx and the
+ * nutrition trend charts so the calculator, the client's daily progress bars
+ * and this donut read as one system, from the chart tokens only:
+ * protein = chart-1, carbs = chart-3, fat = chart-4.
  */
 export const MACRO_STYLES = {
-  protein: { label: "Protein", fill: "var(--info)", dot: "bg-info", accent: "accent-info" },
-  carbs: { label: "Carbs", fill: "var(--warning)", dot: "bg-warning", accent: "accent-warning" },
-  fat: { label: "Fat", fill: "var(--brand)", dot: "bg-brand", accent: "accent-brand" },
+  protein: { label: "Protein", fill: "var(--chart-1)", dot: "bg-chart-1", accent: "accent-chart-1" },
+  carbs: { label: "Carbs", fill: "var(--chart-3)", dot: "bg-chart-3", accent: "accent-chart-3" },
+  fat: { label: "Fat", fill: "var(--chart-4)", dot: "bg-chart-4", accent: "accent-chart-4" },
 } as const;
 
 export const CALORIE_OVERRIDE_LIMITS = { min: 500, max: 20000 } as const;
@@ -216,14 +217,16 @@ function CalorieTarget({
       {result.isOverridden && draft === null && (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
           <span>Manually set · calculated {formatKcal(result.computedCalories)} kcal</span>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="xs"
             onClick={() => onOverrideChange(null)}
-            className="inline-flex items-center gap-1 rounded-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-auto px-0"
           >
             <RotateCcw className="size-3" aria-hidden />
             Use calculated
-          </button>
+          </Button>
         </div>
       )}
     </div>

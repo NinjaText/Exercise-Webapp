@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { PaginationBar } from "@/components/shared/pagination-bar";
@@ -13,23 +12,15 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DIFFICULTY_ROLE } from "@/lib/ui/status";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Dumbbell, Pencil, Trash2, Loader2, X, PlayCircle } from "lucide-react";
 import { DeleteExerciseButton } from "@/components/admin/delete-exercise-button";
 import { ExerciseImage } from "@/components/exercises/exercise-image";
 import { hasRealVideoUrl } from "@/lib/utils/video";
 import { cn } from "@/lib/utils";
 import { bulkDeleteExercisesAction } from "@/actions/exercise-actions";
-import { formatBodyRegion, formatDifficulty } from "@/lib/utils/formatting";
+import { formatBodyRegion, formatDifficulty, pluralize } from "@/lib/utils/formatting";
+import { formatDate } from "@/lib/utils/dates";
 import type { getAllExercises } from "@/lib/services/admin.service";
 
 type ExerciseRow = Awaited<ReturnType<typeof getAllExercises>>["items"][number];
@@ -74,8 +65,8 @@ function AdminExerciseCard({
         <ExerciseImage src={null} alt={ex.name} videoUrl={ex.videoUrl} label={ex.name.split(" ").slice(0, 3).join(" ")} />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           <div className="flex items-center gap-1.5 rounded-full bg-white/90 px-4 py-1.5 text-body font-semibold text-foreground shadow-lg backdrop-blur-sm">
-            <Pencil className="h-3.5 w-3.5" />
-            Edit Exercise
+            <Pencil className="size-3.5" />
+            Edit exercise
           </div>
         </div>
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-2.5">
@@ -94,7 +85,7 @@ function AdminExerciseCard({
           <div className="ml-auto flex items-center gap-1.5">
             {hasRealVideoUrl(ex.videoUrl) && (
               <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-label font-semibold text-white backdrop-blur-sm">
-                <PlayCircle className="h-3 w-3" />Video
+                <PlayCircle className="size-3" />Video
               </span>
             )}
           </div>
@@ -145,10 +136,10 @@ function AdminExerciseCard({
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-medium text-foreground">
+            <p className="truncate text-label font-medium text-foreground">
               {ex.createdBy ? `${ex.createdBy.firstName ?? ""} ${ex.createdBy.lastName ?? ""}`.trim() || ex.createdBy.email : "System"}
             </p>
-            <p className="text-caption">Added {format(new Date(ex.createdAt), "MMM d, yyyy")}</p>
+            <p className="text-caption">Added {formatDate(ex.createdAt)}</p>
           </div>
           <StatusBadge status={ex.isActive ? "ACTIVE" : "INACTIVE"} size="sm" className="shrink-0" />
         </div>
@@ -156,7 +147,7 @@ function AdminExerciseCard({
         <div className="mt-3 flex gap-1.5">
           <Button asChild variant="outline" size="sm" className="flex-1">
             <Link href={editHref}>
-              <Pencil className="h-3 w-3" />
+              <Pencil className="size-3" />
               Edit
             </Link>
           </Button>
@@ -226,14 +217,14 @@ export function AdminExercisesGrid({ exercises, total, totalPages, page, search,
 
       const { deletedCount, skipped } = result;
       if (skipped.length === 0) {
-        toast.success(`Deleted ${deletedCount} exercise${deletedCount !== 1 ? "s" : ""}`);
+        toast.success(`${pluralize(deletedCount, "exercise")} deleted`);
       } else if (deletedCount > 0) {
         toast.warning(
           `Deleted ${deletedCount} of ${ids.length} — ${skipped.length} skipped`,
           { description: skipped.slice(0, 5).map((s) => `${s.name}: ${s.reason}`).join("; ") }
         );
       } else {
-        toast.error(`Could not delete the selected exercises — ${skipped[0]?.reason ?? "in use"}`);
+        toast.error(`Couldn't delete the selected exercises — ${skipped[0]?.reason ?? "in use"}`);
       }
 
       clearSelection();
@@ -256,7 +247,7 @@ export function AdminExercisesGrid({ exercises, total, totalPages, page, search,
                 />
                 Select all on this page
               </label>
-              <span className="text-caption">{total.toLocaleString()} exercises</span>
+              <span className="text-caption">{pluralize(total, "exercise")}</span>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -282,7 +273,11 @@ export function AdminExercisesGrid({ exercises, total, totalPages, page, search,
             pageSize={24}
             total={total}
             itemLabel="exercises"
-            buildHref={(p) => `?search=${search}&bodyRegion=${bodyRegions.join(",")}&page=${p}${kind === "assessment" ? "&kind=assessment" : ""}`}
+            buildHref={(p) => {
+              const params = new URLSearchParams({ search, bodyRegion: bodyRegions.join(","), page: String(p) });
+              if (kind === "assessment") params.set("kind", "assessment");
+              return `?${params.toString()}`;
+            }}
           />
         )}
       </div>
@@ -293,36 +288,29 @@ export function AdminExercisesGrid({ exercises, total, totalPages, page, search,
             <span className="whitespace-nowrap text-body font-medium">{selectedIds.size} selected</span>
             <Button size="sm" variant="destructive" onClick={() => setConfirmOpen(true)} disabled={isPending}>
               {isPending ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
               ) : (
-                <Trash2 className="mr-1.5 h-4 w-4" />
+                <Trash2 className="mr-1.5 size-4" />
               )}
-              Delete Selected
+              Delete selected
             </Button>
             <Button size="sm" variant="ghost" onClick={clearSelection} disabled={isPending}>
-              <X className="mr-1.5 h-4 w-4" />
+              <X className="mr-1.5 size-4" />
               Clear
             </Button>
           </div>
         </div>
       )}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedIds.size} exercise{selectedIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This deactivates the selected exercises platform-wide. Any exercise currently used in a trainer&apos;s workout or program will be skipped automatically and left untouched.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={handleBulkDelete}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Delete ${pluralize(selectedIds.size, "exercise")}?`}
+        description="This deactivates the selected exercises platform-wide. Any exercise currently used in a trainer's workout or program will be skipped automatically and left untouched."
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={handleBulkDelete}
+      />
     </>
   );
 }

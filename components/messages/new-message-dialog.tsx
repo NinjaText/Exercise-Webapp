@@ -14,8 +14,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { FormField } from "@/components/shared/form-section";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { PenSquare, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { callAction } from "@/lib/utils/call-action";
@@ -41,22 +41,24 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
   const [selectedContact, setSelectedContact] = useState<Contact | null>(onlyContact);
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ recipient?: string; content?: string }>({});
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
       setContent("");
       setSelectedContact(onlyContact);
+      setErrors({});
     }
   }
 
   async function handleSend() {
-    if (!selectedContact) {
-      toast.error("Please select a recipient");
-      return;
-    }
-    if (!content.trim()) {
-      toast.error("Please write a message");
+    const found: { recipient?: string; content?: string } = {};
+    if (!selectedContact) found.recipient = "Select a recipient";
+    if (!content.trim()) found.content = "Write a message";
+    setErrors(found);
+    if (!selectedContact || found.content) {
+      document.getElementById(found.recipient ? "new-message-to" : "new-message-content")?.focus();
       return;
     }
 
@@ -84,48 +86,54 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger className={cn(buttonVariants(), "gap-1.5 px-2.5 sm:px-3")} aria-label="New message">
-        <PenSquare className="h-4 w-4" />
-        <span className="hidden sm:inline">New Message</span>
+        <PenSquare className="size-4" />
+        <span className="hidden sm:inline">New message</span>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New Message</DialogTitle>
+          <DialogTitle>New message</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
           {/* Contact list */}
-          <div className="space-y-2">
-            <Label>To</Label>
+          <FormField label="To" htmlFor="new-message-to" error={errors.recipient}>
             {contacts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 No contacts available. Clients need to be linked first.
               </p>
             ) : (
-              <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-input p-1">
+              <div
+                id="new-message-to"
+                tabIndex={-1}
+                role="group"
+                aria-describedby={errors.recipient ? "new-message-to-error" : undefined}
+                className={cn(
+                  "max-h-48 space-y-1 overflow-y-auto rounded-lg border border-input p-1 outline-none",
+                  errors.recipient && "border-destructive",
+                )}
+              >
                 {contacts.map((contact) => (
                   <button
                     key={contact.id}
                     type="button"
-                    onClick={() => setSelectedContact(contact)}
+                    onClick={() => {
+                      setSelectedContact(contact);
+                      setErrors((prev) => ({ ...prev, recipient: undefined }));
+                    }}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors",
+                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-body transition-colors",
                       selectedContact?.id === contact.id
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-muted"
                     )}
                   >
-                    <Avatar className="h-8 w-8 shrink-0">
-                      <AvatarImage src={contact.imageUrl ?? undefined} />
-                      <AvatarFallback className="text-xs">
-                        {contact.firstName[0]}{contact.lastName[0]}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar imageUrl={contact.imageUrl} firstName={contact.firstName} lastName={contact.lastName} />
                     <div className="min-w-0">
                       <p className="font-medium">
                         {contact.firstName} {contact.lastName}
                       </p>
                       <p className={cn(
-                        "text-xs capitalize",
+                        "text-caption capitalize",
                         selectedContact?.id === contact.id
                           ? "text-primary-foreground/70"
                           : "text-muted-foreground"
@@ -137,19 +145,24 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
                 ))}
               </div>
             )}
-          </div>
+          </FormField>
 
           {/* Message textarea */}
-          <div className="space-y-2">
-            <Label>Message</Label>
+          <FormField label="Message" htmlFor="new-message-content" error={errors.content}>
             <Textarea
+              id="new-message-content"
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              aria-invalid={errors.content ? true : undefined}
+              aria-describedby={errors.content ? "new-message-content-error" : undefined}
+              onChange={(e) => {
+                setContent(e.target.value);
+                if (errors.content) setErrors((prev) => ({ ...prev, content: undefined }));
+              }}
               placeholder="Write your message..."
               rows={4}
               className="resize-none"
             />
-          </div>
+          </FormField>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => handleOpenChange(false)}>
@@ -157,9 +170,9 @@ export function NewMessageDialog({ contacts }: NewMessageDialogProps) {
             </Button>
             <Button
               onClick={handleSend}
-              disabled={loading || !selectedContact || !content.trim()}
+              disabled={loading || contacts.length === 0}
             >
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
               Send
             </Button>
           </DialogFooter>

@@ -23,7 +23,7 @@ export function ExerciseImage({
   src,
   alt,
   videoUrl,
-  className = "absolute inset-0 h-full w-full object-cover",
+  className = "absolute inset-0 size-full object-cover",
   gradientClassName = "absolute inset-0 flex items-center justify-center",
   label,
 }: ExerciseImageProps) {

@@ -115,7 +115,7 @@ function CheckList({ items, tone = "light" }: { items: string[]; tone?: "light" 
       {items.map((item) => (
         <li key={item} className="flex gap-3 text-sm leading-relaxed">
           <Check
-            className={cn("mt-0.5 h-4 w-4 shrink-0", tone === "dark" ? "text-copper" : "text-clay")}
+            className={cn("mt-0.5 size-4 shrink-0", tone === "dark" ? "text-copper" : "text-clay")}
             strokeWidth={2.2}
             aria-hidden
           />
@@ -162,7 +162,9 @@ function ClubsPanel() {
           ))}
         </div>
         <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <PillLink href={CALENDLY_URL}>Schedule a consultation</PillLink>
+          <PillLink href={CALENDLY_URL} className="shrink-0 whitespace-nowrap">
+            Schedule a consultation
+          </PillLink>
           <p className="text-sm text-ink-soft">A short call to see if MIA is right for your members.</p>
         </div>
       </div>
@@ -194,7 +196,7 @@ function TrainersPanel() {
               )}
             >
               {p.badge && (
-                <span className="absolute top-5 right-5 rounded-full bg-sand px-3 py-1 text-[11px] text-ink">
+                <span className="absolute top-5 right-5 rounded-full bg-sand px-3 py-1 text-xs text-ink">
                   {p.badge}
                 </span>
               )}
@@ -220,7 +222,7 @@ function TrainersPanel() {
       <div className="mt-6 grid gap-3 text-sm leading-relaxed text-ink-soft sm:grid-cols-2">
         <p>7-day free trial. Card required; cancel anytime before it ends and you won&apos;t be charged.</p>
         <p className="flex gap-2 sm:justify-self-end">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay" aria-hidden />
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-clay" aria-hidden />
           AI usage is included with every plan, with an allowance set per plan.
         </p>
       </div>
@@ -232,7 +234,7 @@ function IndividualsPanel() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
       <div className="flex flex-col rounded-3xl border border-sand-line bg-white/60 p-6 sm:p-8">
-        <Eyebrow className="text-copper">Starter</Eyebrow>
+        <Eyebrow>Starter</Eyebrow>
         <h3 className="mt-3 text-2xl font-normal tracking-[-0.02em] text-ink">Train with MIA on your own schedule.</h3>
         <Price amount="$39.99" />
         <div className="mt-6 mb-8 border-t border-sand-line pt-5">
@@ -248,11 +250,11 @@ function IndividualsPanel() {
 
       <div className="flex flex-col rounded-3xl border border-tan bg-gradient-to-br from-tan via-sand to-cream-deep p-6 text-ink shadow-sm sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-medium tracking-[0.22em] text-ink/75 uppercase sm:text-xs">
+          <p className="text-xs font-medium tracking-[0.22em] text-ink/75 uppercase">
             Advanced · 3-Month Personalized Program
           </p>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/80 px-3 py-1 text-[11px] text-ink shadow-sm">
-            <Stethoscope className="h-3.5 w-3.5 text-copper" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/80 px-3 py-1 text-xs text-ink shadow-sm">
+            <Stethoscope className="size-3.5 text-copper" aria-hidden />
             With a Doctor of Physical Therapy
           </span>
         </div>

@@ -8,7 +8,8 @@ import { PlanCard } from "@/components/billing/plan-card";
 import { StatusBanner } from "@/components/billing/status-banner";
 import { awaitingFirstCheckout, hasScheduledSubscription, isTrialEligible, trialDaysLeft } from "@/lib/billing/access";
 import { DEFAULT_CLUB_TRIAL_DAYS } from "@/lib/stripe-config";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
+import { pluralize } from "@/lib/utils/formatting";
 import { isFreeClub } from "@/lib/clubs/free-club";
 import { formatStripeAmount } from "@/lib/utils/money";
 import { LIVE_READ_REQUEST_OPTIONS } from "@/lib/payments/connect-config";
@@ -91,11 +92,11 @@ export async function MemberBillingView({
           )}
           {daysLeft !== null && (
             <StatusBanner tone="info">
-              {daysLeft} day{daysLeft === 1 ? "" : "s"} left in your free trial.
+              {pluralize(daysLeft, "day")} left in your free trial.
               {scheduled && sub
                 ? sub.cancelAtPeriodEnd
-                  ? ` Your trial is canceled and ends ${format(sub.trialEndsAt, "MMMM d, yyyy")} — you won't be charged.`
-                  : ` First charge${priceLabel ? ` of ${priceLabel.price}` : ""} on ${format(sub.trialEndsAt, "MMMM d, yyyy")}. Cancel before then in Manage billing and you won't be charged.`
+                  ? ` Your trial is canceled and ends ${formatDate(sub.trialEndsAt)} — you won't be charged.`
+                  : ` First charge${priceLabel ? ` of ${priceLabel.price}` : ""} on ${formatDate(sub.trialEndsAt)}. Cancel before then in Manage billing and you won't be charged.`
                 : null}
             </StatusBanner>
           )}

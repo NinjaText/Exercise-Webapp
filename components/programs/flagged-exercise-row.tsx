@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertTriangle, HelpCircle, FileWarning, Check, Plus, Trash2 } from "lucide-react";
+import { pluralize } from "@/lib/utils/formatting";
 
 export type ExerciseMatchFlag = "needs_review" | "not_in_library" | "not_in_document";
 
@@ -74,8 +75,8 @@ export function FlaggedExerciseRow({
             const meta = FLAG_META[flag];
             const Icon = meta.icon;
             return (
-              <Badge key={flag} variant="outline" className={`gap-1 text-[10px] ${meta.className}`}>
-                <Icon className="h-2.5 w-2.5" />
+              <Badge key={flag} variant="outline" className={`gap-1 text-caption ${meta.className}`}>
+                <Icon className="size-2.5" />
                 {meta.label}
               </Badge>
             );
@@ -94,7 +95,7 @@ export function FlaggedExerciseRow({
               onCheckedChange={(checked) => onApplyToAllChange?.(checked === true)}
               aria-label="Apply this action to all matching occurrences"
             />
-            Also apply to {duplicateCount} other place{duplicateCount === 1 ? "" : "s"} with this exercise
+            Also apply to {pluralize(duplicateCount, "other place")} with this exercise
           </label>
         )}
       </div>
@@ -102,12 +103,12 @@ export function FlaggedExerciseRow({
         <div className="flex shrink-0 gap-1.5">
           {hasSuggestion && (
             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={onConfirm}>
-              <Check className="h-3 w-3" /> Confirm
+              <Check className="size-3" /> Confirm
             </Button>
           )}
           {onAddToLibrary && (
             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={onAddToLibrary}>
-              <Plus className="h-3 w-3" />
+              <Plus className="size-3" />
               Add to library
             </Button>
           )}
@@ -115,7 +116,7 @@ export function FlaggedExerciseRow({
             Choose exercise
           </Button>
           <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs text-muted-foreground" onClick={onSkip}>
-            <Trash2 className="h-3 w-3" /> Delete
+            <Trash2 className="size-3" /> Delete
           </Button>
         </div>
       )}

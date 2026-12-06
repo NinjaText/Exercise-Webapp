@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Banknote, CircleDollarSign, Hourglass, Plus, UserCheck, Users, Wallet } from "lucide-react";
 import { requireSuperAdmin } from "@/lib/current-user";
 import { PageShell } from "@/components/shared/page-shell";
@@ -159,24 +160,24 @@ export default async function AdminReferralsPage() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Contractors</h2>
+        <h2 className="text-heading text-foreground">Contractors</h2>
         <DataList
           columns={columns}
           data={rows}
           keyExtractor={(c) => c.id}
           rowHref={(c) => `/admin/referrals/${c.id}`}
-          emptyMessage="No contractors yet. Add one to generate their referral link."
+          emptyState={<EmptyState size="compact" icon={Users} title="No contractors yet" description="Add one to generate their referral link." />}
         />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Recent commissions</h2>
+        <h2 className="text-heading text-foreground">Recent commissions</h2>
         <DataList
           columns={commissionColumns}
           data={recent}
           keyExtractor={(c) => c.id}
           density="compact"
-          emptyMessage="Commissions appear here once referred subscribers make their first payment."
+          emptyState={<EmptyState size="compact" icon={CircleDollarSign} title="No commissions yet" description="Commissions appear here once referred subscribers make their first payment." />}
         />
       </section>
     </PageShell>

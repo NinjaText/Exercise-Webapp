@@ -105,3 +105,19 @@ describe('super admin', () => {
     expect((await addExerciseMediaAction('ex_2', media)).success).toBe(true)
   })
 })
+
+describe('session org vs DB org', () => {
+  beforeEach(() => vi.mocked(isSuperAdmin).mockResolvedValue(false))
+
+  it('scopes by the DB org, never the Clerk session org', async () => {
+    const { auth } = await import('@clerk/nextjs/server')
+    // Session points at another org the user is a member of (e.g. a former client).
+    vi.mocked(auth).mockResolvedValueOnce({ userId: 'clerk_1', orgId: 'org_other' } as never)
+    vi.mocked(prisma.exercise.findUnique).mockResolvedValue(foreign as never)
+    expect(await updateExerciseAction('ex_2', { name: 'X' })).toEqual({
+      success: false,
+      error: "You can only edit your organization's exercises",
+    })
+    expect(exerciseService.updateExercise).not.toHaveBeenCalled()
+  })
+})

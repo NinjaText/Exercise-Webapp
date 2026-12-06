@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/utils/dates";
 import { CalendarSync } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -25,8 +25,8 @@ export interface MembershipRow {
 }
 
 function periodText(m: MembershipRow): string {
-  const end = m.currentPeriodEnd ? format(new Date(m.currentPeriodEnd), "MMM d, yyyy") : null;
-  if (m.status === "CANCELED") return m.canceledAt ? `Ended ${format(new Date(m.canceledAt), "MMM d, yyyy")}` : "Ended";
+  const end = m.currentPeriodEnd ? formatDate(m.currentPeriodEnd) : null;
+  if (m.status === "CANCELED") return m.canceledAt ? `Ended ${formatDate(m.canceledAt)}` : "Ended";
   if (m.status === "PAST_DUE") return "Your last payment failed. Update your card from Stripe's email to keep access.";
   if (m.status === "PAUSED") return "Paused: payments stopped, so your coach's program is on hold.";
   if (m.cancelAtPeriodEnd) return end ? `Access until ${end}` : "Ends at the end of this period";
@@ -37,7 +37,7 @@ function periodText(m: MembershipRow): string {
 function cancelCopy(m: MembershipRow): string {
   const immediate = m.cancellationPolicy === "IMMEDIATE" || m.status === "PAST_DUE" || m.status === "PAUSED";
   if (immediate) return "Your membership ends now and your coach's program is paused. This can't be undone.";
-  const end = m.currentPeriodEnd ? format(new Date(m.currentPeriodEnd), "MMM d, yyyy") : "the end of this billing period";
+  const end = m.currentPeriodEnd ? formatDate(m.currentPeriodEnd) : "the end of this billing period";
   return `You won't be charged again. You keep access until ${end}, and you can resume before then.`;
 }
 

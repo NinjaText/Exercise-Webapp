@@ -75,9 +75,9 @@ export default function GetStartedPage() {
                     <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">{o.title}</h2>
                     <p className="mt-2 text-sm leading-relaxed text-ink-soft">{o.description}</p>
                     <span className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-ink">
-                      {external && <CalendarDays className="h-4 w-4" aria-hidden />}
+                      {external && <CalendarDays className="size-4" aria-hidden />}
                       {o.cta}
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                     </span>
                     <span className="mt-1.5 text-xs text-ink-soft">{o.note}</span>
                   </div>

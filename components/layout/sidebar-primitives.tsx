@@ -17,7 +17,7 @@ export function sidebarAsideClass(mobileMode: boolean) {
   return cn(
     "shrink-0 flex-col bg-sidebar-gradient text-sidebar-foreground",
     // The drawer variant fills the Sheet; it needs an explicit full height or the column collapses.
-    mobileMode ? "flex h-full w-full" : "hidden w-64 border-r border-sidebar-border/60 lg:flex",
+    mobileMode ? "flex size-full" : "hidden w-64 border-r border-sidebar-border/60 lg:flex",
   );
 }
 
@@ -113,7 +113,7 @@ export function SidebarCountBadge({ count }: { count: number }) {
 /** Small uppercase tag for a nav row (e.g. "Admin"). */
 export function SidebarTag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full bg-sidebar-primary/20 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-sidebar-primary uppercase">
+    <span className="rounded-full bg-sidebar-primary/20 px-1.5 py-0.5 text-xs leading-none font-semibold tracking-wide text-sidebar-primary uppercase">
       {children}
     </span>
   );

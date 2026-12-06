@@ -5,6 +5,7 @@ import * as programService from "@/lib/services/program.service";
 import { markPastDueSessionsMissed } from "@/lib/services/session.service";
 import { getClientsForTrainer } from "@/lib/services/client.service";
 import { PageShell } from "@/components/shared/page-shell";
+import { getViewerToday } from "@/lib/utils/viewer-day.server";
 import { ProgramDetailView } from "@/components/programs/program-detail-view";
 
 interface Props {
@@ -85,6 +86,7 @@ export default async function ProgramDetailPage({
         showAssignDialog={assign === "true"}
         initialAssignClientId={clientId}
         initialWorkoutId={workoutId}
+        viewerToday={await getViewerToday()}
       />
     </PageShell>
   );

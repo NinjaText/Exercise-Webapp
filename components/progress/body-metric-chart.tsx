@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { format } from "date-fns";
+import { formatDate, formatShortDate } from "@/lib/utils/dates";
 
 interface MetricDataPoint {
   recordedAt: Date | string;
@@ -53,8 +53,8 @@ export function BodyMetricChart({ data, metricType }: BodyMetricChartProps) {
   }
 
   const chartData = data.map((point) => ({
-    date: format(new Date(point.recordedAt), "MMM d"),
-    displayDate: format(new Date(point.recordedAt), "MMM d, yyyy"),
+    date: formatShortDate(point.recordedAt),
+    displayDate: formatDate(point.recordedAt),
     value: point.value,
     unit: point.unit,
   }));
@@ -63,15 +63,15 @@ export function BodyMetricChart({ data, metricType }: BodyMetricChartProps) {
     <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+            tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
-            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+            tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             width={40}
@@ -80,10 +80,10 @@ export function BodyMetricChart({ data, metricType }: BodyMetricChartProps) {
           <Line
             type="monotone"
             dataKey="value"
-            stroke="#8b5a36"
+            stroke="var(--primary)"
             strokeWidth={2}
-            dot={{ r: 4, fill: "#8b5a36", strokeWidth: 2, stroke: "#ffffff" }}
-            activeDot={{ r: 6, fill: "#8b5a36" }}
+            dot={{ r: 4, fill: "var(--primary)", strokeWidth: 2, stroke: "var(--card)" }}
+            activeDot={{ r: 6, fill: "var(--primary)" }}
           />
         </LineChart>
       </ResponsiveContainer>

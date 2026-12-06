@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { stripe } from "@/lib/stripe";
+import { isStripeSubscriptionAlreadyCanceled } from "@/lib/billing/stripe-errors";
 
 export type DeletionBlockerCode =
   | "PACKAGES"
@@ -138,6 +140,28 @@ export async function findDeletionBlockers(
  * restrict violation on the user row, so calling it on a blocked user
  * destroys health data and then fails.
  */
+/**
+ * Stops a trainer's platform Stripe subscription before their data is
+ * destroyed. `deleteUserData` removes the `TrainerSubscription` row, which is
+ * the only place `stripeSubscriptionId` is stored, so every deletion path
+ * (admin delete, Clerk `user.deleted`) must run this first and abort on
+ * failure. A no-op for anyone without a trainer subscription.
+ */
+export async function cancelTrainerBillingForDeletion(userId: string): Promise<void> {
+  const subscription = await prisma.trainerSubscription.findUnique({
+    where: { trainerId: userId },
+    select: { stripeSubscriptionId: true },
+  });
+  if (!subscription?.stripeSubscriptionId) return;
+
+  try {
+    await stripe.subscriptions.cancel(subscription.stripeSubscriptionId);
+  } catch (error) {
+    if (isStripeSubscriptionAlreadyCanceled(error, subscription.stripeSubscriptionId, "[user-deletion]")) return;
+    throw error;
+  }
+}
+
 export async function deleteUserData(userId: string): Promise<void> {
   const v2SessionIds = (
     await prisma.workoutSessionV2.findMany({ where: { clientId: userId }, select: { id: true } })

@@ -10,14 +10,13 @@ vi.mock("@/actions/program-actions", () => ({
 }));
 
 import { GenerateProgramForm } from "../generate-program-form";
-import { NATIVE_SELECT_CLASS } from "@/lib/ui/native-select";
 
 const clients = [
   { id: "c1", firstName: "Ada", lastName: "Lovelace" },
 ] as unknown as Parameters<typeof GenerateProgramForm>[0]["clients"];
 
 describe("GenerateProgramForm", () => {
-  it("associates every native select and textarea with its label", () => {
+  it("associates every select and textarea with its label", () => {
     const html = renderToStaticMarkup(<GenerateProgramForm clients={clients} />);
     for (const id of [
       "generate-client",
@@ -33,8 +32,9 @@ describe("GenerateProgramForm", () => {
     }
   });
 
-  it("uses the shared native select class", () => {
+  it("uses the ui Select instead of native selects (UI standard 3)", () => {
     const html = renderToStaticMarkup(<GenerateProgramForm clients={clients} />);
-    expect(html).toContain(`class="${NATIVE_SELECT_CLASS}"`);
+    expect(html).not.toContain("<select");
+    expect(html).toContain('data-slot="select-trigger"');
   });
 });

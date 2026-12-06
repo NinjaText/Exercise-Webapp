@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/utils/formatting";
 import { getPusherClient } from "@/lib/pusher-client";
 import { inboxChannel, presenceChannel } from "@/lib/pusher-channels";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
 
 interface PresenceMember {
   id: string;
@@ -113,7 +113,6 @@ export function MessagesInboxClient({
       {threads.map((thread, i) => {
         const hasUnread = thread.unreadCount > 0;
         const fullName = getDisplayName(thread.otherUser);
-        const initials = getInitials(thread.otherUser);
         const isOnline = onlineUsers.has(thread.otherUser.id);
 
         return (
@@ -129,18 +128,17 @@ export function MessagesInboxClient({
             >
 
               <div className="relative shrink-0">
-                <Avatar className="size-10">
-                  <AvatarImage src={thread.otherUser.imageUrl || undefined} />
-                  <AvatarFallback
-                    className="bg-surface-muted text-caption font-medium text-foreground"
-                  >
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar
+                  size="md"
+                  imageUrl={thread.otherUser.imageUrl}
+                  firstName={thread.otherUser.firstName}
+                  lastName={thread.otherUser.lastName}
+                  email={thread.otherUser.email}
+                />
                 {hasUnread ? (
-                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card bg-primary" />
+                  <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-card bg-primary" />
                 ) : isOnline ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-success" />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success" />
                 ) : null}
               </div>
 
@@ -177,7 +175,7 @@ export function MessagesInboxClient({
               </div>
 
               {hasUnread && (
-                <Badge className="h-5 min-w-5 shrink-0 justify-center border-0 bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+                <Badge className="h-5 min-w-5 shrink-0 justify-center border-0 bg-primary px-1.5 text-caption font-bold text-primary-foreground">
                   {thread.unreadCount > 99 ? "99+" : thread.unreadCount}
                 </Badge>
               )}

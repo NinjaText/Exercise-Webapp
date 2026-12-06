@@ -58,8 +58,8 @@ export function ProfilePanel({ initial, email, isClient = false }: ProfilePanelP
 
   async function changePhoto(file: File | null) {
     if (!user) return;
-    if (file && !file.type.startsWith("image/")) return toast.error("Choose an image file (PNG, JPEG, GIF or WebP).");
-    if (file && file.size > MAX_PHOTO_BYTES) return toast.error("That image is larger than 10 MB.");
+    if (file && !file.type.startsWith("image/")) return toast.error("Choose an image file (PNG, JPEG, GIF or WebP)");
+    if (file && file.size > MAX_PHOTO_BYTES) return toast.error("Choose an image under 10 MB");
 
     setPhotoBusy(file ? "upload" : "remove");
     try {
@@ -69,7 +69,7 @@ export function ProfilePanel({ initial, email, isClient = false }: ProfilePanelP
       toast.success(file ? "Photo updated" : "Photo removed");
       router.refresh();
     } catch (error) {
-      toast.error(clerkErrorMessage(error, "We couldn't update your photo. Please try again."));
+      toast.error(clerkErrorMessage(error, "Couldn't update your photo. Try again"));
     } finally {
       setPhotoBusy(null);
       if (fileRef.current) fileRef.current.value = "";

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { setPlanArchivedAction } from "../actions";
+import { pluralize } from "@/lib/utils/formatting";
 
 export function ArchivePlanButton({
   planId,
@@ -24,6 +25,7 @@ export function ArchivePlanButton({
       const res = await setPlanArchivedAction(planId, !archived);
       if (res.ok) toast.success(archived ? "Plan restored" : "Plan archived");
       else toast.error(res.error);
+      setOpen(false);
     });
 
   if (archived) {
@@ -44,10 +46,13 @@ export function ArchivePlanButton({
         title={`Archive ${name}?`}
         description={
           inUseBy > 0
-            ? `It can no longer be assigned to new contractors. The ${inUseBy} contractor${inUseBy === 1 ? "" : "s"} already on it keep earning under these terms until you move them.`
+            ? `It can no longer be assigned to new contractors. The ${pluralize(inUseBy, "contractor")} already on it keep earning under these terms until you move them.`
             : "It can no longer be assigned to contractors. You can restore it later."
         }
         confirmLabel="Archive plan"
+        pendingLabel="Archiving…"
+        pending={pending}
+        variant="destructive"
         onConfirm={apply}
       />
     </>

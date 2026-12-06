@@ -112,13 +112,13 @@ export function AddBodyMetricDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Measurement</DialogTitle>
+          <DialogTitle>Add measurement</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           {/* Metric type */}
           <div className="space-y-1.5">
-            <Label>Metric Type</Label>
+            <Label>Metric type</Label>
             <Select value={metricType} onValueChange={(v) => handleMetricTypeChange(v ?? "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Select metric..." />

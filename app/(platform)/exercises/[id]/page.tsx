@@ -10,7 +10,7 @@ import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatBodyRegion, formatDifficulty } from "@/lib/utils/formatting";
+import { formatBodyRegion, formatDifficulty, formatExercisePhase } from "@/lib/utils/formatting";
 import { AlertTriangle, ArrowRight, Dumbbell, Edit, FileText, ListChecks, Target, Video } from "lucide-react";
 import { ExerciseVideoPlayer } from "@/components/exercises/exercise-video-player";
 import { DIFFICULTY_ROLE } from "@/lib/ui/status";
@@ -70,7 +70,7 @@ export default async function ExerciseDetailPage({ params }: Props) {
               <StatusBadge
                 key={phase}
                 status={phase}
-                label={phase.charAt(0) + phase.slice(1).toLowerCase()}
+                label={formatExercisePhase(phase)}
                 role="neutral"
                 dot={false}
               />
@@ -99,7 +99,7 @@ export default async function ExerciseDetailPage({ params }: Props) {
                 {exercise.media.filter((m) => m.mediaType !== "image").length > 0 && (
                   <div>
                     <h3 className="mb-3 text-caption font-medium uppercase tracking-wide">
-                      Additional Videos
+                      Additional videos
                     </h3>
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                       {exercise.media
@@ -130,21 +130,21 @@ export default async function ExerciseDetailPage({ params }: Props) {
 
           {exercise.cuesThumbnail && (
             <div className="rounded-xl border border-info-border bg-info-soft p-5">
-              <h3 className="mb-1 text-label text-info-foreground">Key Form Cues</h3>
+              <h3 className="mb-1 text-label text-info-foreground">Key form cues</h3>
               <p className="text-body text-info-foreground">{exercise.cuesThumbnail}</p>
             </div>
           )}
 
           {exercise.commonMistakes && (
             <div className="rounded-xl border border-warning-border bg-warning-soft p-5">
-              <h3 className="mb-1 text-label text-warning-foreground">Common Mistakes to Avoid</h3>
+              <h3 className="mb-1 text-label text-warning-foreground">Common mistakes to avoid</h3>
               <p className="text-body text-warning-foreground">{exercise.commonMistakes}</p>
             </div>
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           {exercise.musclesTargeted && exercise.musclesTargeted.length > 0 && (
-            <SectionCard title="Muscles Targeted" icon={Target}>
+            <SectionCard title="Muscles targeted" icon={Target}>
               <div className="flex flex-wrap gap-2">
                 {exercise.musclesTargeted.map((m: string) => (
                   <Badge key={m} variant="outline" className="text-xs capitalize">{m}</Badge>
@@ -154,7 +154,7 @@ export default async function ExerciseDetailPage({ params }: Props) {
           )}
 
           {(exercise.defaultSets || exercise.defaultReps || exercise.defaultHoldSeconds) && (
-            <SectionCard title="Default Prescription" icon={ListChecks}>
+            <SectionCard title="Default prescription" icon={ListChecks}>
               <p className="text-body tabular-nums text-foreground">
                 {exercise.defaultSets && `${exercise.defaultSets} sets`}
                 {exercise.defaultReps && ` × ${exercise.defaultReps} reps`}

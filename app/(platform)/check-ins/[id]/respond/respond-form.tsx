@@ -141,28 +141,37 @@ export function RespondForm({ assignment, questions }: Props) {
   // answers keyed by question id
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [missing, setMissing] = useState<Set<string>>(new Set());
 
   function setAnswer(questionId: string, value: unknown) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    setMissing((prev) => {
+      if (!prev.has(questionId)) return prev;
+      const next = new Set(prev);
+      next.delete(questionId);
+      return next;
+    });
   }
 
   function frequencyLabel(frequency: string): string {
     const map: Record<string, string> = {
-      WEEKLY: "Weekly Check-in",
-      BIWEEKLY: "Bi-weekly Check-in",
-      MONTHLY: "Monthly Check-in",
+      WEEKLY: "Weekly check-in",
+      BIWEEKLY: "Bi-weekly check-in",
+      MONTHLY: "Monthly check-in",
     };
     return map[frequency] ?? "Check-in";
   }
 
   function validateAnswers(): boolean {
-    for (const q of questions) {
-      if (!q.isRequired) continue;
+    const unanswered = questions.filter((q) => {
+      if (!q.isRequired) return false;
       const answer = answers[q.id];
-      if (answer === undefined || answer === null || answer === "") {
-        toast.error(`Please answer: "${q.questionText}"`);
-        return false;
-      }
+      return answer === undefined || answer === null || answer === "";
+    });
+    setMissing(new Set(unanswered.map((q) => q.id)));
+    if (unanswered.length > 0) {
+      document.getElementById(`question-${unanswered[0].id}`)?.focus();
+      return false;
     }
     return true;
   }
@@ -177,7 +186,7 @@ export function RespondForm({ assignment, questions }: Props) {
         answers
       );
       if (result.success) {
-        toast.success("Check-in submitted successfully!");
+        toast.success("Check-in submitted");
         router.push("/check-ins");
       } else {
         toast.error(result.error);
@@ -192,13 +201,12 @@ export function RespondForm({ assignment, questions }: Props) {
       <PageHeader
         title={assignment.templateName}
         description="Answer each question as honestly as you can."
-        back={{ label: "Back to check-ins", href: "/check-ins" }}
         breadcrumb={[{ label: "Check-ins", href: "/check-ins" }, { label: assignment.templateName }]}
         meta={
           <StatusBadge
             status={assignment.frequency}
             label={frequencyLabel(assignment.frequency)}
-            role="info"
+            role="neutral"
             dot={false}
           />
         }
@@ -207,7 +215,13 @@ export function RespondForm({ assignment, questions }: Props) {
       {/* Questions */}
       <div className="flex flex-col gap-4">
         {questions.map((q, idx) => (
-          <Card key={q.id}>
+          <Card
+            key={q.id}
+            id={`question-${q.id}`}
+            tabIndex={-1}
+            aria-describedby={missing.has(q.id) ? `question-${q.id}-error` : undefined}
+            className={cn("outline-none", missing.has(q.id) && "ring-danger-border")}
+          >
             <CardHeader>
               <CardTitle className="flex items-start gap-2 text-heading">
                 <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-muted text-caption font-semibold tabular-nums text-foreground ring-1 ring-border">
@@ -267,6 +281,12 @@ export function RespondForm({ assignment, questions }: Props) {
                   onChange={(v) => setAnswer(q.id, v)}
                 />
               )}
+
+              {missing.has(q.id) && (
+                <p id={`question-${q.id}-error`} role="alert" className="mt-2 text-caption text-danger-foreground">
+                  Answer this question
+                </p>
+              )}
             </CardContent>
           </Card>
         ))}
@@ -279,7 +299,7 @@ export function RespondForm({ assignment, questions }: Props) {
         </Button>
         <Button onClick={handleSubmit} disabled={submitting} className="h-11 sm:h-9">
           <Send />
-          {submitting ? "Submitting..." : "Submit Check-in"}
+          {submitting ? "Submitting..." : "Submit check-in"}
         </Button>
       </div>
     </PageShell>

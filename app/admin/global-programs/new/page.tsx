@@ -5,6 +5,8 @@ import { GlobalProgramEditorWrapper } from "../global-program-editor-wrapper";
 import { PageShell } from "@/components/shared/page-shell";
 import { BreadcrumbRegistrar } from "@/components/layout/breadcrumb-context";
 
+export const metadata = { title: "New global program" };
+
 export default async function NewGlobalProgramPage() {
   await requireSuperAdmin();
   const [exercises, clinics] = await Promise.all([
@@ -17,8 +19,8 @@ export default async function NewGlobalProgramPage() {
       <BreadcrumbRegistrar
         crumbs={[
           { label: "Admin", href: "/admin" },
-          { label: "Global Programs", href: "/admin/global-programs" },
-          { label: "New Program" },
+          { label: "Global programs", href: "/admin/global-programs" },
+          { label: "New program" },
         ]}
       />
       <GlobalProgramEditorWrapper

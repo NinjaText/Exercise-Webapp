@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { format, startOfDay } from "date-fns";
+import { startOfDay } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/utils/workout-format";
 import { isVideoWorkout } from "@/lib/utils/follow-along";
 import { ClientSessionCalendar } from "./client-session-calendar";
+import { formatShortDate, formatWeekdayDate } from "@/lib/utils/dates";
 
 export interface ClientCalendarSessionItem {
   id: string;
@@ -88,7 +89,7 @@ export function ClientCalendarView({ sessions }: { sessions: ClientCalendarSessi
                     label={exactMatch ? "Selected day" : "Next available"}
                   />
                   <p className="mt-2 text-label text-muted-foreground">
-                    {format(toLocalCalendarDate(selectedSession.scheduledDate), "EEEE, MMM d")}
+                    {formatWeekdayDate(toLocalCalendarDate(selectedSession.scheduledDate))}
                   </p>
                   <h3 className="text-title text-foreground">
                     {formatDayLabel(selectedSession.workout)}
@@ -111,7 +112,7 @@ export function ClientCalendarView({ sessions }: { sessions: ClientCalendarSessi
                 ) : (
                   <Button size="lg" variant="outline" className="h-11 shrink-0 sm:h-10" asChild>
                     <Link href={`/sessions/${selectedSession.id}`}>
-                      View Workout
+                      View workout
                       <ChevronRight className="ml-2 size-4" />
                     </Link>
                   </Button>
@@ -121,7 +122,7 @@ export function ClientCalendarView({ sessions }: { sessions: ClientCalendarSessi
               <EmptyState
                 size="compact"
                 icon={CalendarX}
-                title={`No Workouts After ${format(selectedDate, "MMM d")}`}
+                title={`No workouts after ${formatShortDate(selectedDate)}`}
                 description={quote}
               />
             )}

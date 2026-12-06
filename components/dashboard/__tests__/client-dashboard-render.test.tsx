@@ -3,7 +3,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/actions/coaching-actions", () => ({ requestCoachingAction: vi.fn(), withdrawCoachingRequestAction: vi.fn() }));
 vi.mock("@/actions/journal-actions", () => ({ saveTodaysReflectionEntryAction: vi.fn() }));
 import { renderToStaticMarkup } from "react-dom/server";
-import { addDays } from "date-fns";
 import { ClientDashboard } from "../client-dashboard";
 
 /**
@@ -20,10 +19,16 @@ import { ClientDashboard } from "../client-dashboard";
 type DashboardProps = React.ComponentProps<typeof ClientDashboard>;
 type Session = DashboardProps["upcomingSessions"][number];
 
+// Scheduled dates are UTC-midnight calendar days (lib/utils/calendar-date.ts),
+// and the viewer's day is passed in explicitly — a fixture built from the
+// local `new Date()` broke whenever the local and UTC dates differed.
+const TODAY = new Date(Date.UTC(2026, 8, 15));
+const utcDay = (offsetDays: number) => new Date(Date.UTC(2026, 8, 15 + offsetDays));
+
 function makeSession(overrides: Partial<Session> = {}): Session {
   return {
     id: "session-1",
-    scheduledDate: new Date(),
+    scheduledDate: TODAY,
     status: "SCHEDULED",
     workout: {
       name: "Upper Body Strength",
@@ -38,6 +43,7 @@ function makeSession(overrides: Partial<Session> = {}): Session {
 
 const baseProps: DashboardProps = {
   firstName: "Jamie",
+  viewerToday: TODAY,
   upcomingSessions: [],
   calendarSessions: [],
   currentStreak: 3,
@@ -88,7 +94,7 @@ describe("ClientDashboard static render", () => {
     const html = renderToStaticMarkup(
       <ClientDashboard
         {...baseProps}
-        upcomingSessions={[makeSession({ id: "future-1", scheduledDate: addDays(new Date(), 3) })]}
+        upcomingSessions={[makeSession({ id: "future-1", scheduledDate: utcDay(3) })]}
       />
     );
 
@@ -96,6 +102,39 @@ describe("ClientDashboard static render", () => {
     expect(html).toContain("Preview");
     expect(html).toContain('aria-label="Up next"');
     expect((html.match(/data-slot="section-card"/g) ?? []).length).toBe(3);
+  });
+
+  it("offers yesterday's still-open session as a catch-up with a Start action", () => {
+    const html = renderToStaticMarkup(
+      <ClientDashboard {...baseProps} upcomingSessions={[makeSession({ id: "late-1", scheduledDate: utcDay(-1) })]} />
+    );
+
+    expect(html).toContain("Catch up · Mon, Sep 14");
+    expect(html).toContain("Start workout");
+    expect(html).toContain('href="/sessions/late-1"');
+  });
+
+  it("prefers today's session over a still-open catch-up", () => {
+    const html = renderToStaticMarkup(
+      <ClientDashboard
+        {...baseProps}
+        upcomingSessions={[makeSession({ id: "late-1", scheduledDate: utcDay(-1) }), makeSession({ id: "today-1" })]}
+      />
+    );
+
+    expect(html).toContain('href="/sessions/today-1"');
+    expect(html).not.toContain("Catch up");
+  });
+
+  it("never offers Start on a day with no exercises", () => {
+    const empty = makeSession({
+      id: "empty-1",
+      workout: { name: "Rest", dayIndex: 0, weekIndex: 0, estimatedMinutes: null, blocks: [] },
+    });
+    const html = renderToStaticMarkup(<ClientDashboard {...baseProps} upcomingSessions={[empty]} />);
+
+    expect(html).not.toContain("Start workout");
+    expect(html).toContain("Nothing scheduled right now");
   });
 
   it("puts the stat cards above the 'Up next' card", () => {

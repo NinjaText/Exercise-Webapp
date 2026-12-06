@@ -26,7 +26,7 @@ export function ClientProgressTrigger({ clientId, clientName }: { clientId: stri
   return (
     <>
       <Button variant="outline" onClick={() => handleOpenChange(true)}>
-        <TrendingUp className="h-4 w-4" />
+        <TrendingUp className="size-4" />
         Progress
       </Button>
       <ClientProgressOverviewDialog

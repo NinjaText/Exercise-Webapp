@@ -1,46 +1,58 @@
 import { prisma } from "@/lib/prisma";
+import { localDayInZone } from "@/lib/utils/local-day";
 
 /**
- * How long after a session's scheduled date/time we wait before considering it
- * "missed". `WorkoutSessionV2.scheduledDate` carries a real time component (the
- * reminders cron in `app/api/reminders/route.ts` formats both the date and the
- * time from it), so this grace period is measured from that exact instant.
+ * How long after a session's scheduled date we wait before marking it
+ * "missed". `WorkoutSessionV2.scheduledDate` is a UTC-midnight-anchored
+ * calendar day (see lib/utils/calendar-date.ts) — "Dec 4" is
+ * `2026-12-04T00:00Z` — not a real instant, and no timezone is stored per user.
  *
- * 24 hours is chosen deliberately:
- *  - It mirrors the 24h window convention already used by the reminders route,
- *    keeping the two scheduled jobs consistent.
- *  - It gives a client the remainder of the scheduled day (and then some) to
- *    complete a session before it is marked missed, which is forgiving of
- *    late-in-the-day workouts.
- *  - Being a fixed offset from the stored (UTC) instant, it avoids the
- *    timezone ambiguity of an "end of the scheduled day" rule.
+ * 48 hours is "the scheduled day has ended everywhere, plus margin": the last
+ * place on Earth (UTC-12) finishes Dec 4 at Dec 5 12:00Z, i.e. 36h after the
+ * stored value. The previous 24h cutoff fired at 00:00 UTC on the scheduled
+ * day itself — 4 pm in California — so US clients saw today's workout as
+ * Missed before their day was over. Until that grace runs out, a past-day
+ * session is still open and shows as a "Catch up" (lib/utils/session-picker.ts).
  */
-export const MISSED_SESSION_GRACE_HOURS = 24;
+export const MISSED_SESSION_GRACE_HOURS = 48;
+
+/**
+ * How long an IN_PROGRESS session may sit untouched after `startedAt` (a real
+ * instant, unlike scheduledDate) before the sweep treats it as abandoned.
+ */
+export const STALE_IN_PROGRESS_HOURS = 24;
+
+/**
+ * An archived program's not-yet-started sessions are off the schedule:
+ * archiving deletes them (program.service.ts deleteProgram), and this keeps
+ * any left over from before that fix off calendars and out of the sweep.
+ */
+const NOT_OPEN_ON_ARCHIVED_PROGRAM = {
+  OR: [
+    { status: { not: "SCHEDULED" } },
+    { workout: { program: { status: { not: "ARCHIVED" as const } } } },
+  ],
+};
 
 export type ScheduleVariance = "ON_TIME" | "EARLY" | "DELAYED";
 
 /**
- * Compares the UTC calendar day of `completedAt` to `scheduledDate`.
- * `scheduledDate` is stored UTC-midnight-anchored; this comparison runs
- * server-side (not feeding a browser-local-time UI library like
- * lib/utils/calendar-date.ts's helpers do), so a direct UTC year/month/day
- * comparison is correct here. This carries the same small timezone
- * imprecision MISSED_SESSION_GRACE_HOURS above already accepts.
+ * Compares the calendar day `completedAt` fell on — on the client's wall clock
+ * when `timeZone` is known (the `mia_tz` cookie, see
+ * lib/utils/viewer-day.server.ts), else UTC — to the UTC-midnight-anchored
+ * `scheduledDate`. A US client finishing at 8 pm is on time, not DELAYED.
  */
 export function computeScheduleVariance(
   scheduledDate: Date,
-  completedAt: Date
+  completedAt: Date,
+  timeZone?: string | null
 ): ScheduleVariance {
   const scheduledDay = Date.UTC(
     scheduledDate.getUTCFullYear(),
     scheduledDate.getUTCMonth(),
     scheduledDate.getUTCDate()
   );
-  const completedDay = Date.UTC(
-    completedAt.getUTCFullYear(),
-    completedAt.getUTCMonth(),
-    completedAt.getUTCDate()
-  );
+  const completedDay = localDayInZone(completedAt, timeZone).getTime();
 
   if (completedDay === scheduledDay) return "ON_TIME";
   return completedDay < scheduledDay ? "EARLY" : "DELAYED";
@@ -179,6 +191,7 @@ export async function getClientCalendarSessions(
     where: {
       clientId,
       scheduledDate: { gte: window.from, lte: window.to },
+      ...NOT_OPEN_ON_ARCHIVED_PROGRAM,
     },
     select: {
       id: true,
@@ -343,6 +356,7 @@ export async function getSessionsForTrainer(
         program: { trainerId },
       },
       ...(options?.clientId && { clientId: options.clientId }),
+      ...NOT_OPEN_ON_ARCHIVED_PROGRAM,
       ...(options?.from || options?.to
         ? {
             scheduledDate: {
@@ -376,11 +390,12 @@ export type MissedSweepScope = {
 /**
  * Marks every overdue session as `"MISSED"`:
  *
- * - still-`SCHEDULED` sessions whose scheduled date/time is more than
- *   {@link MISSED_SESSION_GRACE_HOURS} in the past (any program type — a
- *   Resource never has a pre-generated SCHEDULED row);
+ * - still-`SCHEDULED` sessions whose scheduled calendar day is more than
+ *   {@link MISSED_SESSION_GRACE_HOURS} in the past, i.e. over in every
+ *   timezone (any program type — a Resource never has a pre-generated
+ *   SCHEDULED row; archived programs are skipped);
  * - stale `IN_PROGRESS` sessions of *scheduled* programs, i.e. started more
- *   than the grace period ago and never finished. Their logs are kept and a
+ *   than {@link STALE_IN_PROGRESS_HOURS} ago and never finished. Their logs are kept and a
  *   MISSED session is still startable, so the client can pick it back up —
  *   the fresh `startedAt` then also keeps "minutes exercised" honest.
  *   On-Demand runs are left alone: they have no schedule to miss.
@@ -405,6 +420,9 @@ export async function markPastDueSessionsMissed(
   const cutoff = new Date(
     now.getTime() - MISSED_SESSION_GRACE_HOURS * 60 * 60 * 1000
   );
+  const staleStartCutoff = new Date(
+    now.getTime() - STALE_IN_PROGRESS_HOURS * 60 * 60 * 1000
+  );
 
   const overdue = await prisma.workoutSessionV2.findMany({
     where: {
@@ -412,10 +430,11 @@ export async function markPastDueSessionsMissed(
       ...(scope.trainerId && { workout: { program: { trainerId: scope.trainerId } } }),
       scheduledDate: { lt: cutoff },
       OR: [
-        { status: "SCHEDULED" },
+        // An archived program's leftover rows aren't on anyone's schedule.
+        { status: "SCHEDULED", workout: { program: { status: { not: "ARCHIVED" } } } },
         {
           status: "IN_PROGRESS",
-          OR: [{ startedAt: null }, { startedAt: { lt: cutoff } }],
+          OR: [{ startedAt: null }, { startedAt: { lt: staleStartCutoff } }],
           // Legacy programs have no schedulingType (null or unset) and are Scheduled.
           workout: {
             program: {

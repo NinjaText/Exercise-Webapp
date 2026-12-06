@@ -4,6 +4,12 @@ import { Users } from "lucide-react";
 import { StatCard } from "../stat-card";
 
 describe("StatCard", () => {
+  it("uses the single brand tint for non-attention roles and puts the icon before the label", () => {
+    const html = renderToStaticMarkup(<StatCard label="Clients" value={3} icon={Users} role="info" />);
+    expect(html).toContain("bg-brand-soft");
+    expect(html).not.toContain("bg-info-soft");
+    expect(html.indexOf("<svg")).toBeLessThan(html.indexOf(">Clients<"));
+  });
   it("renders a link when href is set", () => {
     const html = renderToStaticMarkup(<StatCard label="Clients" value={3} icon={Users} href="/clients" />);
     expect(html).toContain('href="/clients"');

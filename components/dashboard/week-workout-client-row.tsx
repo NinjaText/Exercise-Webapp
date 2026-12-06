@@ -1,22 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { format } from "date-fns";
 import { Flame } from "lucide-react";
 import { formatDaysAgoLong } from "@/lib/utils/formatting";
-import { getDisplayName, getInitials } from "@/lib/utils/display-name";
+import { getDisplayName } from "@/lib/utils/display-name";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ROLE_CLASSES } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 import type { ClientMetrics } from "@/lib/services/dashboard-insights.service";
+import { formatWeekdayDate } from "@/lib/utils/dates";
 
 /** One Mon–Sun cell of the week strip. */
 export type DayDotStatus = "completed" | "missed" | "scheduled" | "none";
 
 const dayDotStyles: Record<DayDotStatus, string> = {
   completed: cn(ROLE_CLASSES.success.dot, "border-success"),
-  missed: cn(ROLE_CLASSES.warning.dot, "border-warning"),
-  scheduled: "bg-info-soft border-info",
+  missed: cn(ROLE_CLASSES.danger.dot, "border-danger"),
+  scheduled: cn(ROLE_CLASSES.brand.soft, "border-brand"),
   none: "bg-muted border-transparent",
 };
 
@@ -54,7 +55,6 @@ export interface WeekWorkoutClientRowData {
 
 export function WeekWorkoutClientRow({ row }: { row: WeekWorkoutClientRowData }) {
   const { client, programName, otherProgramCount = 0, days, nextSessionDate, displayStatus, metrics } = row;
-  const initials = getInitials(client);
   const displayName = getDisplayName(client);
 
   return (
@@ -67,9 +67,12 @@ export function WeekWorkoutClientRow({ row }: { row: WeekWorkoutClientRowData })
           href={`/clients/${client.id}`}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-medium text-muted-foreground ring-1 ring-border">
-            {initials}
-          </span>
+          <UserAvatar
+            firstName={client.firstName}
+            lastName={client.lastName}
+            email={client.email}
+            className="size-9"
+          />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-label text-foreground hover:underline">
               {displayName}
@@ -92,13 +95,13 @@ export function WeekWorkoutClientRow({ row }: { row: WeekWorkoutClientRowData })
           {days.map((day, i) => (
             <span
               key={day.date.toISOString()}
-              title={`${format(day.date, "EEE d MMM")} — ${dayDotLabels[day.status]}`}
+              title={`${formatWeekdayDate(day.date)} — ${dayDotLabels[day.status]}`}
               className="flex w-4 flex-col items-center gap-1"
             >
-              <span className="text-[10px] font-medium leading-none text-muted-foreground">
+              <span className="text-caption font-medium leading-none text-muted-foreground">
                 {DAY_INITIALS[i]}
               </span>
-              <span className={`h-2.5 w-2.5 rounded-full border ${dayDotStyles[day.status]}`} />
+              <span className={`size-2.5 rounded-full border ${dayDotStyles[day.status]}`} />
             </span>
           ))}
         </div>
@@ -107,7 +110,7 @@ export function WeekWorkoutClientRow({ row }: { row: WeekWorkoutClientRowData })
           <div className="flex items-center gap-2">
             {nextSessionDate && (
               <span className="hidden text-caption tabular-nums @xl:inline">
-                Next: {format(nextSessionDate, "EEE, MMM d")}
+                Next: {formatWeekdayDate(nextSessionDate)}
               </span>
             )}
             {displayStatus && (
@@ -116,7 +119,7 @@ export function WeekWorkoutClientRow({ row }: { row: WeekWorkoutClientRowData })
           </div>
           {metrics && metrics.streak > 1 && (
             <span className="flex items-center gap-0.5 text-caption font-medium text-warning-foreground">
-              <Flame className="h-3 w-3" />
+              <Flame className="size-3" />
               {metrics.streak} streak
             </span>
           )}

@@ -32,7 +32,7 @@ export function AdminInvitationsDialog({ clerkOrgId, trainerName }: Props) {
     if (result.success) {
       setInvitations(result.data);
     } else {
-      toast.error(result.error ?? "Failed to load invitations");
+      toast.error(result.error ?? "Couldn't load invitations");
     }
     setLoading(false);
   }, [clerkOrgId]);
@@ -45,7 +45,7 @@ export function AdminInvitationsDialog({ clerkOrgId, trainerName }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="ghost" size="sm" className="gap-1.5" />}>
-        <Mail className="h-3.5 w-3.5" />
+        <Mail className="size-3.5" />
         {/* Icon-only on phones, where the row actions share a card corner. */}
         <span className="max-sm:sr-only">Invitations</span>
       </DialogTrigger>
@@ -59,7 +59,7 @@ export function AdminInvitationsDialog({ clerkOrgId, trainerName }: Props) {
         <div className="mt-2">
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
             </div>
           ) : (
             <InvitationsTable

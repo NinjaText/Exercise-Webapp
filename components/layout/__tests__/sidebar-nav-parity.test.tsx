@@ -22,8 +22,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
 }));
 
-vi.mock("@clerk/nextjs", () => ({
-  UserButton: () => null,
+// The account menu needs Clerk + router context; the shell tests don't.
+vi.mock("@/components/layout/user-menu", () => ({
+  UserMenu: () => null,
 }));
 
 describe("Sidebar / nav-items parity", () => {

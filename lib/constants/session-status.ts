@@ -1,43 +1,37 @@
 /**
- * One source of truth for how a WorkoutSessionV2 status is rendered.
+ * How a WorkoutSessionV2 status is rendered as Tailwind classes.
  *
- * Lives in lib/constants (not the service layer) so client components can
- * import it without pulling Prisma into the browser bundle — the same reasoning
- * as lib/constants/insights.ts.
- *
- * Both the client's month calendar (client-session-calendar.tsx) and the
- * dashboard week strip (week-strip.tsx) read from here, so a status can never
- * be blue in one widget and grey in the other.
+ * Every colour here derives from lib/ui/status.ts (the single source for
+ * status roles), so a status can never be blue in one widget and grey in
+ * another. For inline-style colours (calendars) use `sessionStatusStyle` /
+ * `SESSION_STATUS_STYLE` from lib/ui/status instead.
  */
-
-/** Dot / swatch background for a status. */
-export const SESSION_STATUS_DOT: Record<string, string> = {
-  COMPLETED: "bg-emerald-500",
-  IN_PROGRESS: "bg-amber-500",
-  SCHEDULED: "bg-blue-500",
-  MISSED: "bg-slate-400",
-  SKIPPED: "bg-slate-400",
-};
-
-/** Badge (background + text) classes for a status. */
-export const SESSION_STATUS_BADGE: Record<string, string> = {
-  COMPLETED: "bg-emerald-100 text-emerald-700",
-  IN_PROGRESS: "bg-amber-100 text-amber-700",
-  SCHEDULED: "bg-blue-100 text-blue-700",
-  MISSED: "bg-slate-100 text-slate-700",
-  SKIPPED: "bg-slate-100 text-slate-700",
-};
-
-/** Human-facing label for a status. */
-export const SESSION_STATUS_LABEL: Record<string, string> = {
-  COMPLETED: "Completed",
-  IN_PROGRESS: "In Progress",
-  SCHEDULED: "Scheduled",
-  MISSED: "Missed",
-  SKIPPED: "Skipped",
-};
+import {
+  ROLE_CLASSES,
+  SESSION_STATUSES,
+  statusLabel,
+  statusRole,
+} from "@/lib/ui/status";
 
 const DEFAULT_STATUS = "SCHEDULED";
+
+function build(fn: (status: string) => string): Record<string, string> {
+  return Object.fromEntries(SESSION_STATUSES.map((s) => [s, fn(s)]));
+}
+
+/** Dot / swatch background for a status. */
+export const SESSION_STATUS_DOT: Record<string, string> = build(
+  (s) => ROLE_CLASSES[statusRole(s)].dot
+);
+
+/** Badge (background + text) classes for a status. */
+export const SESSION_STATUS_BADGE: Record<string, string> = build((s) => {
+  const c = ROLE_CLASSES[statusRole(s)];
+  return `${c.soft} ${c.text}`;
+});
+
+/** Human-facing label for a status ("In progress"). */
+export const SESSION_STATUS_LABEL: Record<string, string> = build(statusLabel);
 
 export function getSessionStatusDot(status: string): string {
   return SESSION_STATUS_DOT[status] ?? SESSION_STATUS_DOT[DEFAULT_STATUS];
@@ -53,8 +47,7 @@ export function getSessionStatusLabel(status: string): string {
 
 /**
  * The statuses worth explaining in a legend, in reading order. SKIPPED is
- * deliberately absent — it shares MISSED's styling and would read as a
- * duplicate swatch.
+ * left out — it is a rare manual state and keeps the legend short.
  */
 export const SESSION_STATUS_LEGEND: { status: string; label: string; dot: string }[] = [
   "SCHEDULED",

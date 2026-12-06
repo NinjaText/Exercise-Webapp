@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ExerciseVideoPlayer } from "@/components/exercises/exercise-video-player";
 import {
@@ -38,7 +39,7 @@ import {
   SET_FIELD_STATIC,
 } from "./workout-tokens";
 import { ROLE_CLASSES } from "@/lib/ui/status";
-import { formatBodyRegion } from "@/lib/utils/formatting";
+import { formatBlockType, formatBodyRegion, pluralize } from "@/lib/utils/formatting";
 import { isSkippedSetLog } from "@/lib/utils/exercise-log-status";
 import { VoiceMemoRecorder } from "@/components/voice-memo/VoiceMemoRecorder";
 import { getWorkoutVoiceMemos } from "@/actions/voice-memo-actions";
@@ -193,7 +194,7 @@ export function WorkoutChecklistTracker({
     Record<string, { actualReps?: number; actualWeight?: number; actualDuration?: number; actualDistance?: number; actualRPE?: number }>
   >({});
 
-  // Keys of sets where the user clicked "Skip Exercise" — value is the typed "Other" reason
+  // Keys of sets where the user clicked "Skip exercise" — value is the typed "Other" reason
   const [pendingSkips, setPendingSkips] = useState<Record<string, string>>({});
   // Selected preset reason (from SKIP_REASONS) per pending skip
   const [skipReasonChoice, setSkipReasonChoice] = useState<Record<string, string>>({});
@@ -497,7 +498,7 @@ export function WorkoutChecklistTracker({
     setIsCompleting(true);
     const result = await completeSessionV2Action(session.id, rpe, notes || undefined);
     if (result.success) {
-      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed! Great work!");
+      toast.success(result.alreadyCompleted ? "This workout was already completed" : "Workout completed — great work");
       router.push("/dashboard");
     } else {
       toast.error(result.error ?? "Failed to complete session");
@@ -544,7 +545,7 @@ export function WorkoutChecklistTracker({
         const isBlockExpanded = expandedBlocks.has(block.id);
         const blockDone = block.exercises.filter((ex) => statusOf(ex, block) === "complete").length;
         const blockTotal = block.exercises.length;
-        const blockName = block.name || block.type;
+        const blockName = block.name || formatBlockType(block.type);
         const isCircuit = isCircuitBlock(block.type);
 
         return (
@@ -581,9 +582,9 @@ export function WorkoutChecklistTracker({
                   <Badge className={`${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text} border-0`}>Done</Badge>
                 )}
                 {isBlockExpanded ? (
-                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                  <ChevronUp className="size-4 text-muted-foreground" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  <ChevronDown className="size-4 text-muted-foreground" />
                 )}
               </div>
             </button>
@@ -658,24 +659,24 @@ export function WorkoutChecklistTracker({
                           )}
                         >
                           {isToggling ? (
-                            <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                            <Loader2 className="size-3 animate-spin text-muted-foreground" />
                           ) : isFullyDone ? (
-                            <Check className="h-3 w-3 text-white" />
+                            <Check className="size-3 text-white" />
                           ) : isSkippedEx ? (
-                            <X className="h-3 w-3 text-warning-foreground" />
+                            <X className="size-3 text-warning-foreground" />
                           ) : isPartial ? (
-                            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                            <span className="size-1.5 rounded-full bg-white" />
                           ) : null}
                         </button>
 
                         {/* Thumbnail — lets clients recognize the exercise without opening it */}
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        <div className="size-10 shrink-0 overflow-hidden rounded-lg bg-muted">
                           {thumbnailUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={thumbnailUrl} alt="" className="h-full w-full object-cover" />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center">
-                              <Dumbbell className="h-4 w-4 text-muted-foreground/50" />
+                              <Dumbbell className="size-4 text-muted-foreground/50" />
                             </div>
                           )}
                         </div>
@@ -690,7 +691,7 @@ export function WorkoutChecklistTracker({
                             <span className="truncate">{ex.exercise.name}</span>
                             {isRunType && (
                               <span className={`shrink-0 rounded-full ${WORKOUT_STATE.current.soft} ${WORKOUT_STATE.current.text} border ${WORKOUT_STATE.current.border} px-1.5 py-0 text-caption font-medium`}>
-                                {activityType === "INTERVAL_RUN" ? "Interval Run" : "Run"}
+                                {activityType === "INTERVAL_RUN" ? "Interval run" : "Run"}
                               </span>
                             )}
                           </p>
@@ -710,7 +711,7 @@ export function WorkoutChecklistTracker({
 
                         <ChevronRight
                           className={cn(
-                            "h-4 w-4 text-muted-foreground shrink-0 transition-transform",
+                            "size-4 text-muted-foreground shrink-0 transition-transform",
                             isExOpen && "rotate-90"
                           )}
                         />
@@ -724,15 +725,13 @@ export function WorkoutChecklistTracker({
                             <p className="text-body text-muted-foreground">
                               {isRunType
                                 ? [
-                                    `${ex.sets.length} ${ex.sets.length === 1 ? "segment" : "segments"}`,
+                                    pluralize(ex.sets.length, "segment"),
                                     prescriptionSummary(ex.sets[0]) || null,
                                   ]
                                     .filter(Boolean)
                                     .join(" · ")
                                 : [
-                                    `${isCircuit ? block.rounds : ex.sets.length} ${
-                                      (isCircuit ? block.rounds : ex.sets.length) === 1 ? "set" : "sets"
-                                    }`,
+                                    pluralize(isCircuit ? block.rounds : ex.sets.length, "set"),
                                     ex.sets[0]?.targetReps ? `${ex.sets[0].targetReps} reps` : null,
                                     ex.sets[0]?.targetDuration ? `${ex.sets[0].targetDuration}${ex.sets[0].targetDurationUnit === "MIN" ? "min" : "s"} hold` : null,
                                     ex.sets[0]?.restAfter ? `${ex.sets[0].restAfter}s rest` : null,
@@ -767,7 +766,7 @@ export function WorkoutChecklistTracker({
                                 }
                               >
                                 <PlayCircle className="size-4" aria-hidden />
-                                Watch Video
+                                Watch video
                               </button>
                             )
                           )}
@@ -788,7 +787,7 @@ export function WorkoutChecklistTracker({
                                 className="flex min-h-11 w-full items-center justify-between rounded-sm text-label text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 Instructions
-                                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expandedInstructions.has(ex.id) ? "rotate-180" : ""}`} />
+                                <ChevronDown className={`size-3.5 transition-transform ${expandedInstructions.has(ex.id) ? "rotate-180" : ""}`} />
                               </button>
                               {expandedInstructions.has(ex.id) && (
                                 <ul className="list-disc space-y-1 pb-3 pl-4 text-body text-muted-foreground">
@@ -847,7 +846,7 @@ export function WorkoutChecklistTracker({
                                 )}
                                 {isFullyDone && (
                                   <span className={`flex items-center gap-0.5 text-caption font-medium ${WORKOUT_STATE.completed.text}`}>
-                                    <Check className="h-3 w-3" /> All done
+                                    <Check className="size-3" /> All done
                                   </span>
                                 )}
                               </div>
@@ -902,11 +901,11 @@ export function WorkoutChecklistTracker({
                                     >
                                       <div
                                         className={cn(
-                                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full",
+                                          "flex size-5 shrink-0 items-center justify-center rounded-full",
                                           skipped ? WORKOUT_STATE.partial.dot : WORKOUT_STATE.completed.dot
                                         )}
                                       >
-                                        {skipped ? <X className="h-3 w-3 text-white" /> : <Check className="h-3 w-3 text-white" />}
+                                        {skipped ? <X className="size-3 text-white" /> : <Check className="size-3 text-white" />}
                                       </div>
                                       <span className="text-body text-foreground">
                                         {label ?? `Set ${i + 1}`}
@@ -950,14 +949,16 @@ export function WorkoutChecklistTracker({
                                       </span>
                                       {/* Remove button for last unlogged extra set */}
                                       {isLastExtra && (
-                                        <button
+                                        <Button
                                           type="button"
+                                          variant="ghost"
+                                          size="icon"
                                           aria-label="Remove extra set"
-                                          className="-my-2 -mr-2 ml-auto flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+                                          className="-my-2 -mr-2 ml-auto size-11 text-muted-foreground hover:text-destructive sm:size-9"
                                           onClick={() => removeExtraSet(ex.id, i)}
                                         >
                                           <X className="size-4" />
-                                        </button>
+                                        </Button>
                                       )}
                                     </div>
 
@@ -1077,9 +1078,9 @@ export function WorkoutChecklistTracker({
                                             disabled={isLogging}
                                           >
                                             {isLogging ? (
-                                              <Loader2 className="h-3 w-3 animate-spin" />
+                                              <Loader2 className="size-3 animate-spin" />
                                             ) : (
-                                              <Check className="h-3 w-3" />
+                                              <Check className="size-3" />
                                             )}
                                             Done
                                           </Button>
@@ -1092,8 +1093,8 @@ export function WorkoutChecklistTracker({
                                             }
                                             disabled={isLogging || inputKey(ex.id, i) in pendingSkips}
                                           >
-                                            <AlertCircle className="h-3 w-3" />
-                                            Skip Exercise
+                                            <AlertCircle className="size-3" />
+                                            Skip exercise
                                           </Button>
                                         </div>
                                     </div>
@@ -1106,25 +1107,24 @@ export function WorkoutChecklistTracker({
                                           <p className="text-label text-warning-foreground">
                                             Why?
                                           </p>
-                                          <div className="space-y-0.5">
+                                          <RadioGroup
+                                            value={choice ?? null}
+                                            onValueChange={(v) =>
+                                              setSkipReasonChoice((prev) => ({ ...prev, [skipKey]: v as string }))
+                                            }
+                                            aria-label="Reason for skipping"
+                                            className="gap-0.5"
+                                          >
                                             {SKIP_REASONS.map((reason) => (
                                               <label
                                                 key={reason}
                                                 className="flex min-h-11 cursor-pointer items-center gap-2.5 text-body text-warning-foreground sm:min-h-10"
                                               >
-                                                <input
-                                                  type="radio"
-                                                  name={`skip-reason-${skipKey}`}
-                                                  checked={choice === reason}
-                                                  onChange={() =>
-                                                    setSkipReasonChoice((prev) => ({ ...prev, [skipKey]: reason }))
-                                                  }
-                                                  className="size-4 accent-warning"
-                                                />
+                                                <RadioGroupItem value={reason} />
                                                 {reason}
                                               </label>
                                             ))}
-                                          </div>
+                                          </RadioGroup>
                                           {choice === "Other" && (
                                             <Textarea
                                               className="min-h-16 resize-none bg-surface"
@@ -1190,7 +1190,7 @@ export function WorkoutChecklistTracker({
                               onClick={() => addExtraSet(ex.id)}
                             >
                               <Plus className="size-4" />
-                              Add Set
+                              Add set
                             </Button>
                           </div>
 
@@ -1227,8 +1227,8 @@ export function WorkoutChecklistTracker({
           className="h-12 w-full sm:h-10"
           onClick={() => setShowEndDialog(true)}
         >
-          <Trophy className="mr-2 h-4 w-4" />
-          Finish Workout
+          <Trophy className="mr-2 size-4" />
+          Finish workout
         </Button>
       </div>
 
@@ -1236,12 +1236,12 @@ export function WorkoutChecklistTracker({
       <Dialog open={showEndDialog} onOpenChange={setShowEndDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl ${WORKOUT_STATE.completed.soft} ${WORKOUT_STATE.completed.text}`}>
-              <Trophy className="h-8 w-8" />
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Trophy className="size-8" />
             </div>
-            <DialogTitle className="text-center text-xl">Great work!</DialogTitle>
-            <p className="text-center text-sm text-muted-foreground">
-              You completed {doneCount} of {totalCount} {totalCount === 1 ? "exercise" : "exercises"}
+            <DialogTitle className="text-center text-title">Great work!</DialogTitle>
+            <p className="text-center text-body text-muted-foreground">
+              You completed {doneCount} of {pluralize(totalCount, "exercise")}
               {skippedCount > 0 && ` (${skippedCount} skipped)`}.
             </p>
           </DialogHeader>
@@ -1252,7 +1252,7 @@ export function WorkoutChecklistTracker({
                 <span className="font-normal text-muted-foreground">RPE {rpe}/10</span>
               </Label>
               <div className="mt-3 flex items-center gap-3">
-                <span className="text-xs text-muted-foreground">Easy</span>
+                <span className="text-caption">Easy</span>
                 <input
                   id="checklist-rpe"
                   type="range"
@@ -1262,7 +1262,7 @@ export function WorkoutChecklistTracker({
                   onChange={(e) => setRpe(Number(e.target.value))}
                   className="flex-1 accent-primary"
                 />
-                <span className="text-xs text-muted-foreground">Max</span>
+                <span className="text-caption">Max</span>
               </div>
               <div className="mt-2 flex gap-1">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -1277,7 +1277,7 @@ export function WorkoutChecklistTracker({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="checklist-notes" className="font-semibold">
-                Session Notes{" "}
+                Session notes{" "}
                 <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
               <Textarea
@@ -1291,7 +1291,7 @@ export function WorkoutChecklistTracker({
             </div>
             {!clientMemo ? (
               <div className="space-y-1.5">
-                <p className="text-sm font-semibold">
+                <p className="text-label">
                   Leave a voice note{" "}
                   <span className="font-normal text-muted-foreground">(optional)</span>
                 </p>
@@ -1302,7 +1302,7 @@ export function WorkoutChecklistTracker({
                 />
               </div>
             ) : (
-              <p className={`text-sm font-semibold ${WORKOUT_STATE.completed.text}`}>Voice note sent ✓</p>
+              <p className={`text-label ${WORKOUT_STATE.completed.text}`}>Voice note sent ✓</p>
             )}
           </div>
           <DialogFooter className="gap-2">
@@ -1315,11 +1315,11 @@ export function WorkoutChecklistTracker({
               disabled={isCompleting}
             >
               {isCompleting ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
               ) : (
-                <Check className="mr-2 h-4 w-4" />
+                <Check className="mr-2 size-4" />
               )}
-              Complete Session
+              Complete session
             </Button>
           </DialogFooter>
         </DialogContent>

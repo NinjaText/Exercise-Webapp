@@ -31,11 +31,11 @@ interface ExerciseCardProps {
 }
 
 const phaseConfig: Record<string, { label: string }> = {
-  WARMUP: { label: "Warmup" },
+  WARMUP: { label: "Warm-up" },
   ACTIVATION: { label: "Activation" },
   STRENGTHENING: { label: "Strengthening" },
   MOBILITY: { label: "Mobility" },
-  COOLDOWN: { label: "Cooldown" },
+  COOLDOWN: { label: "Cool-down" },
 };
 
 export function ExerciseCard({
@@ -71,8 +71,8 @@ export function ExerciseCard({
         <ExerciseImage src={null} alt={name} videoUrl={videoUrl} label={name.split(" ").slice(0, 3).join(" ")} />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           <div className="flex items-center gap-1.5 rounded-full bg-white/90 px-4 py-1.5 text-sm font-semibold text-foreground shadow-lg backdrop-blur-sm">
-            <ArrowRight className="h-3.5 w-3.5" />
-            View Exercise
+            <ArrowRight className="size-3.5" />
+            View exercise
           </div>
         </div>
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-2.5">
@@ -81,7 +81,7 @@ export function ExerciseCard({
               {phases.map((phase) => (
                 <span
                   key={phase.label}
-                  className="rounded-full bg-foreground/75 px-2 py-0.5 text-[10px] font-semibold text-background backdrop-blur-sm"
+                  className="rounded-full bg-foreground/75 px-2 py-0.5 text-caption font-semibold text-background backdrop-blur-sm"
                 >
                   {phase.label}
                 </span>
@@ -90,12 +90,12 @@ export function ExerciseCard({
           )}
           <div className="ml-auto flex items-center gap-1.5">
             {hasRealVideoUrl(videoUrl) && (
-              <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                <PlayCircle className="h-3 w-3" />Video
+              <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-caption font-semibold text-white backdrop-blur-sm">
+                <PlayCircle className="size-3" />Video
               </span>
             )}
             {isActive === false && (
-              <span className="rounded-full bg-foreground/70 px-2 py-0.5 text-[10px] font-medium text-white">Inactive</span>
+              <span className="rounded-full bg-foreground/70 px-2 py-0.5 text-caption font-medium text-white">Inactive</span>
             )}
           </div>
         </div>
@@ -118,7 +118,7 @@ export function ExerciseCard({
               favorite ? "text-warning" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <Bookmark className={cn("h-4 w-4", favorite && "fill-current")} />
+            <Bookmark className={cn("size-4", favorite && "fill-current")} />
           </button>
           {difficultyLevel && (
             <StatusBadge
@@ -141,12 +141,12 @@ export function ExerciseCard({
         {equipmentRequired.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1">
             {equipmentRequired.slice(0, 3).map((eq) => (
-              <Badge key={eq} variant="outline" className="h-5 px-1.5 text-[10px] font-medium text-muted-foreground">
+              <Badge key={eq} variant="outline" className="h-5 px-1.5 text-caption font-medium text-muted-foreground">
                 {eq}
               </Badge>
             ))}
             {equipmentRequired.length > 3 && (
-              <Badge variant="outline" className="h-5 px-1.5 text-[10px] text-muted-foreground">
+              <Badge variant="outline" className="h-5 px-1.5 text-caption text-muted-foreground">
                 +{equipmentRequired.length - 3}
               </Badge>
             )}
@@ -162,7 +162,7 @@ export function ExerciseCard({
               asChild
             >
               <Link href={`/exercises/${id}/edit`}>
-                <Edit className="h-3 w-3" />Edit
+                <Edit className="size-3" />Edit
               </Link>
             </Button>
           </div>

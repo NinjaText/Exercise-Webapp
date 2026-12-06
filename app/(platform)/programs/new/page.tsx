@@ -18,7 +18,7 @@ export default async function NewProgramPage({
     auth(),
     getOrganizationProfile().catch(() => null),
   ]);
-  const organizationOrgId = sessionOrgId ?? user.clerkOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
   const [exercises, usage, collections] = await Promise.all([
     // UNIVERSAL plus this org's own library — never another org's exercises.
     getExercises({ visibleToOrganizationId: organizationOrgId ?? null }),
@@ -29,7 +29,7 @@ export default async function NewProgramPage({
 
   return (
     <PageShell>
-      <BreadcrumbRegistrar crumbs={[{ label: "Programs", href: "/programs" }, { label: "Create Program" }]} />
+      <BreadcrumbRegistrar crumbs={[{ label: "Programs", href: "/programs" }, { label: "Create program" }]} />
       <ProgramEditor
         title="New program"
         backHref="/programs"
