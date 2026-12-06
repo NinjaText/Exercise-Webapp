@@ -272,8 +272,32 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
 
   return (
     <div className="flex w-full flex-col gap-6">
+      {/* The mode choice leads so clients can start without scrolling past a
+          long exercise list. */}
+      <section aria-labelledby="workout-mode-heading" className="flex flex-col gap-3">
+        <h2 id="workout-mode-heading" className="text-heading text-foreground">
+          {isReturning ? "Pick up where you left off" : "Choose how to train"}
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ModeOption
+            onClick={() => enterMode("checklist")}
+            icon={ClipboardList}
+            title="Quick checklist"
+            description="Check off exercises as you go. Great for gym sessions."
+            actionLabel={isReturning ? "Resume" : "Start"}
+          />
+          <ModeOption
+            onClick={() => enterMode("session")}
+            icon={Zap}
+            title="Guided workout"
+            description="Guided step-by-step with timers and set logging."
+            actionLabel={isReturning ? "Resume" : "Start"}
+          />
+        </div>
+      </section>
+
       {/* The page header already names the workout; this summary answers
-          "what am I in for" before the client picks how to train. */}
+          "what am I in for" below the start options. */}
       <Card>
         <CardContent className="flex flex-col gap-3 px-4 sm:px-5">
           {isReturning && (
@@ -307,28 +331,6 @@ export function WorkoutModeWrapper({ session, initialMode }: Props) {
           )}
         </CardContent>
       </Card>
-
-      <section aria-labelledby="workout-mode-heading" className="flex flex-col gap-3">
-        <h2 id="workout-mode-heading" className="text-heading text-foreground">
-          {isReturning ? "Pick up where you left off" : "Choose how to train"}
-        </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ModeOption
-            onClick={() => enterMode("checklist")}
-            icon={ClipboardList}
-            title="Quick checklist"
-            description="Check off exercises as you go. Great for gym sessions."
-            actionLabel={isReturning ? "Resume" : "Start"}
-          />
-          <ModeOption
-            onClick={() => enterMode("session")}
-            icon={Zap}
-            title="Guided workout"
-            description="Guided step-by-step with timers and set logging."
-            actionLabel={isReturning ? "Resume" : "Start"}
-          />
-        </div>
-      </section>
 
       <ConfirmDialog
         open={showEarlyStartConfirm}
