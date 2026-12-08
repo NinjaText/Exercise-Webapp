@@ -51,7 +51,7 @@ export function StatusBadge({
         <span
           data-slot="status-dot"
           aria-hidden
-          className={cn("size-1.5 rounded-full", classes.dot)}
+          className={cn("size-1.5 shrink-0 rounded-full", classes.dot)}
         />
       )}
       {label ?? statusLabel(status)}

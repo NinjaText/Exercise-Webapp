@@ -70,6 +70,7 @@ import {
   Download,
   Info,
   Repeat,
+  ArrowUpDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -2091,9 +2092,18 @@ export function ProgramListClient({
               ))}
             </div>
             <Select value={librarySort} onValueChange={(v) => setLibrarySort((v as LibrarySort) ?? "recent")}>
-              <SelectTrigger className="h-10 min-w-0 grow basis-[calc(50%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto sm:w-56 sm:flex-none">
+              <SelectTrigger className="h-10 min-w-0 grow basis-[calc(62%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto sm:w-56 sm:flex-none">
                 <SelectValue>
-                  {(value: string | null) => `Sort: ${LIBRARY_SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently updated"}`}
+                  {(value: string | null) => (
+                    // Phones drop the "Sort:" prefix so the option itself fits.
+                    <>
+                      <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground sm:hidden" aria-hidden />
+                      <span className="truncate">
+                        <span className="max-sm:sr-only">Sort: </span>
+                        {LIBRARY_SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently updated"}
+                      </span>
+                    </>
+                  )}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -2105,7 +2115,7 @@ export function ProgramListClient({
             <Button
               variant="outline"
               aria-pressed={filtersOpen}
-              className="h-10 grow basis-[calc(50%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto"
+              className="h-10 grow basis-[calc(38%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto"
               onClick={() => setFiltersOpen((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" />
@@ -2309,7 +2319,16 @@ export function ProgramListClient({
             <Select value={assignedSort} onValueChange={(v) => setAssignedSort((v as AssignedSort) ?? "updated_desc")}>
               <SelectTrigger className="h-10 min-w-0 grow basis-[calc(50%-0.25rem)] sm:h-9 sm:grow-0 sm:basis-auto sm:w-52 sm:flex-none">
                 <SelectValue>
-                  {(value: string | null) => `Sort: ${SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently updated"}`}
+                  {(value: string | null) => (
+                    // Phones drop the "Sort:" prefix so the option itself fits.
+                    <>
+                      <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground sm:hidden" aria-hidden />
+                      <span className="truncate">
+                        <span className="max-sm:sr-only">Sort: </span>
+                        {SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Recently updated"}
+                      </span>
+                    </>
+                  )}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>

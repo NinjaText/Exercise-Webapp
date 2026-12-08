@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/page-header";
@@ -17,6 +18,17 @@ export function SettingsHeader({ role, hiddenHrefs = [] }: { role: Role; hiddenH
   const tabs = getSettingsTabs(role, hiddenHrefs);
   const activeHref = findActiveHref(pathname, tabs.map((t) => t.href));
   const active = tabs.find((t) => t.href === activeHref);
+  const navRef = useRef<HTMLElement>(null);
+
+  // On phones the tab row scrolls sideways; bring the active tab into view so
+  // deep links (e.g. /settings/branding) don't land with it off-screen.
+  useEffect(() => {
+    const nav = navRef.current;
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !link) return;
+    const offset = link.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollLeft = offset - (nav.clientWidth - link.offsetWidth) / 2;
+  }, [activeHref]);
 
   return (
     <PageHeader
@@ -26,9 +38,12 @@ export function SettingsHeader({ role, hiddenHrefs = [] }: { role: Role; hiddenH
           ? "Manage your account, organization and subscription."
           : "Manage your account and notifications."
       }
-      breadcrumb={[{ label: "Settings", href: "/settings" }, ...(active ? [{ label: active.label }] : [])]}
+      // No href on "Settings": the tabs are the navigation here, and a linked
+      // parent would turn into a redundant "‹ Settings" back link on phones.
+      breadcrumb={[{ label: "Settings" }, ...(active ? [{ label: active.label }] : [])]}
       tabs={
         <nav
+          ref={navRef}
           aria-label="Settings sections"
           // Scrolls sideways on phones instead of wrapping; the scrollbar is
           // hidden because the clipped last tab already signals there's more.

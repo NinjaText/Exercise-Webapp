@@ -46,7 +46,7 @@ export default async function AdminAnalyticsPage() {
         description="Growth and activity trends over the last 6 months."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label="New users (6 mo)" value={totalNewUsers.toLocaleString()} icon={Users} role="info" />
         <StatCard label="Programs created (6 mo)" value={totalNewPrograms.toLocaleString()} icon={Library} role="success" />
         <StatCard label="Sessions completed (6 mo)" value={totalNewSessions.toLocaleString()} icon={Activity} role="brand" />

@@ -32,7 +32,7 @@ export function ExerciseContextSelector({ value, onChange, compact, className }:
     <div
       role="group"
       aria-label="Exercise context"
-      className={cn("grid grid-cols-2", compact ? "gap-2" : "gap-3", className)}
+      className={cn("grid", compact ? "grid-cols-2 gap-2" : "grid-cols-1 gap-3 sm:grid-cols-2", className)}
     >
       {EXERCISE_CONTEXT_OPTIONS.map(({ value: option, label, hint }) => {
         const selected = value.includes(option);

@@ -1098,12 +1098,12 @@ export function ExercisePickerDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 flex-1 text-xs sm:h-8"
+                  className="h-10 w-full text-xs sm:h-8 sm:w-auto sm:flex-1"
                   onClick={() => (createNames?.length ? handleClose() : setView("list"))}
                 >
                   Cancel
                 </Button>
-                <Button type="button" className="h-10 flex-1 text-xs sm:h-8" disabled={isPending || readyCount === 0} onClick={handleSubmitCurrentTab}>
+                <Button type="button" className="h-10 w-full text-xs sm:h-8 sm:w-auto sm:flex-1" disabled={isPending || readyCount === 0} onClick={handleSubmitCurrentTab}>
                   {isPending
                     ? "Creating..."
                     : readyCount > 0 ? `Create ${pluralize(readyCount, "exercise")} and add to program` : "Create exercises and add to program"}
@@ -1135,10 +1135,10 @@ export function ExercisePickerDialog({
                 onPreview={setVideoPreview}
               />
               <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-background px-4 py-3 sm:flex-row">
-                <Button type="button" variant="outline" className="h-10 flex-1 text-xs sm:h-8" onClick={handleClose}>Cancel</Button>
+                <Button type="button" variant="outline" className="h-10 w-full text-xs sm:h-8 sm:w-auto sm:flex-1" onClick={handleClose}>Cancel</Button>
                 <Button
                   type="button"
-                  className="h-10 flex-1 text-xs sm:h-8"
+                  className="h-10 w-full text-xs sm:h-8 sm:w-auto sm:flex-1"
                   disabled={selectedExerciseIds.size === 0}
                   onClick={handleAddSelected}
                 >

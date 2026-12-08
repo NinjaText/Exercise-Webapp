@@ -647,39 +647,39 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           type="button"
           onClick={() => setMode("youtube")}
           className={[
-            "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors",
+            "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm font-medium transition-colors sm:px-4",
             mode === "youtube"
               ? "bg-background shadow-sm text-foreground"
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <Youtube className="size-4" />
+          <Youtube className="size-4 max-sm:hidden" />
           YouTube URLs
         </button>
         <button
           type="button"
           onClick={() => setMode("playlist")}
           className={[
-            "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors",
+            "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm font-medium transition-colors sm:px-4",
             mode === "playlist"
               ? "bg-background shadow-sm text-foreground"
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <ListVideo className="size-4" />
+          <ListVideo className="size-4 max-sm:hidden" />
           From playlist
         </button>
         <button
           type="button"
           onClick={() => setMode("search")}
           className={[
-            "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors",
+            "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm font-medium transition-colors sm:px-4",
             mode === "search"
               ? "bg-background shadow-sm text-foreground"
               : "text-muted-foreground hover:text-foreground",
           ].join(" ")}
         >
-          <Search className="size-4" />
+          <Search className="size-4 max-sm:hidden" />
           Search
         </button>
       </div>

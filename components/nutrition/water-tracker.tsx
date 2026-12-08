@@ -143,13 +143,14 @@ export function WaterTracker({ clientId, date, consumedMl, targetMl, readOnly = 
           ) : (
             <Button
               type="button"
-              variant="ghost"
-              size="icon-xs"
+              variant="outline"
+              size="xs"
               onClick={() => setShowCustom(true)}
               aria-label="Add custom water amount"
-              className="text-muted-foreground max-sm:size-10"
+              className="font-semibold text-muted-foreground max-sm:h-10 max-sm:px-3.5"
             >
               <Plus className="size-3" />
+              Custom
             </Button>
           )}
         </div>

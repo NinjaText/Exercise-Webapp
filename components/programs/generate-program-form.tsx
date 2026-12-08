@@ -744,7 +744,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                           disabled={index === 0}
                           onClick={() => moveCircuit(circuit.id, "up")}
                           aria-label={`Move circuit ${index + 1} up`}
-                          className="flex size-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4"
+                          className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4 sm:rounded-sm"
                         >
                           <ChevronUp className="size-3" />
                         </button>
@@ -753,7 +753,7 @@ export function GenerateProgramForm({ clients, initialClientId, onGenerateExerci
                           disabled={index === circuits.length - 1}
                           onClick={() => moveCircuit(circuit.id, "down")}
                           aria-label={`Move circuit ${index + 1} down`}
-                          className="flex size-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4"
+                          className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-20 sm:size-4 sm:rounded-sm"
                         >
                           <ChevronDown className="size-3" />
                         </button>
