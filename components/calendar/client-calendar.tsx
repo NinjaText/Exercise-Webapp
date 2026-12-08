@@ -452,8 +452,9 @@ function PhoneAgenda({
                           <span className="block truncate text-body font-medium text-foreground">
                             {event.workoutName}
                           </span>
-                          <span className="flex items-center gap-1 text-caption">
-                            {status.label} ·
+                          <span className="flex items-center gap-1.5 text-caption">
+                            {status.label}
+                            <span aria-hidden>·</span>
                             <EventMeta event={event} iconClassName="size-3" />
                           </span>
                         </span>

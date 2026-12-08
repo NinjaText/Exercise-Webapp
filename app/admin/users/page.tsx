@@ -201,6 +201,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       {view === "all" && (
         <>
           <PageToolbar
+            // Phones: the filter form fills the row, so the archived link sits under it.
+            className="max-sm:flex-col max-sm:items-stretch"
             end={
               <a
                 href={usersHref({ view: "all", search, role, org: orgId, sort, archived: archivedOnly ? undefined : "1" })}

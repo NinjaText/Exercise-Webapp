@@ -53,7 +53,7 @@ const TABS = [
 
 export function ReferralsTabs({ active }: { active: (typeof TABS)[number]["key"] }) {
   return (
-    <div className="flex gap-5 overflow-x-auto">
+    <div className="-mx-4 flex gap-5 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0">
       {TABS.map((t) => (
         <Link
           key={t.key}

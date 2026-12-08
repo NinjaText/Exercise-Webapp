@@ -428,7 +428,7 @@ function ManualMealForm({
         </div>
       </div>
 
-      <DialogFooter>
+      <DialogFooter className="mt-6">
         <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>

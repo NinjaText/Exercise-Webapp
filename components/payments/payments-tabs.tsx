@@ -188,7 +188,7 @@ export async function PayoutsTab({ stripeAccountId }: { stripeAccountId: string 
   const { available, pending, payouts } = result.data;
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label="Available balance" value={sumLabel(available)} icon={Landmark} role="success" description="Ready to pay out to your bank" />
         <StatCard label="Pending balance" value={sumLabel(pending)} icon={Landmark} description="Still settling with Stripe" />
       </div>

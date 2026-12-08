@@ -323,7 +323,7 @@ export function AiGenerateProgramDialog({
                         disabled={index === 0}
                         onClick={() => moveCircuit(circuit.id, "up")}
                         aria-label={`Move circuit ${index + 1} up`}
-                        className="flex size-4 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-20"
+                        className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-20 sm:size-4 sm:rounded-sm"
                       >
                         <ChevronUp className="size-3" />
                       </button>
@@ -332,7 +332,7 @@ export function AiGenerateProgramDialog({
                         disabled={index === circuits.length - 1}
                         onClick={() => moveCircuit(circuit.id, "down")}
                         aria-label={`Move circuit ${index + 1} down`}
-                        className="flex size-4 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-20"
+                        className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-20 sm:size-4 sm:rounded-sm"
                       >
                         <ChevronDown className="size-3" />
                       </button>

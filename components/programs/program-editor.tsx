@@ -456,7 +456,7 @@ export function ProgramEditor({ program, exercises, onSave, redirectTo, organiza
                 </Link>
               </Button>
             )}
-            <div className="min-w-40 flex-1 sm:min-w-0">
+            <div className={cn("flex-1 sm:min-w-0", isAssignedCopyOfTemplate ? "min-w-40" : "min-w-0")}>
               <div className="flex min-w-0 items-center gap-2">
                 <h1 className="truncate text-title text-foreground">{programName || heading}</h1>
                 {isDirty && (

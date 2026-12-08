@@ -42,14 +42,19 @@ export function UserMenu({
         aria-label="Account menu"
         className="shrink-0 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <UserAvatar
-          imageUrl={user?.imageUrl}
-          hasImage={user?.hasImage}
-          firstName={user?.firstName}
-          lastName={user?.lastName}
-          email={user?.primaryEmailAddress?.emailAddress}
-          size="sm"
-        />
+        {/* Neutral placeholder until Clerk loads, instead of a "?" initial. */}
+        {user ? (
+          <UserAvatar
+            imageUrl={user.imageUrl}
+            hasImage={user.hasImage}
+            firstName={user.firstName}
+            lastName={user.lastName}
+            email={user.primaryEmailAddress?.emailAddress}
+            size="sm"
+          />
+        ) : (
+          <span aria-hidden className="block size-8 rounded-full bg-muted" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} side={side} className="min-w-56">
         {/* Base UI requires a GroupLabel to sit inside a Group (error #31 otherwise). */}

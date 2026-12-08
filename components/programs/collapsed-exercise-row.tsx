@@ -69,11 +69,12 @@ export function CollapsedExerciseRow({
         onClick={onSelect}
         className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1 sm:min-h-7 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="truncate text-sm font-medium">{name}</span>
+        {/* Phones wrap to two lines instead of truncating after a few characters. */}
+        <span className="line-clamp-2 text-sm font-medium sm:truncate">{name}</span>
         {hasVideo && (
           <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-primary">
-            <Play className="size-3" />
-            Video
+            <Play className="size-3" aria-hidden />
+            <span className="max-sm:sr-only">Video</span>
           </span>
         )}
         {sets.length > 0 && (

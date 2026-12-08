@@ -194,7 +194,7 @@ export function WorkoutChecklistTracker({
     Record<string, { actualReps?: number; actualWeight?: number; actualDuration?: number; actualDistance?: number; actualRPE?: number }>
   >({});
 
-  // Keys of sets where the user clicked "Skip exercise" — value is the typed "Other" reason
+  // Keys of sets where the user clicked "Skip set" — value is the typed "Other" reason
   const [pendingSkips, setPendingSkips] = useState<Record<string, string>>({});
   // Selected preset reason (from SKIP_REASONS) per pending skip
   const [skipReasonChoice, setSkipReasonChoice] = useState<Record<string, string>>({});
@@ -1094,7 +1094,8 @@ export function WorkoutChecklistTracker({
                                             disabled={isLogging || inputKey(ex.id, i) in pendingSkips}
                                           >
                                             <AlertCircle className="size-3" />
-                                            Skip exercise
+                                            {/* Per-set: skipping every set is what resolves the exercise as skipped. */}
+                                            Skip set
                                           </Button>
                                         </div>
                                     </div>

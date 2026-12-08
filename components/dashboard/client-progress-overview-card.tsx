@@ -82,7 +82,7 @@ export function ClientProgressOverviewCard({ breakdown }: { breakdown: ClientPro
 
   return (
     <SectionCard
-      title="Client progress overview"
+      title="Client progress"
       icon={TrendingUp}
       action={
         total > 0 ? (

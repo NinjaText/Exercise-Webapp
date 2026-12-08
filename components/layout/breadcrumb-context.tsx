@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type Crumb = { label: string; href?: string };
@@ -45,41 +45,60 @@ export function BreadcrumbRegistrar({ crumbs }: { crumbs: Crumb[] }) {
 
 export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?: string }) {
   if (crumbs.length === 0) return null;
+  // Phones swap the trail for a single "‹ Parent" back link (the page's own
+  // h1 already names the current page), so neither crumb gets cut to "Dash…".
+  const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
+  const phoneBack = parent?.href ? parent : undefined;
   return (
-    <nav aria-label="Breadcrumb" className={cn("flex min-w-0 items-center gap-1.5 text-sm", className)}>
-      {crumbs.map((crumb, i) => {
-        const last = i === crumbs.length - 1;
-        // Phones keep only the parent and the current page; the parent gives
-        // up width first so the current page title stays readable.
-        const phoneHidden = i < crumbs.length - 2 && "max-sm:hidden";
-        const phoneParent = !last && "max-sm:max-w-[40%] max-sm:shrink-0";
-        return (
-          <React.Fragment key={`${crumb.label}-${i}`}>
-            {i > 0 && (
-              <ChevronRight
-                data-slot="crumb-separator"
-                aria-hidden
-                className={cn("size-3.5 shrink-0 text-muted-foreground/50", i <= crumbs.length - 2 && "max-sm:hidden")}
-              />
-            )}
-            {last || !crumb.href ? (
-              <span
-                aria-current={last ? "page" : undefined}
-                className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground", phoneHidden, phoneParent)}
-              >
-                {crumb.label}
-              </span>
-            ) : (
-              <Link
-                href={crumb.href}
-                className={cn("truncate text-muted-foreground transition-colors hover:text-foreground", phoneHidden, phoneParent)}
-              >
-                {crumb.label}
-              </Link>
-            )}
-          </React.Fragment>
-        );
-      })}
-    </nav>
+    <>
+      {phoneBack && (
+        <Link
+          href={phoneBack.href!}
+          data-slot="crumb-back"
+          className="-ml-1 flex min-h-10 min-w-0 items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground sm:hidden"
+        >
+          <ChevronLeft aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{phoneBack.label}</span>
+        </Link>
+      )}
+      <nav
+        aria-label="Breadcrumb"
+        className={cn("flex min-w-0 items-center gap-1.5 text-sm", phoneBack && "max-sm:hidden", className)}
+      >
+        {crumbs.map((crumb, i) => {
+          const last = i === crumbs.length - 1;
+          // Without a linkable parent, phones keep only the parent and the
+          // current page; the parent gives up width first.
+          const phoneHidden = i < crumbs.length - 2 && "max-sm:hidden";
+          const phoneParent = !last && "max-sm:max-w-[40%] max-sm:shrink-0";
+          return (
+            <React.Fragment key={`${crumb.label}-${i}`}>
+              {i > 0 && (
+                <ChevronRight
+                  data-slot="crumb-separator"
+                  aria-hidden
+                  className={cn("size-3.5 shrink-0 text-muted-foreground/50", i <= crumbs.length - 2 && "max-sm:hidden")}
+                />
+              )}
+              {last || !crumb.href ? (
+                <span
+                  aria-current={last ? "page" : undefined}
+                  className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground", phoneHidden, phoneParent)}
+                >
+                  {crumb.label}
+                </span>
+              ) : (
+                <Link
+                  href={crumb.href}
+                  className={cn("truncate text-muted-foreground transition-colors hover:text-foreground", phoneHidden, phoneParent)}
+                >
+                  {crumb.label}
+                </Link>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </nav>
+    </>
   );
 }

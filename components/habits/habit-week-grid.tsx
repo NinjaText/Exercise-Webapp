@@ -56,7 +56,7 @@ export function HabitWeekGrid({ logs, today: todayProp }: HabitWeekGridProps) {
   );
 
   return (
-    <div className="flex items-center gap-1" aria-label="This week's habit completion">
+    <div className="flex items-center gap-1.5" aria-label="This week's habit completion">
       {DAY_LABELS.map((label, index) => {
         const dayDate = new Date(monday.getTime() + index * 24 * 60 * 60 * 1000);
         const isFuture   = dayDate.getTime() > today.getTime();
@@ -64,11 +64,11 @@ export function HabitWeekGrid({ logs, today: todayProp }: HabitWeekGridProps) {
         const isToday    = dayDate.getTime() === today.getTime();
 
         return (
-          <div key={index} className="flex flex-col items-center gap-0.5">
+          <div key={index} className="flex w-3.5 flex-col items-center gap-1">
             {/* Dot */}
             <div
               className={cn(
-                "size-2 rounded-full transition-colors",
+                "size-2.5 rounded-full transition-colors",
                 isDone
                   ? "bg-success"
                   : isFuture

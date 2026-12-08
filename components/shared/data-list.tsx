@@ -91,7 +91,7 @@ export function DataList<T>({
   // pinned top-right above the stretched row link.
   const cardRow = "max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3.5";
   const cardCell =
-    "max-sm:flex max-sm:h-auto max-sm:min-w-0 max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:p-0 max-sm:text-left max-sm:whitespace-normal max-sm:before:text-caption max-sm:before:font-medium max-sm:before:content-[attr(data-label)]";
+    "max-sm:flex max-sm:h-auto max-sm:min-w-0 max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:p-0 max-sm:text-left max-sm:whitespace-normal max-sm:before:text-caption max-sm:before:font-medium max-sm:before:content-[attr(data-label)] max-sm:[&_[data-slot=status-badge]]:h-auto max-sm:[&_[data-slot=status-badge]]:max-w-full max-sm:[&_[data-slot=status-badge]]:py-1 max-sm:[&_[data-slot=status-badge]]:leading-snug max-sm:[&_[data-slot=status-badge]]:whitespace-normal";
   const cardTitle = "max-sm:col-span-2 max-sm:pr-10 max-sm:before:hidden";
   const cardAction = "max-sm:absolute max-sm:top-2.5 max-sm:right-2.5 max-sm:z-10 max-sm:before:hidden";
   // A column the table already hides on narrow screens stays out of the card.
