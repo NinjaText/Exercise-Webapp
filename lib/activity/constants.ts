@@ -3,6 +3,12 @@
 /** Minimum gap between two writes of User.lastActiveAt for the same user. */
 export const LAST_ACTIVE_THROTTLE_MS = 5 * 60 * 1000;
 
+/**
+ * Activity after a gap at least this long counts as a new visit and is logged
+ * as APP_OPENED in the audit log.
+ */
+export const NEW_VISIT_GAP_MS = 30 * 60 * 1000;
+
 /** How often an open, visible tab pings /api/activity/heartbeat. */
 export const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
 

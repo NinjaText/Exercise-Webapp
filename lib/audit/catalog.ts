@@ -32,6 +32,9 @@ interface AuditActionMeta {
 export const AUDIT_ACTION_CATALOG = {
   LOGIN: { label: "Signed in", category: "ACCESS", tone: "neutral" },
   LOGOUT: { label: "Signed out", category: "ACCESS", tone: "neutral" },
+  // Logged on the first activity after a gap (lib/activity/last-active.ts):
+  // users stay signed in for days, so LOGIN alone misses most visits.
+  APP_OPENED: { label: "Opened the app", category: "ACCESS", tone: "neutral" },
   ONBOARDING_COMPLETED: { label: "Completed onboarding", category: "ACCESS", tone: "success" },
 
   USER_INVITED: { label: "Invited user", category: "USERS", tone: "success" },

@@ -4,14 +4,19 @@ import { PageHeader } from "@/components/shared/page-header";
 import { PageShell } from "@/components/shared/page-shell";
 
 /**
- * Admin bulk import: publishes to the Universal library and checks duplicates
+ * Admin "Add from YouTube": publishes to the Universal library and checks duplicates
  * against every active exercise. The trainer route (/exercises/bulk-import)
  * scopes both to the caller's organization.
  */
-export const metadata = { title: "Bulk import" };
+export const metadata = { title: "Add from YouTube" };
 
-export default async function AdminBulkImportPage() {
+export default async function AdminBulkImportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
   await requireSuperAdmin();
+  const { mode } = await searchParams;
 
   return (
     <PageShell width="narrow">
@@ -19,12 +24,12 @@ export default async function AdminBulkImportPage() {
         breadcrumb={[
           { label: "Admin", href: "/admin" },
           { label: "Exercises", href: "/admin/exercises" },
-          { label: "Bulk import" },
+          { label: "Add from YouTube" },
         ]}
-        title="Bulk import Universal exercises"
-        description="Upload multiple exercise videos at once, then use AI to generate metadata for each one. Published exercises go to the Universal library every organization sees."
+        title="Add Universal exercises from YouTube"
+        description="Add several exercise videos at once. AI fills in the details for each one, and saved exercises go to the Universal library every organization sees."
       />
-      <BulkImportForm scope="universal" />
+      <BulkImportForm scope="universal" initialMode={mode} />
     </PageShell>
   );
 }

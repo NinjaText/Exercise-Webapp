@@ -13,7 +13,8 @@ import { PageToolbar } from "@/components/shared/page-toolbar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Dumbbell, Plus, Upload } from "lucide-react";
+import { Dumbbell, Plus } from "lucide-react";
+import { AddExerciseMenu } from "@/components/exercises/add-exercise-menu";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { expandMuscleGroups } from "@/lib/utils/constants";
@@ -172,25 +173,11 @@ export default async function ExercisesPage({ searchParams }: Props) {
       <PageHeader
         title="Exercises"
         description={pluralize(total, "exercise")}
-        // Single-exercise creation is admin-only (/exercises/new requires a
-        // super admin); trainers add their organization's exercises via Import.
         primaryAction={
-          admin ? (
-            <Button asChild>
-              <Link href="/exercises/new">
-                <Plus className="size-4" />
-                New exercise
-              </Link>
-            </Button>
-          ) : undefined
-        }
-        secondaryActions={
-          <Button variant="outline" asChild>
-            <Link href="/exercises/bulk-import">
-              <Upload className="size-4" />
-              Import
-            </Link>
-          </Button>
+          <AddExerciseMenu area="platform" trigger={<Button />}>
+            <Plus className="size-4" />
+            Add exercises
+          </AddExerciseMenu>
         }
         tabs={kindTabs}
       />

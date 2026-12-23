@@ -1,7 +1,8 @@
 import { requireSuperAdmin } from "@/lib/current-user";
 import { getAllExercises } from "@/lib/services/admin.service";
 import { Button } from "@/components/ui/button";
-import { Plus, UploadCloud, FileSpreadsheet } from "lucide-react";
+import { Plus } from "lucide-react";
+import { AddExerciseMenu } from "@/components/exercises/add-exercise-menu";
 import { AdminExercisesGrid } from "@/components/admin/exercises-grid";
 import { AdminExerciseFilters } from "@/components/admin/admin-exercise-filters";
 import Link from "next/link";
@@ -68,28 +69,10 @@ export default async function AdminExercisesPage({ searchParams }: PageProps) {
         title="Exercises"
         description={`${pluralize(total, "exercise")} across the platform.`}
         primaryAction={
-          <Button asChild>
-            <Link href="/admin/exercises/new">
-              <Plus className="mr-2 size-4" />
-              Add exercise
-            </Link>
-          </Button>
-        }
-        secondaryActions={
-          <>
-            <Button asChild variant="outline">
-              <Link href="/admin/exercises/bulk-import">
-                <UploadCloud className="mr-2 size-4" />
-                Bulk import
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/admin/exercises/import">
-                <FileSpreadsheet className="mr-2 size-4" />
-                Import CSV
-              </Link>
-            </Button>
-          </>
+          <AddExerciseMenu area="admin" trigger={<Button />}>
+            <Plus className="mr-2 size-4" />
+            Add exercises
+          </AddExerciseMenu>
         }
         tabs={kindTabs}
       />
