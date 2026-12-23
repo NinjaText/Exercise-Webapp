@@ -2,11 +2,11 @@ import { requireSuperAdmin } from "@/lib/current-user";
 import { getAdminGlobalPrograms, listClerkOrganizations } from "@/lib/services/admin.service";
 import { LocalDate } from "@/components/shared/local-date";
 import { pluralize } from "@/lib/utils/formatting";
-import { Globe, Plus, Search, Sparkles } from "lucide-react";
+import { Globe, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import { GlobalProgramActions } from "./global-program-actions";
+import { NewGlobalProgramMenu } from "./new-global-program-menu";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { PageToolbar } from "@/components/shared/page-toolbar";
@@ -117,22 +117,7 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
         breadcrumb={[{ label: "Admin", href: "/admin" }, { label: "Global programs" }]}
         title="Global programs"
         description={`${pluralize(total, "master program")} available to all organizations.`}
-        primaryAction={
-          <Button asChild>
-            <Link href="/admin/global-programs/new">
-              <Plus className="size-4" />
-              New program
-            </Link>
-          </Button>
-        }
-        secondaryActions={
-          <Button asChild variant="outline">
-            <Link href="/admin/global-programs/generate">
-              <Sparkles className="size-4" />
-              Generate with AI
-            </Link>
-          </Button>
-        }
+        primaryAction={<NewGlobalProgramMenu />}
       />
 
       <PageToolbar>

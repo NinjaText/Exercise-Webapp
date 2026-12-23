@@ -4,20 +4,27 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { PageShell } from "@/components/shared/page-shell";
 
-export default async function BulkImportPage() {
+export const metadata = { title: "Add from YouTube" };
+
+export default async function BulkImportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
   const user = await getCurrentUser();
   const admin = await isSuperAdmin();
   if (user.role !== "TRAINER" && !admin) redirect("/dashboard");
+  const { mode } = await searchParams;
 
   return (
     <PageShell width="narrow">
       <PageHeader
         back={{ label: "Back to exercises", href: "/exercises" }}
-        breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: "Bulk import" }]}
-        title="Bulk import exercises"
-        description="Upload multiple exercise videos at once, then use AI to generate metadata for each one."
+        breadcrumb={[{ label: "Exercises", href: "/exercises" }, { label: "Add from YouTube" }]}
+        title="Add exercises from YouTube"
+        description="Add several exercise videos at once. AI fills in the details for each one, and you review them before saving."
       />
-      <BulkImportForm />
+      <BulkImportForm initialMode={mode} />
     </PageShell>
   );
 }

@@ -135,7 +135,7 @@ export function AddClientDialog({
   async function handleBulkInvite(emails: string[]): Promise<InviteEmailResult[]> {
     const result = await callAction(() => bulkInviteAction(emails));
     if (!result.success) {
-      toast.error(result.error ?? "Bulk invite failed");
+      toast.error(result.error ?? "Couldn't send the invites");
       return emails.map((e) => ({ email: e, success: false, error: result.error }));
     }
     return result.results;
@@ -182,10 +182,10 @@ export function AddClientDialog({
               <Tabs defaultValue="single" className="mt-2">
                 <TabsList className="w-full">
                   <TabsTrigger value="single" className="flex-1">
-                    Single
+                    One client
                   </TabsTrigger>
                   <TabsTrigger value="bulk" className="flex-1">
-                    Bulk CSV
+                    Upload a list
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="single">

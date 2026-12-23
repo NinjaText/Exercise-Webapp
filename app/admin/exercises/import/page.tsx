@@ -3,7 +3,7 @@ import { CsvImportForm } from "@/components/exercises/csv-import-form";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 
-export const metadata = { title: "Import exercises from CSV" };
+export const metadata = { title: "Upload a spreadsheet" };
 
 export default async function AdminCsvImportPage() {
   await requireSuperAdmin();
@@ -14,10 +14,10 @@ export default async function AdminCsvImportPage() {
         breadcrumb={[
           { label: "Admin", href: "/admin" },
           { label: "Exercises", href: "/admin/exercises" },
-          { label: "Import from CSV" },
+          { label: "Upload a spreadsheet" },
         ]}
-        title="Import exercises from CSV"
-        description="Bulk-add exercises to the platform library. Download the template, fill it in with AI, add YouTube URLs, then upload."
+        title="Add exercises from a spreadsheet"
+        description="Add many exercises to the platform library from a CSV file. Download the template, fill it in with AI, add YouTube URLs, then upload."
       />
       <CsvImportForm />
     </PageShell>

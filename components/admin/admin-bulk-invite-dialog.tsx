@@ -37,11 +37,11 @@ export function AdminBulkInviteDialog({ clerkOrgId, trainerName }: Props) {
       <DialogTrigger render={<Button variant="ghost" size="sm" className="gap-1.5" />}>
         <Upload className="size-3.5" />
         {/* Icon-only on phones, where the row actions share a card corner. */}
-        <span className="max-sm:sr-only">Bulk invite</span>
+        <span className="max-sm:sr-only">Invite from a list</span>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Bulk invite clients</DialogTitle>
+          <DialogTitle>Invite clients from a list</DialogTitle>
           <DialogDescription>
             Upload a CSV of emails to invite clients into {trainerName}&apos;s
             organization.

@@ -42,7 +42,8 @@ const EXERCISE_PHASES = [
 ] as const;
 
 type AiStatus = "idle" | "loading" | "done" | "error";
-type ImportMode = "youtube" | "playlist" | "search";
+const IMPORT_MODES = ["youtube", "playlist", "search"] as const;
+type ImportMode = (typeof IMPORT_MODES)[number];
 
 interface PlaylistVideo {
   videoId: string;
@@ -250,13 +251,17 @@ function parseYoutubeUrls(raw: string): string[] {
 interface BulkImportFormProps {
   /** "universal" (super admin, /admin/exercises) publishes to the shared library and checks duplicates platform-wide. */
   scope?: "organization" | "universal";
+  /** The tab to open on (the `?mode=` the Add exercises menu links with); anything else falls back to "youtube". */
+  initialMode?: string;
 }
 
-export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) {
+export function BulkImportForm({ scope = "organization", initialMode }: BulkImportFormProps) {
   const router = useRouter();
   const universal = scope === "universal";
 
-  const [mode, setMode] = useState<ImportMode>("youtube");
+  const [mode, setMode] = useState<ImportMode>(
+    IMPORT_MODES.find((m) => m === initialMode) ?? "youtube"
+  );
   const [exerciseContexts, setExerciseContexts] = useState<ExerciseContext[]>(["CLINICAL"]);
 
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -654,7 +659,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           ].join(" ")}
         >
           <Youtube className="size-4 max-sm:hidden" />
-          YouTube URLs
+          Paste links
         </button>
         <button
           type="button"
@@ -667,7 +672,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           ].join(" ")}
         >
           <ListVideo className="size-4 max-sm:hidden" />
-          From playlist
+          Playlist
         </button>
         <button
           type="button"
@@ -680,7 +685,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
           ].join(" ")}
         >
           <Search className="size-4 max-sm:hidden" />
-          Search
+          Search YouTube
         </button>
       </div>
 
@@ -704,9 +709,9 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
         <div className="space-y-4">
           <div className="rounded-xl bg-card shadow-xs ring-1 ring-border">
             <div className="border-b px-5 py-4">
-              <p className="font-medium">Paste YouTube URLs</p>
+              <p className="font-medium">Paste YouTube links</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                One URL per line — AI will fetch each video&apos;s title and generate professional exercise metadata automatically.
+                One link per line — AI will fetch each video&apos;s title and generate professional exercise metadata automatically.
               </p>
             </div>
             <div className="p-4 space-y-3">
@@ -766,7 +771,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
         <div className="space-y-4">
           <div className="rounded-xl bg-card shadow-xs ring-1 ring-border">
             <div className="border-b px-5 py-4">
-              <p className="font-medium">Import from YouTube Playlist</p>
+              <p className="font-medium">Import a YouTube playlist</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Paste a playlist URL — all videos will be fetched so you can select which ones to turn into exercises.
               </p>
@@ -855,7 +860,7 @@ export function BulkImportForm({ scope = "organization" }: BulkImportFormProps) 
         <div className="space-y-4">
           <div className="rounded-xl bg-card shadow-xs ring-1 ring-border">
             <div className="border-b px-5 py-4">
-              <p className="font-medium">Discover Exercises from YouTube</p>
+              <p className="font-medium">Search YouTube for exercises</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Describe a niche or goal — we&apos;ll search YouTube for candidate videos so you can pick which ones to turn into exercises.
               </p>

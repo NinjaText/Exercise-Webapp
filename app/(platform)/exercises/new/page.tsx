@@ -1,10 +1,15 @@
-import { requireSuperAdmin } from "@/lib/current-user";
+import { redirect } from "next/navigation";
+import { getCurrentUser, isSuperAdmin } from "@/lib/current-user";
 import { ExerciseForm } from "@/components/exercises/exercise-form";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
 
+export const metadata = { title: "New exercise" };
+
+/** Trainers add to their organization's library (createExerciseAction scopes it). */
 export default async function NewExercisePage() {
-  await requireSuperAdmin();
+  const [user, admin] = await Promise.all([getCurrentUser(), isSuperAdmin()]);
+  if (user.role !== "TRAINER" && !admin) redirect("/dashboard");
 
   return (
     <PageShell width="narrow">
