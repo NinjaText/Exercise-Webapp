@@ -71,7 +71,9 @@ describe("auth pages use AuthShell", () => {
     expect(out).toContain('href="/"');
     // /dashboard: the platform layout routes a user without a profile to
     // onboarding, so an onboarded user never sits on a blank /onboarding.
-    expect(clerkProps.signIn?.forceRedirectUrl).toBe("/dashboard");
+    // A fallback, not a force, so `redirect_url` (invitation links) is honoured.
+    expect(clerkProps.signIn?.fallbackRedirectUrl).toBe("/dashboard");
+    expect(clerkProps.signIn?.forceRedirectUrl).toBeUndefined();
     expect(out).not.toMatch(/<h1/);
   });
 

@@ -247,49 +247,100 @@ export function verifiedEmailsOf(clerkUser: {
     .map((e) => e.emailAddress.trim().toLowerCase());
 }
 
+type AcceptFailure = "email_mismatch" | "other_account" | "not_pending" | "expired";
+
 export type AcceptResult =
   | { ok: true; userId: string; onboarded: boolean }
-  | { ok: false; reason: "email_mismatch" | "other_account" | "not_pending" | "expired" };
+  | { ok: false; reason: AcceptFailure };
+
+export type AcceptCheck =
+  /** This user already accepted it: just send them on. */
+  | { ok: true; state: "accepted_by_you"; userId: string; onboarded: boolean }
+  /** Acceptable: show the confirmation. */
+  | { ok: true; state: "ready"; invitation: OrgInvitationRow }
+  | { ok: false; reason: AcceptFailure };
+
+type ClerkUser = Awaited<ReturnType<Awaited<ReturnType<typeof clerkClient>>["users"]["getUser"]>>;
+
+type Evaluation =
+  | { kind: "done"; userId: string; onboarded: boolean }
+  | { kind: "ready"; inv: OrgInvitationRow; clerkUser: ClerkUser }
+  /** `expireId`: a PENDING row past its expiry, which accept (only) marks EXPIRED. */
+  | { kind: "fail"; reason: AcceptFailure; expireId?: string };
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
 /**
- * Links the signed-in Clerk user into the invite's org. The invite email must
- * be one of their VERIFIED addresses: that, not the link, is the proof of
- * ownership. Idempotent for the user who already accepted.
+ * The acceptance rules, read-only. The invite email must be one of the
+ * user's VERIFIED Clerk addresses: that, not the link, proves ownership.
  */
-export async function acceptOrgInvitation(args: {
-  invitationId: string;
-  clerkUserId: string;
-}): Promise<AcceptResult> {
+async function evaluateInvitation(args: { invitationId: string; clerkUserId: string }): Promise<Evaluation> {
   // /invite/accept passes the id straight from the query string.
-  if (!OBJECT_ID.test(args.invitationId)) return { ok: false, reason: "not_pending" };
+  if (!OBJECT_ID.test(args.invitationId)) return { kind: "fail", reason: "not_pending" };
   const inv = await prisma.orgInvitation.findUnique({ where: { id: args.invitationId } });
-  if (!inv || inv.role !== "CLIENT") return { ok: false, reason: "not_pending" };
+  if (!inv || inv.role !== "CLIENT") return { kind: "fail", reason: "not_pending" };
 
   if (inv.status === "ACCEPTED") {
     const me = await prisma.user.findUnique({
       where: { clerkId: args.clerkUserId },
       select: { id: true, onboarded: true },
     });
-    if (me && inv.acceptedUserId === me.id) return { ok: true, userId: me.id, onboarded: me.onboarded };
-    return { ok: false, reason: "not_pending" };
+    if (me && inv.acceptedUserId === me.id) return { kind: "done", userId: me.id, onboarded: me.onboarded };
+    return { kind: "fail", reason: "not_pending" };
   }
-  if (inv.status === "EXPIRED") return { ok: false, reason: "expired" };
-  if (inv.status !== "PENDING") return { ok: false, reason: "not_pending" };
-  if (isExpired(inv)) {
-    await prisma.orgInvitation.updateMany({
-      where: { id: inv.id, status: "PENDING" },
-      data: { status: "EXPIRED" },
-    });
-    return { ok: false, reason: "expired" };
-  }
+  if (inv.status === "EXPIRED") return { kind: "fail", reason: "expired" };
+  if (inv.status !== "PENDING") return { kind: "fail", reason: "not_pending" };
+  if (isExpired(inv)) return { kind: "fail", reason: "expired", expireId: inv.id };
 
   const client = await clerkClient();
   const clerkUser = await client.users.getUser(args.clerkUserId);
   if (!verifiedEmailsOf(clerkUser).includes(inv.email.toLowerCase())) {
-    return { ok: false, reason: "email_mismatch" };
+    return { kind: "fail", reason: "email_mismatch" };
   }
+  // Same linking rule attachUserToOrg enforces, checked up front so the
+  // confirmation is never offered to an account that can't be linked.
+  const existing = await prisma.user.findUnique({
+    where: { clerkId: args.clerkUserId },
+    select: { role: true, clerkOrgId: true },
+  });
+  if (existing && !canAssignPurchaseTo(existing, inv.clerkOrgId)) {
+    return { kind: "fail", reason: "other_account" };
+  }
+  return { kind: "ready", inv, clerkUser };
+}
+
+/** Side-effect-free: may this signed-in user accept this invitation? */
+export async function checkOrgInvitationAcceptable(args: {
+  invitationId: string;
+  clerkUserId: string;
+}): Promise<AcceptCheck> {
+  const e = await evaluateInvitation(args);
+  if (e.kind === "done") return { ok: true, state: "accepted_by_you", userId: e.userId, onboarded: e.onboarded };
+  if (e.kind === "ready") return { ok: true, state: "ready", invitation: e.inv };
+  return { ok: false, reason: e.reason };
+}
+
+/**
+ * Links the signed-in Clerk user into the invite's org (only ever from an
+ * explicit confirm: the accept server action). Idempotent for the user who
+ * already accepted.
+ */
+export async function acceptOrgInvitation(args: {
+  invitationId: string;
+  clerkUserId: string;
+}): Promise<AcceptResult> {
+  const e = await evaluateInvitation(args);
+  if (e.kind === "done") return { ok: true, userId: e.userId, onboarded: e.onboarded };
+  if (e.kind === "fail") {
+    if (e.expireId) {
+      await prisma.orgInvitation.updateMany({
+        where: { id: e.expireId, status: "PENDING" },
+        data: { status: "EXPIRED" },
+      });
+    }
+    return { ok: false, reason: e.reason };
+  }
+  const { inv, clerkUser } = e;
 
   const attached = await attachUserToOrg({
     clerkUser,
@@ -304,6 +355,23 @@ export async function acceptOrgInvitation(args: {
     return { ok: false, reason: attached.reason === "no_email" ? "email_mismatch" : attached.reason };
   }
   const user = attached.user;
+
+  // Claim first (race-safe): only the request that flips PENDING → ACCEPTED
+  // runs the follow-ups and the audit.
+  const { count } = await prisma.orgInvitation.updateMany({
+    where: { id: inv.id, status: "PENDING" },
+    data: { status: "ACCEPTED", acceptedAt: new Date(), acceptedUserId: user.id },
+  });
+  if (count === 0) {
+    const now = await prisma.orgInvitation.findUnique({
+      where: { id: inv.id },
+      select: { status: true, acceptedUserId: true },
+    });
+    if (now?.status === "ACCEPTED" && now.acceptedUserId === user.id) {
+      return { ok: true, userId: user.id, onboarded: user.onboarded };
+    }
+    return { ok: false, reason: "not_pending" };
+  }
 
   // Same best-effort follow-ups the organizationMembership.created webhook ran.
   try {
@@ -324,23 +392,16 @@ export async function acceptOrgInvitation(args: {
     console.error("[org-invitation] Failed to apply pending program assignments:", error);
   }
 
-  // Race-safe: only one concurrent accept flips the row (and audits).
-  const { count } = await prisma.orgInvitation.updateMany({
-    where: { id: inv.id, status: "PENDING" },
-    data: { status: "ACCEPTED", acceptedAt: new Date(), acceptedUserId: user.id },
+  await logAudit({
+    actorId: user.id,
+    actorType: deriveActorType(user),
+    actorName: `${user.firstName} ${user.lastName}`.trim() || user.email,
+    action: AUDIT_ACTIONS.USER_INVITE_ACCEPTED,
+    targetType: "User",
+    targetId: user.id,
+    targetLabel: user.email,
+    orgId: inv.clerkOrgId,
+    metadata: { invitationId: inv.id },
   });
-  if (count > 0) {
-    await logAudit({
-      actorId: user.id,
-      actorType: deriveActorType(user),
-      actorName: `${user.firstName} ${user.lastName}`.trim() || user.email,
-      action: AUDIT_ACTIONS.USER_INVITE_ACCEPTED,
-      targetType: "User",
-      targetId: user.id,
-      targetLabel: user.email,
-      orgId: inv.clerkOrgId,
-      metadata: { invitationId: inv.id },
-    });
-  }
   return { ok: true, userId: user.id, onboarded: user.onboarded };
 }

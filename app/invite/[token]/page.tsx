@@ -7,14 +7,15 @@ import { BrandStyle } from "@/components/branding/brand-style";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import { toViewModel } from "@/lib/branding/types";
 import { clerkAuthAppearance } from "@/lib/ui/clerk-appearance";
-import { acceptOrgInvitation, findInvitationByToken } from "@/lib/services/org-invitation.service";
-import { InviteStatus } from "../invite-status";
+import { checkOrgInvitationAcceptable, findInvitationByToken } from "@/lib/services/org-invitation.service";
+import { InviteConfirm, InviteStatus } from "../invite-status";
 
 /**
  * The link in an org invitation email. Signed out: sign up here (Clerk's
  * `__clerk_ticket` from the email button is consumed by ConsentedSignUp) or
- * sign in, then land back on this page. Signed in: accept on render (as
- * /join/[slug]/complete enrolls on render); acceptance is idempotent.
+ * sign in, then land back on this page. Signed in: read-only checks, then a
+ * "Join <org>" confirmation whose button runs the accept server action.
+ * Nothing is accepted on render.
  */
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -39,7 +40,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           subhead="Create your account to accept your invitation."
         >
           <div className="flex flex-col gap-4">
-            <ConsentedSignUp routing="hash" forceRedirectUrl={self} appearance={clerkAuthAppearance()} />
+            <ConsentedSignUp
+              routing="hash"
+              forceRedirectUrl={self}
+              signInForceRedirectUrl={self}
+              appearance={clerkAuthAppearance()}
+            />
             <p className="text-body text-muted-foreground">
               Already have an account?{" "}
               <Link
@@ -55,10 +61,13 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   }
 
-  const result = await acceptOrgInvitation({ invitationId: invitation.id, clerkUserId: userId });
-  if (result.ok) redirect(result.onboarded ? "/dashboard" : "/onboarding/client");
+  const check = await checkOrgInvitationAcceptable({ invitationId: invitation.id, clerkUserId: userId });
+  if (check.ok && check.state === "accepted_by_you") {
+    redirect(check.onboarded ? "/dashboard" : "/onboarding/client");
+  }
+  if (check.ok) return <InviteConfirm orgId={invitation.clerkOrgId} invitationId={invitation.id} />;
 
-  switch (result.reason) {
+  switch (check.reason) {
     case "email_mismatch": {
       // The visitor holds the token link, so naming the invited email is fine.
       const me = await currentUser();

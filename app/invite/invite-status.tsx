@@ -5,6 +5,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { BrandStyle } from "@/components/branding/brand-style";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import { toViewModel } from "@/lib/branding/types";
+import { acceptOrgInvitationAction } from "@/actions/org-invitation-actions";
 
 export type InviteStatusKind =
   | "invalid"
@@ -92,6 +93,29 @@ export async function InviteStatus({
             </Button>
           ) : null}
         </div>
+      </AuthShell>
+    </>
+  );
+}
+
+/**
+ * "Join <org>" confirmation for a signed-in invitee who may accept. The
+ * button posts the accept server action; nothing is accepted on render.
+ */
+export async function InviteConfirm({ orgId, invitationId }: { orgId: string; invitationId: string }) {
+  const branding = await getOrgBranding(orgId);
+  return (
+    <>
+      <BrandStyle branding={branding} />
+      <AuthShell
+        branding={toViewModel(branding)}
+        headline={`Join ${branding.displayName}`}
+        subhead={`You've been invited to join ${branding.displayName}.`}
+      >
+        <form action={acceptOrgInvitationAction}>
+          <input type="hidden" name="invitationId" value={invitationId} />
+          <Button type="submit" size="lg" className="w-full sm:w-auto">Accept invitation</Button>
+        </form>
       </AuthShell>
     </>
   );

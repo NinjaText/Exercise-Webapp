@@ -39,6 +39,7 @@ vi.mock("@/lib/services/audit-log.service", async (orig) => ({
 
 import {
   acceptOrgInvitation,
+  checkOrgInvitationAcceptable,
   findInvitationByToken,
   findPendingInvitationForEmails,
   hashInviteToken,
@@ -233,6 +234,39 @@ describe("acceptOrgInvitation", () => {
     err.mockRestore();
   });
 
+  it("claims before follow-ups: follow-ups and audit are not run when the claim count is 0", async () => {
+    m.invUpdateMany.mockResolvedValue({ count: 0 });
+    m.invFindUnique
+      .mockResolvedValueOnce(invite())
+      .mockResolvedValueOnce({ status: "ACCEPTED", acceptedUserId: USER_ID });
+    // A concurrent accept by this same user won the claim: still ok.
+    expect(await accept()).toEqual({ ok: true, userId: USER_ID, onboarded: false });
+    expect(m.ensureMemberSubscription).not.toHaveBeenCalled();
+    expect(m.applyPending).not.toHaveBeenCalled();
+    expect(m.logAudit).not.toHaveBeenCalled();
+  });
+
+  it("concurrent claim lost to a revoke returns not_pending", async () => {
+    m.orgFindUnique.mockResolvedValue({ clerkOrgId: "org_1", type: "CLUB" });
+    m.invUpdateMany.mockResolvedValue({ count: 0 });
+    m.invFindUnique
+      .mockResolvedValueOnce(invite())
+      .mockResolvedValueOnce({ status: "REVOKED", acceptedUserId: null });
+    expect(await accept()).toEqual({ ok: false, reason: "not_pending" });
+    expect(m.ensureMemberSubscription).not.toHaveBeenCalled();
+    expect(m.applyPending).not.toHaveBeenCalled();
+    expect(m.logAudit).not.toHaveBeenCalled();
+  });
+
+  it("runs follow-ups only after the ACCEPTED claim", async () => {
+    m.orgFindUnique.mockResolvedValue({ clerkOrgId: "org_1", type: "CLUB" });
+    await accept();
+    const claimAt = m.invUpdateMany.mock.invocationCallOrder[0];
+    expect(m.ensureMemberSubscription.mock.invocationCallOrder[0]).toBeGreaterThan(claimAt);
+    expect(m.applyPending.mock.invocationCallOrder[0]).toBeGreaterThan(claimAt);
+    expect(m.logAudit.mock.invocationCallOrder[0]).toBeGreaterThan(claimAt);
+  });
+
   it("throws when the Clerk user cannot be fetched", async () => {
     m.getUser.mockRejectedValue(new Error("not found"));
     await expect(accept()).rejects.toThrow("not found");
@@ -240,7 +274,55 @@ describe("acceptOrgInvitation", () => {
   });
 });
 
+describe("checkOrgInvitationAcceptable (read-only)", () => {
+  const check = () => checkOrgInvitationAcceptable({ invitationId: INV_ID, clerkUserId: "clerk_1" });
+  const noWrites = () => {
+    expect(m.invUpdateMany).not.toHaveBeenCalled();
+    expect(m.attachUserToOrg).not.toHaveBeenCalled();
+    expect(m.ensureMemberSubscription).not.toHaveBeenCalled();
+    expect(m.applyPending).not.toHaveBeenCalled();
+    expect(m.logAudit).not.toHaveBeenCalled();
+  };
+
+  it("ready for a verified matching email, with no writes", async () => {
+    const row = invite();
+    m.invFindUnique.mockResolvedValue(row);
+    expect(await check()).toEqual({ ok: true, state: "ready", invitation: row });
+    noWrites();
+  });
+
+  it("same reasons as accept, still with no writes (expired is not written)", async () => {
+    m.invFindUnique.mockResolvedValue(invite({ expiresAt: new Date(Date.now() - 1000) }));
+    expect(await check()).toEqual({ ok: false, reason: "expired" });
+
+    m.invFindUnique.mockResolvedValue(invite());
+    m.getUser.mockResolvedValue(clerkUser([{ email: "sam@example.com", verified: false }]));
+    expect(await check()).toEqual({ ok: false, reason: "email_mismatch" });
+
+    m.getUser.mockResolvedValue(clerkUser([{ email: "sam@example.com", verified: true }]));
+    m.userFindUnique.mockResolvedValue({ role: "TRAINER", clerkOrgId: "org_9" });
+    expect(await check()).toEqual({ ok: false, reason: "other_account" });
+
+    m.invFindUnique.mockResolvedValue(invite({ status: "REVOKED" }));
+    expect(await check()).toEqual({ ok: false, reason: "not_pending" });
+    noWrites();
+  });
+
+  it("accepted_by_you when this user already accepted", async () => {
+    m.invFindUnique.mockResolvedValue(invite({ status: "ACCEPTED", acceptedUserId: USER_ID }));
+    m.userFindUnique.mockResolvedValue({ id: USER_ID, onboarded: true });
+    expect(await check()).toEqual({ ok: true, state: "accepted_by_you", userId: USER_ID, onboarded: true });
+    noWrites();
+  });
+});
+
 describe("findInvitationByToken", () => {
+  it("never writes", async () => {
+    m.invFindUnique.mockResolvedValue(invite({ expiresAt: new Date(Date.now() - 1) }));
+    await findInvitationByToken("tok");
+    expect(m.invUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("findInvitationByToken maps unknown hash → invalid", async () => {
     m.invFindUnique.mockResolvedValue(null);
     expect(await findInvitationByToken("tok")).toEqual({ state: "invalid" });
