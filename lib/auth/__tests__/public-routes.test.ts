@@ -17,6 +17,12 @@ describe("PUBLIC_ROUTES", () => {
     expect(isPublicRoute(req("/joined"))).toBe(false);
   });
 
+  it("makes invitation pages public", () => {
+    expect(isPublicRoute(req("/invite/abc"))).toBe(true);
+    expect(isPublicRoute(req("/invite/accept"))).toBe(true);
+    expect(isPublicRoute(req("/invites"))).toBe(false);
+  });
+
   it("keeps the brand asset upload route protected", () => {
     expect(isPublicRoute(req("/api/branding/assets", "POST"))).toBe(false);
     expect(isPublicRoute(req("/api/branding/assets/"))).toBe(false);

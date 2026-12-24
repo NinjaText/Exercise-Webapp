@@ -3,11 +3,17 @@ import "server-only";
 import * as React from "react";
 import { createHash, randomBytes } from "crypto";
 import { clerkClient } from "@clerk/nextjs/server";
+import type { OrgInvitation as OrgInvitationRow } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getEmailBranding, templateBrand } from "@/lib/email/branding";
 import { isPlainEmailAddress, sendEmail } from "@/lib/email/send";
 import { OrgInvitationEmail } from "@/lib/email/templates/org-invitation";
 import { canAssignPurchaseTo } from "@/lib/services/org-assignment";
+import { attachUserToOrg } from "@/lib/orgs/membership";
+import { getOrgCapabilities } from "@/lib/org-capabilities";
+import { ensureMemberSubscription } from "@/lib/services/club-member.service";
+import { applyPendingAssignmentsForNewClient } from "@/lib/services/pending-program-assignment.service";
+import { AUDIT_ACTIONS, deriveActorType, logAudit } from "@/lib/services/audit-log.service";
 import type { InvitationStatus, OrgInvitation } from "@/lib/services/invitation.service";
 import { appBaseUrl } from "@/lib/utils/app-url";
 
@@ -191,4 +197,150 @@ export async function revokeOrgInvitation(args: {
   if (rows.length === 0) return { ok: false };
   await revokeRows(rows);
   return { ok: true };
+}
+
+export type InviteLookup =
+  | { state: "valid"; invitation: OrgInvitationRow }
+  | { state: "invalid" | "revoked" | "expired" }
+  | { state: "accepted"; invitation: OrgInvitationRow };
+
+const isExpired = (row: Pick<OrgInvitationRow, "expiresAt">) => row.expiresAt.getTime() <= Date.now();
+
+/** Resolves the raw token from an invite link. Only CLIENT invites are honoured. */
+export async function findInvitationByToken(token: string): Promise<InviteLookup> {
+  if (!token) return { state: "invalid" };
+  const row = await prisma.orgInvitation.findUnique({ where: { tokenHash: hashInviteToken(token) } });
+  if (!row || row.role !== "CLIENT") return { state: "invalid" };
+  switch (row.status) {
+    case "ACCEPTED":
+      return { state: "accepted", invitation: row };
+    case "REVOKED":
+      return { state: "revoked" };
+    case "EXPIRED":
+      return { state: "expired" };
+    default:
+      return isExpired(row) ? { state: "expired" } : { state: "valid", invitation: row };
+  }
+}
+
+/** Backstop lookup: the newest live PENDING CLIENT invite for any of these emails. */
+export async function findPendingInvitationForEmails(emails: string[]): Promise<OrgInvitationRow | null> {
+  const normalized = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (normalized.length === 0) return null;
+  return prisma.orgInvitation.findFirst({
+    where: {
+      email: { in: normalized },
+      status: "PENDING",
+      role: "CLIENT",
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/** The Clerk user's verified email addresses, lower-cased. Unverified ones prove nothing. */
+export function verifiedEmailsOf(clerkUser: {
+  emailAddresses: { emailAddress: string; verification?: { status?: string | null } | null }[];
+}): string[] {
+  return clerkUser.emailAddresses
+    .filter((e) => e.verification?.status === "verified")
+    .map((e) => e.emailAddress.trim().toLowerCase());
+}
+
+export type AcceptResult =
+  | { ok: true; userId: string; onboarded: boolean }
+  | { ok: false; reason: "email_mismatch" | "other_account" | "not_pending" | "expired" };
+
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
+
+/**
+ * Links the signed-in Clerk user into the invite's org. The invite email must
+ * be one of their VERIFIED addresses: that, not the link, is the proof of
+ * ownership. Idempotent for the user who already accepted.
+ */
+export async function acceptOrgInvitation(args: {
+  invitationId: string;
+  clerkUserId: string;
+}): Promise<AcceptResult> {
+  // /invite/accept passes the id straight from the query string.
+  if (!OBJECT_ID.test(args.invitationId)) return { ok: false, reason: "not_pending" };
+  const inv = await prisma.orgInvitation.findUnique({ where: { id: args.invitationId } });
+  if (!inv || inv.role !== "CLIENT") return { ok: false, reason: "not_pending" };
+
+  if (inv.status === "ACCEPTED") {
+    const me = await prisma.user.findUnique({
+      where: { clerkId: args.clerkUserId },
+      select: { id: true, onboarded: true },
+    });
+    if (me && inv.acceptedUserId === me.id) return { ok: true, userId: me.id, onboarded: me.onboarded };
+    return { ok: false, reason: "not_pending" };
+  }
+  if (inv.status === "EXPIRED") return { ok: false, reason: "expired" };
+  if (inv.status !== "PENDING") return { ok: false, reason: "not_pending" };
+  if (isExpired(inv)) {
+    await prisma.orgInvitation.updateMany({
+      where: { id: inv.id, status: "PENDING" },
+      data: { status: "EXPIRED" },
+    });
+    return { ok: false, reason: "expired" };
+  }
+
+  const client = await clerkClient();
+  const clerkUser = await client.users.getUser(args.clerkUserId);
+  if (!verifiedEmailsOf(clerkUser).includes(inv.email.toLowerCase())) {
+    return { ok: false, reason: "email_mismatch" };
+  }
+
+  const attached = await attachUserToOrg({
+    clerkUser,
+    orgId: inv.clerkOrgId,
+    profile: {
+      firstName: inv.invitedFirstName ?? undefined,
+      lastName: inv.invitedLastName ?? undefined,
+      phone: inv.invitedPhone ?? undefined,
+    },
+  });
+  if (!attached.ok) {
+    return { ok: false, reason: attached.reason === "no_email" ? "email_mismatch" : attached.reason };
+  }
+  const user = attached.user;
+
+  // Same best-effort follow-ups the organizationMembership.created webhook ran.
+  try {
+    const org = await prisma.organization.findUnique({ where: { clerkOrgId: inv.clerkOrgId } });
+    if (org && getOrgCapabilities(org).billing === "member") {
+      await ensureMemberSubscription(user.id, org);
+    }
+  } catch (error) {
+    console.error("[org-invitation] Failed to ensure member subscription:", error);
+  }
+  try {
+    const trainer = await prisma.user.findFirst({
+      where: { clerkOrgId: inv.clerkOrgId, role: "TRAINER" },
+      select: { id: true },
+    });
+    if (trainer) await applyPendingAssignmentsForNewClient(trainer.id, inv.email, user.id);
+  } catch (error) {
+    console.error("[org-invitation] Failed to apply pending program assignments:", error);
+  }
+
+  // Race-safe: only one concurrent accept flips the row (and audits).
+  const { count } = await prisma.orgInvitation.updateMany({
+    where: { id: inv.id, status: "PENDING" },
+    data: { status: "ACCEPTED", acceptedAt: new Date(), acceptedUserId: user.id },
+  });
+  if (count > 0) {
+    await logAudit({
+      actorId: user.id,
+      actorType: deriveActorType(user),
+      actorName: `${user.firstName} ${user.lastName}`.trim() || user.email,
+      action: AUDIT_ACTIONS.USER_INVITE_ACCEPTED,
+      targetType: "User",
+      targetId: user.id,
+      targetLabel: user.email,
+      orgId: inv.clerkOrgId,
+      metadata: { invitationId: inv.id },
+    });
+  }
+  return { ok: true, userId: user.id, onboarded: user.onboarded };
 }
