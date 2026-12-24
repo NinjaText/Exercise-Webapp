@@ -105,9 +105,10 @@ export async function createOrgInvitation(args: {
   });
 
   // At most one PENDING per (org, email), even under concurrent calls: after
-  // creating ours, revoke every other PENDING sibling (incl. their Clerk tickets).
+  // creating ours, revoke only OLDER PENDING siblings (ObjectId order, incl. their Clerk
+  // tickets). Never newer ones: two racing creates must not revoke each other.
   const siblings = await prisma.orgInvitation.findMany({
-    where: { clerkOrgId: args.orgId, email, status: "PENDING", id: { not: row.id } },
+    where: { clerkOrgId: args.orgId, email, status: "PENDING", id: { lt: row.id } },
     select: { id: true, clerkInvitationId: true },
   });
   await revokeRows(siblings);

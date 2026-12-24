@@ -140,7 +140,7 @@ describe("createOrgInvitation", () => {
     ]);
     await call();
     expect(m.invFindMany.mock.calls[0][0].where).toEqual({
-      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING", id: { not: "inv1" },
+      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING", id: { lt: "inv1" },
     });
     expect(m.invUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: { in: ["old1", "old2"] }, status: "PENDING" },
@@ -154,11 +154,22 @@ describe("createOrgInvitation", () => {
     m.invFindMany.mockResolvedValue([{ id: "race1", clerkInvitationId: "crace" }]);
     await call();
     const where = m.invFindMany.mock.calls[0][0].where;
-    expect(where.id).toEqual({ not: "inv1" });
+    expect(where.id).toEqual({ lt: "inv1" });
     const ids = m.invUpdateMany.mock.calls[0][0].where.id.in;
     expect(ids).toEqual(["race1"]);
     expect(ids).not.toContain("inv1");
     expect(m.revokeInvitation).toHaveBeenCalledWith("crace");
+  });
+
+  it("only sweeps older siblings, so a newer concurrent row is never revoked", async () => {
+    m.invFindMany.mockResolvedValue([]);
+    await call();
+    const where = m.invFindMany.mock.calls[0][0].where;
+    expect(where).toEqual({
+      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING", id: { lt: "inv1" },
+    });
+    expect(where.id).not.toHaveProperty("gt");
+    expect(where.id).not.toHaveProperty("not");
   });
 
   it("a failing Clerk revoke of the old ticket does not fail the invite", async () => {
