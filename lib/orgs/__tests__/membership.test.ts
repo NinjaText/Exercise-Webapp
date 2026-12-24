@@ -69,4 +69,38 @@ describe("attachUserToOrg", () => {
     expect(res).toEqual({ ok: false, reason: "no_email" });
     expect(prisma.user.upsert).not.toHaveBeenCalled();
   });
+
+  describe("P2002 race fallback", () => {
+    const p2002 = Object.assign(new Error("dup"), { code: "P2002" });
+    beforeEach(() => {
+      vi.mocked(prisma.user.upsert).mockRejectedValue(p2002);
+    });
+
+    it("refuses when the re-read row is a TRAINER", async () => {
+      vi.mocked(prisma.user.findUnique)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "u1", role: "TRAINER", clerkOrgId: null } as any);
+      expect(await attachUserToOrg({ clerkUser, orgId: "org_a" })).toEqual({ ok: false, reason: "other_account" });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("updates an eligible org-less CLIENT found on re-read", async () => {
+      vi.mocked(prisma.user.findUnique)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "u1", role: "CLIENT", clerkOrgId: null } as any);
+      vi.mocked(prisma.user.update).mockResolvedValue({ id: "u1" } as any);
+      const res = await attachUserToOrg({ clerkUser, orgId: "org_a" });
+      expect(res).toMatchObject({ ok: true, created: false });
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { clerkId: "clerk_1" },
+        data: { clerkOrgId: "org_a", imageUrl: "http://img", email: "sam@example.com" },
+      });
+    });
+
+    it("rethrows the original error when the re-read finds nothing", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+      await expect(attachUserToOrg({ clerkUser, orgId: "org_a" })).rejects.toBe(p2002);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
 });
