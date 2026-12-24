@@ -74,7 +74,7 @@ describe("ensureHouseCoach", () => {
     expect(clerk.createUser).not.toHaveBeenCalled();
   });
 
-  it("creates the Clerk user, DB user, membership and link for a fresh club", async () => {
+  it("creates the Clerk user, DB user and link for a fresh club (no Clerk org membership)", async () => {
     const out = await ensureHouseCoach(club);
     expect(clerk.createUser).toHaveBeenCalledTimes(1);
     const args = clerk.createUser.mock.calls[0][0];
@@ -83,9 +83,7 @@ describe("ensureHouseCoach", () => {
     expect(args.firstName).toBe(HOUSE_COACH_FIRST_NAME);
     const upsert = vi.mocked(prisma.user.upsert).mock.calls[0][0] as any;
     expect(upsert.create).toMatchObject({ role: "TRAINER", onboarded: true, clerkOrgId: "org_club", clerkId: "clerk_hc" });
-    expect(clerk.createOrganizationMembership).toHaveBeenCalledWith({
-      organizationId: "org_club", userId: "clerk_hc", role: "org:admin",
-    });
+    expect(clerk.createOrganizationMembership).not.toHaveBeenCalled();
     expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: "o1" }, data: { houseCoachUserId: "u_hc" } });
     expect(out.id).toBe("u_hc");
   });
@@ -96,20 +94,8 @@ describe("ensureHouseCoach", () => {
     expect(clerk.getUserList).toHaveBeenCalledWith({ externalId: ["house-coach:org_club"], limit: 1 });
     expect(clerk.createUser).not.toHaveBeenCalled();
     expect((vi.mocked(prisma.user.upsert).mock.calls[0][0] as any).where).toEqual({ clerkId: "clerk_prev" });
-    expect(clerk.createOrganizationMembership).toHaveBeenCalled();
+    expect(clerk.createOrganizationMembership).not.toHaveBeenCalled();
     expect(prisma.organization.update).toHaveBeenCalled();
-  });
-
-  it("tolerates an existing membership", async () => {
-    clerk.createOrganizationMembership.mockRejectedValueOnce({ errors: [{ code: "already_a_member_in_organization" }] });
-    await expect(ensureHouseCoach(club)).resolves.toMatchObject({ id: "u_hc" });
-    expect(prisma.organization.update).toHaveBeenCalled();
-  });
-
-  it("rethrows other membership errors", async () => {
-    clerk.createOrganizationMembership.mockRejectedValueOnce(new Error("boom"));
-    await expect(ensureHouseCoach(club)).rejects.toThrow("boom");
-    expect(prisma.organization.update).not.toHaveBeenCalled();
   });
 
   it("rejects non-club orgs with not_found", async () => {

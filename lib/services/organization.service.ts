@@ -43,10 +43,11 @@ export async function getOrganizationOrNull(clerkOrgId: string): Promise<Organiz
 export async function getOrganization(clerkOrgId: string): Promise<Organization> {
   const existing = await getOrganizationOrNull(clerkOrgId);
   if (existing) return existing;
-  // Lazy backfill for orgs that predate the Organization model or were created
-  // between deploy and the migration script. One Clerk call, then never again.
+  // Lazy backfill for orgs that predate the Organization model. One Clerk call, then never again.
+  // New orgs are DB-only (app-generated ids), so this can only ever resolve legacy Clerk orgs.
+  // TRANSITIONAL(clerk-org-invites): remove after 2027-01-31
   const client = await clerkClient();
-  const org = await client.organizations.getOrganization({ organizationId: clerkOrgId });
+  const org = await client.organizations.getOrganization({ organizationId: clerkOrgId }); // TRANSITIONAL(clerk-org-invites)
   try {
     return await prisma.organization.upsert({
       where: { clerkOrgId },

@@ -1,5 +1,5 @@
 import { requireSuperAdmin } from "@/lib/current-user";
-import { getAdminGlobalPrograms, listClerkOrganizations } from "@/lib/services/admin.service";
+import { getAdminGlobalPrograms, listOrganizations } from "@/lib/services/admin.service";
 import { LocalDate } from "@/components/shared/local-date";
 import { pluralize } from "@/lib/utils/formatting";
 import { Globe, Search } from "lucide-react";
@@ -20,7 +20,7 @@ interface PageProps {
 }
 
 type GlobalProgramRow = Awaited<ReturnType<typeof getAdminGlobalPrograms>>["items"][number];
-type Clinic = Awaited<ReturnType<typeof listClerkOrganizations>>;
+type Clinic = Awaited<ReturnType<typeof listOrganizations>>;
 
 function buildColumns(clinics: Clinic): Column<GlobalProgramRow>[] {
   return [
@@ -106,7 +106,7 @@ export default async function AdminGlobalProgramsPage({ searchParams }: PageProp
 
   const [{ items: programs, total, totalPages }, clinics] = await Promise.all([
     getAdminGlobalPrograms({ page, pageSize: 25, search }),
-    listClerkOrganizations(),
+    listOrganizations(),
   ]);
 
   const columns = buildColumns(clinics);

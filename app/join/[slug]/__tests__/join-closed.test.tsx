@@ -31,7 +31,6 @@ vi.mock("@/components/branding/brand-style", () => ({ BrandStyle: () => null }))
 vi.mock("@/components/branding/org-identity", () => ({ OrgIdentity: () => null }));
 vi.mock("@/lib/clubs/join-token", () => ({ JOIN_COOKIE: "club_join", verifyJoinToken: vi.fn(() => true) }));
 vi.mock("../join-code-form", () => ({ JoinCodeForm: () => "JOIN_FORM" }));
-vi.mock("../complete/activate-org", () => ({ ActivateOrg: ({ next }: { next?: string }) => `ACTIVATE:${next}` }));
 
 import { getClubBySlug } from "@/lib/services/club.service";
 import { enrollClubMember } from "@/lib/services/club-member.service";
@@ -62,8 +61,7 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
   });
 
   it("complete page enrolls the member", async () => {
-    const html = renderToStaticMarkup(await JoinCompletePage(params));
-    expect(html).toContain("ACTIVATE");
+    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/onboarding/client");
     expect(enrollClubMember).toHaveBeenCalled();
   });
 
@@ -73,8 +71,7 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
     vi.mocked(getClubBySlug).mockResolvedValue({ clerkOrgId: "org_club", openJoin: true } as any);
     const html = renderToStaticMarkup(await JoinClubPage(params));
     expect(html).not.toContain("JOIN_FORM");
-    const done = renderToStaticMarkup(await JoinCompletePage(params));
-    expect(done).toContain("ACTIVATE:/onboarding/client");
+    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/onboarding/client");
     vi.mocked(verifyJoinToken).mockReturnValue(true as any);
   });
 
@@ -84,7 +81,6 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
     vi.mocked(prisma.memberSubscription.findUnique).mockResolvedValue({
       status: "TRIALING", stripeSubscriptionId: null, trialEndsAt: new Date(0),
     } as any);
-    const html = renderToStaticMarkup(await JoinCompletePage(params));
-    expect(html).toContain("ACTIVATE:/join/pine/checkout");
+    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/join/pine/checkout");
   });
 });

@@ -184,29 +184,6 @@ export async function fulfillProgramPurchase(
     }
   }
 
-  // Ensure org membership. Skip entirely if the buyer is already in this org
-  // (avoids an unnecessary Clerk call and its membership-quota consumption).
-  // Otherwise ignore "already a member" errors from Clerk; rethrow anything else.
-  if (dbExisting?.clerkOrgId !== orgId) {
-    try {
-      await clerk.organizations.createOrganizationMembership({
-        organizationId: orgId,
-        userId: clerkUserId,
-        role: "org:member",
-      });
-    } catch (err: unknown) {
-      const alreadyMember =
-        !!err && typeof err === "object" && "errors" in err &&
-        Array.isArray((err as { errors?: unknown }).errors) &&
-        (err as { errors: Array<{ code?: string; message?: string }> }).errors.some(
-          (e) =>
-            (typeof e?.code === "string" && e.code.includes("already_a_member")) ||
-            (typeof e?.message === "string" && /already a member/i.test(e.message))
-        );
-      if (!alreadyMember) throw err;
-    }
-  }
-
   // Upsert DB user as an onboarded CLIENT in the trainer's org. An existing
   // row here is a CLIENT of this org or org-less (canAssignPurchaseTo), so
   // setting the org never moves anyone; role and clerkId are left alone.

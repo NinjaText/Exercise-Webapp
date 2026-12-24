@@ -80,7 +80,10 @@ describe("completeTrainerOnboarding club guard", () => {
   it("first-time trainer-org signup is unchanged (regression)", async () => {
     await expect(completeTrainerOnboarding(trainerForm)).rejects.toThrow(/^REDIRECT:\/billing$/);
     expect(getCapabilitiesForUser).not.toHaveBeenCalled();
-    expect(clerk.createOrganization).toHaveBeenCalledWith({ name: "Clinic", createdBy: "clerk_1", maxAllowedMemberships: 20 });
+    expect(clerk.createOrganization).not.toHaveBeenCalled();
+    expect(prisma.organization.create).toHaveBeenCalledWith({
+      data: { clerkOrgId: expect.stringMatching(/^org_/), name: "Clinic" },
+    });
     expect(prisma.trainerSubscription.create).toHaveBeenCalled();
   });
 
@@ -88,7 +91,10 @@ describe("completeTrainerOnboarding club guard", () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "u1", role: "TRAINER", clerkOrgId: null } as any);
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(trainerOrgCaps);
     await expect(completeTrainerOnboarding(trainerForm)).rejects.toThrow(/^REDIRECT:\/billing$/);
-    expect(clerk.createOrganization).toHaveBeenCalled();
+    expect(clerk.createOrganization).not.toHaveBeenCalled();
+    expect(prisma.organization.create).toHaveBeenCalledWith({
+      data: { clerkOrgId: expect.stringMatching(/^org_/), name: "Clinic" },
+    });
   });
 });
 

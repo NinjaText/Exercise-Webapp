@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach } from 'vitest'
 
-// Clerk is only used for auth + the best-effort name sync after a DB save.
+// Clerk is only used for auth; renames never reach Clerk.
 const mockUpdateOrganization = vi.fn().mockResolvedValue({})
 const mockClerkGetOrganization = vi.fn()
 
@@ -134,7 +134,7 @@ it('rejects a blank name before touching the DB', async () => {
   expect(mockUpsertOrganizationProfile).not.toHaveBeenCalled()
 })
 
-it('saves to the DB, then syncs the name to Clerk', async () => {
+it('saves to the DB and never renames a Clerk organization', async () => {
   const result = await saveOrganizationProfile({
     organizationName: '  New Name  ', tagline: 'Old tagline', phone: '555',
   })
@@ -148,33 +148,13 @@ it('saves to the DB, then syncs the name to Clerk', async () => {
     address: '',
     exerciseSourcePreference: 'BOTH',
   })
-  expect(mockUpdateOrganization).toHaveBeenCalledWith('org_1', { name: 'New Name' })
-  // DB first, then Clerk.
-  expect(mockUpsertOrganizationProfile.mock.invocationCallOrder[0])
-    .toBeLessThan(mockUpdateOrganization.mock.invocationCallOrder[0])
+  expect(mockUpdateOrganization).not.toHaveBeenCalled()
   expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith('/settings/clinic')
   // The org name feeds the branded display name, so the branding cache is expired.
   expect(mockExpireBranding).toHaveBeenCalledWith('org_1')
 })
 
-it('never writes publicMetadata to Clerk', async () => {
-  await saveOrganizationProfile({ organizationName: 'New Name' })
-  for (const call of mockUpdateOrganization.mock.calls) {
-    expect(call[1]).not.toHaveProperty('publicMetadata')
-  }
-})
-
-it('still succeeds (and logs) when the Clerk name sync fails — the DB is canonical', async () => {
-  const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-  mockUpdateOrganization.mockRejectedValue(new Error('Clerk down'))
-  const result = await saveOrganizationProfile({ organizationName: 'New Name', tagline: 'Old tagline' })
-  expect(result).toEqual({ success: true })
-  expect(errSpy).toHaveBeenCalled()
-  expect(mockLogAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'CLINIC_SETTINGS_UPDATED' }))
-  errSpy.mockRestore()
-})
-
-it('fails when the DB save fails, without syncing to Clerk or logging', async () => {
+it('fails when the DB save fails, without logging', async () => {
   const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   mockUpsertOrganizationProfile.mockRejectedValue(new Error('db down'))
   const result = await saveOrganizationProfile({ organizationName: 'New Name' })

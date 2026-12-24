@@ -1,8 +1,8 @@
 "use server";
 
-import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { ORG_MEMBER_LIMIT } from "@/lib/clerk-org-limits";
+import { newOrgId } from "@/lib/orgs/org-id";
 import { redirect } from "next/navigation";
 import { stripe } from "@/lib/stripe";
 import { logUserAudit, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
@@ -85,15 +85,9 @@ export async function completeTrainerOnboarding(data: {
     if (previousOrg) {
       orgId = previousOrg.clerkOrgId;
     } else {
-      const client = await clerkClient();
-      const org = await client.organizations.createOrganization({
-        name: organizationName,
-        createdBy: userId,
-        maxAllowedMemberships: ORG_MEMBER_LIMIT,
-      });
-      orgId = org.id;
+      orgId = newOrgId();
 
-      // The DB Organization row is the canonical org profile.
+      // The DB Organization row is the org; there is no Clerk organization.
       await prisma.organization.create({
         data: { clerkOrgId: orgId, name: organizationName },
       });

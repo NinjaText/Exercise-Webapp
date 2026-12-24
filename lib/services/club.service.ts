@@ -1,7 +1,7 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import type { Organization, OrgType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ORG_MEMBER_LIMIT } from "@/lib/clerk-org-limits";
+import { newOrgId } from "@/lib/orgs/org-id";
 import { getOrgType } from "@/lib/org-capabilities";
 import { normalizeJoinCode } from "@/lib/clubs/join-token";
 import { getProgramSchedulingType } from "@/lib/utils/program-scheduling";
@@ -225,15 +225,7 @@ async function archiveReplacedPrices(clerkOrgId: string, priceIds: string[]) {
   }
 }
 
-async function deleteClerkOrg(client: Awaited<ReturnType<typeof clerkClient>>, clerkOrgId: string) {
-  try {
-    await client.organizations.deleteOrganization(clerkOrgId);
-  } catch (err) {
-    console.error("[club] rollback couldn't delete Clerk org; delete it by hand:", clerkOrgId, err);
-  }
-}
-
-/** Best effort: deleting the Clerk org leaves the house coach's Clerk user behind. */
+/** Best effort: a rolled-back club must not leave the house coach's Clerk user behind. */
 async function deleteHouseCoachClerkUser(client: Awaited<ReturnType<typeof clerkClient>>, clerkOrgId: string) {
   try {
     const found = await client.users.getUserList({ externalId: [`house-coach:${clerkOrgId}`], limit: 1 });
@@ -244,13 +236,11 @@ async function deleteHouseCoachClerkUser(client: Awaited<ReturnType<typeof clerk
 }
 
 /**
- * Creates the Clerk org, its Stripe prices and its CLUB row, then the club's
- * house coach. No `createdBy`: that would make the admin a member, and the
- * organizationMembership.created webhook would then move the admin's own DB
- * user into the club. Every check runs
- * before anything is created. The Clerk org comes before the prices so their
- * metadata carries its id; any later failure archives the prices (and their
- * new products) and deletes the org.
+ * Creates the club's id, its Stripe prices and its CLUB row, then the club's
+ * house coach. Orgs live only in our DB (app-generated `org_` id); there is no
+ * Clerk organization. Every check runs before anything is created. The id
+ * comes before the prices so their metadata carries it; any later failure
+ * archives the prices (and their new products) and removes the DB rows.
  */
 export async function createClub(input: ClubInput): Promise<Organization> {
   await assertSlugFree(input.joinSlug);
@@ -258,14 +248,11 @@ export async function createClub(input: ClubInput): Promise<Organization> {
   await assertClubPrograms("resource", input.resourceProgramIds, null);
 
   const client = await clerkClient();
-  const clerkOrg = await client.organizations.createOrganization({
-    name: input.name,
-    maxAllowedMemberships: ORG_MEMBER_LIMIT,
-  });
+  const clerkOrgId = newOrgId();
   const created: EnsuredClubPrice[] = [];
   const price = async (kind: ClubPriceKind, amountCents: number) => {
     const r = await ensureClubPrice({
-      clerkOrgId: clerkOrg.id, clubName: input.name, kind, amountCents, currentPriceId: null,
+      clerkOrgId, clubName: input.name, kind, amountCents, currentPriceId: null,
     });
     created.push(r);
     return r.priceId;
@@ -281,7 +268,7 @@ export async function createClub(input: ClubInput): Promise<Organization> {
       // keeps the product look and shows the club's name on /join, /billing
       // and trial emails.
       data: {
-        clerkOrgId: clerkOrg.id,
+        clerkOrgId,
         type: "CLUB",
         brandingEnabled: true,
         ...clubData(input, { stripePriceId, coachingStripePriceId }),
@@ -289,23 +276,21 @@ export async function createClub(input: ClubInput): Promise<Organization> {
     });
   } catch (err) {
     await rollbackClubPrices(created);
-    await deleteClerkOrg(client, clerkOrg.id);
     throw err;
   }
 
   try {
     await ensureHouseCoach(org);
   } catch (err) {
-    console.error("House coach creation failed; rolling back club", clerkOrg.id, err);
-    await prisma.organization.delete({ where: { clerkOrgId: clerkOrg.id } }).catch(() => {});
+    console.error("House coach creation failed; rolling back club", clerkOrgId, err);
+    await prisma.organization.delete({ where: { clerkOrgId } }).catch(() => {});
     // ensureHouseCoach may have upserted the DB user before failing; the org is brand new, so only it can be here.
-    await prisma.user.deleteMany({ where: { clerkOrgId: clerkOrg.id, role: "TRAINER" } }).catch(() => {});
-    await deleteHouseCoachClerkUser(client, clerkOrg.id);
-    await deleteClerkOrg(client, clerkOrg.id);
+    await prisma.user.deleteMany({ where: { clerkOrgId: clerkOrgId, role: "TRAINER" } }).catch(() => {});
+    await deleteHouseCoachClerkUser(client, clerkOrgId);
     await rollbackClubPrices(created);
     throw new ClubError("house_coach_failed", "Couldn't set up the club's coach account, so the club wasn't created.");
   }
-  return prisma.organization.findUniqueOrThrow({ where: { clerkOrgId: clerkOrg.id } });
+  return prisma.organization.findUniqueOrThrow({ where: { clerkOrgId } });
 }
 
 /**
@@ -356,10 +341,6 @@ export async function updateClub(clerkOrgId: string, input: ClubUpdateInput): Pr
       coachingStripePriceId = null;
     } else if (input.coachingAmountCents !== KEEP_PRICE) {
       coachingStripePriceId = await price("coaching", input.coachingAmountCents, coachingStripePriceId);
-    }
-    if (org.name !== input.name) {
-      const client = await clerkClient();
-      await client.organizations.updateOrganization(clerkOrgId, { name: input.name });
     }
     updated = await prisma.organization.update({
       where: { clerkOrgId },

@@ -9,11 +9,12 @@ vi.mock('@clerk/nextjs/server', () => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     exercise: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
+    organization: { findMany: vi.fn() },
   },
 }))
 
 import { prisma } from '@/lib/prisma'
-import { listClerkOrganizations, getAllExercises } from '../admin.service'
+import { listOrganizations, getAllExercises } from '../admin.service'
 
 const mockFindMany = vi.mocked(prisma.exercise.findMany)
 
@@ -21,22 +22,23 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('listClerkOrganizations', () => {
-  it('maps Clerk organizations to id/name pairs, requesting up to 100', async () => {
-    mockGetOrganizationList.mockResolvedValue({
-      data: [
-        { id: 'org_1', name: 'Riverside Clinic' },
-        { id: 'org_2', name: 'Downtown PT' },
-      ],
-      totalCount: 2,
+describe('listOrganizations', () => {
+  it('lists DB organizations as id (clerkOrgId)/name pairs sorted by name, without calling Clerk', async () => {
+    vi.mocked(prisma.organization.findMany).mockResolvedValue([
+      { clerkOrgId: 'org_2', name: 'Downtown PT' },
+      { clerkOrgId: 'org_1', name: 'Riverside Clinic' },
+    ] as any)
+
+    const result = await listOrganizations()
+
+    expect(prisma.organization.findMany).toHaveBeenCalledWith({
+      select: { clerkOrgId: true, name: true },
+      orderBy: { name: 'asc' },
     })
-
-    const result = await listClerkOrganizations()
-
-    expect(mockGetOrganizationList).toHaveBeenCalledWith({ limit: 100 })
+    expect(mockGetOrganizationList).not.toHaveBeenCalled()
     expect(result).toEqual([
-      { id: 'org_1', name: 'Riverside Clinic' },
       { id: 'org_2', name: 'Downtown PT' },
+      { id: 'org_1', name: 'Riverside Clinic' },
     ])
   })
 })
