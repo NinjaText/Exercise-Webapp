@@ -58,7 +58,8 @@ export async function bulkInviteAction(
     trainerCaller = dbUser;
   }
 
-  const uniqueEmails = [...new Set(emails)];
+  // Normalize before de-duplicating so "A@x.com" and "a@x.com" are one invite.
+  const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const results: InviteEmailResult[] = [];
 
   // Plan client cap: invite as many as fit, refuse the rest with the reason.

@@ -7,7 +7,7 @@
 export type ClerkOrgSnap = { id: string; name: string };
 export type ClerkMemberSnap = { orgId: string; clerkUserId: string; primaryEmail: string | null; houseCoach: boolean };
 export type ClerkInviteSnap = { orgId: string; email: string; expiresAt: number; publicMetadata: Record<string, unknown> };
-export type DbUserSnap = { id: string; clerkId: string; clerkOrgId: string | null };
+export type DbUserSnap = { id: string; clerkId: string; email: string; clerkOrgId: string | null; isActive: boolean };
 
 export type MigrationPlan = {
   createOrgs: ClerkOrgSnap[];
@@ -29,7 +29,9 @@ export type MigrationInput = {
   invites: ClerkInviteSnap[];
   dbOrgIds: Set<string>;
   dbUsers: DbUserSnap[];
-  existingPendingInvites: { orgId: string; email: string }[];
+  /** Every DB OrgInvitation (org, email), whatever its status: a revoked or
+   * accepted row must not be recreated from a still-pending Clerk invite. */
+  existingInvites: { orgId: string; email: string }[];
 };
 
 const norm = (email: string) => email.trim().toLowerCase();
@@ -56,10 +58,43 @@ export function planOrgMembershipMigration(input: MigrationInput): MigrationPlan
     plan.createOrgs.push(org);
   }
 
-  // (org,email) pairs that already have, or will have, a pending DB invite.
-  const pending = new Set(input.existingPendingInvites.map((i) => key(i.orgId, norm(i.email))));
+  const dbByClerkId = new Map(input.dbUsers.map((u) => [u.clerkId, u]));
+  const orgOf = new Map(input.dbUsers.map((u) => [u.id, u.clerkOrgId]));
 
-  // Pending Clerk invitations first so they keep their original expiry.
+  // Members with a DB row first, so invites below see the orgs filled here.
+  const rowless: ClerkMemberSnap[] = [];
+  for (const m of input.members) {
+    if (m.houseCoach) {
+      plan.skipped.push({ reason: "house-coach", detail: `${m.clerkUserId} in ${m.orgId}` });
+      continue;
+    }
+    const dbUser = dbByClerkId.get(m.clerkUserId);
+    if (!dbUser) {
+      rowless.push(m);
+      continue;
+    }
+    const current = orgOf.get(dbUser.id) ?? null;
+    if (current === null) {
+      if (dbUser.isActive === false) {
+        plan.skipped.push({ reason: "inactive-user", detail: `${dbUser.id} in ${m.orgId}` });
+        continue;
+      }
+      plan.fillUserOrg.push({ userId: dbUser.id, orgId: m.orgId });
+      orgOf.set(dbUser.id, m.orgId);
+    } else if (current !== m.orgId) {
+      plan.mismatches.push({ userId: dbUser.id, dbOrgId: current, clerkOrgId: m.orgId });
+    }
+  }
+
+  // (org,email) pairs that already have (any status), or will have, a DB invite,
+  // plus pairs whose DB user is already in that org — none get a new invite.
+  const covered = new Set(input.existingInvites.map((i) => key(i.orgId, norm(i.email))));
+  for (const u of input.dbUsers) {
+    const org = orgOf.get(u.id);
+    if (org && u.email) covered.add(key(org, norm(u.email)));
+  }
+
+  // Pending Clerk invitations before synthetic ones so they keep their original expiry.
   for (const inv of input.invites) {
     const email = norm(inv.email);
     if (!email) {
@@ -67,8 +102,8 @@ export function planOrgMembershipMigration(input: MigrationInput): MigrationPlan
       continue;
     }
     const k = key(inv.orgId, email);
-    if (pending.has(k)) continue;
-    pending.add(k);
+    if (covered.has(k)) continue;
+    covered.add(k);
     const md = inv.publicMetadata ?? {};
     const profile: { firstName?: string; lastName?: string; phone?: string } = {};
     const firstName = str(md.invitedFirstName);
@@ -80,33 +115,15 @@ export function planOrgMembershipMigration(input: MigrationInput): MigrationPlan
     plan.copyInvites.push({ orgId: inv.orgId, email, expiresAt: new Date(inv.expiresAt), profile });
   }
 
-  const dbByClerkId = new Map(input.dbUsers.map((u) => [u.clerkId, u]));
-  const orgOf = new Map(input.dbUsers.map((u) => [u.id, u.clerkOrgId]));
-
-  for (const m of input.members) {
-    if (m.houseCoach) {
-      plan.skipped.push({ reason: "house-coach", detail: `${m.clerkUserId} in ${m.orgId}` });
-      continue;
-    }
-    const dbUser = dbByClerkId.get(m.clerkUserId);
-    if (dbUser) {
-      const current = orgOf.get(dbUser.id) ?? null;
-      if (current === null) {
-        plan.fillUserOrg.push({ userId: dbUser.id, orgId: m.orgId });
-        orgOf.set(dbUser.id, m.orgId);
-      } else if (current !== m.orgId) {
-        plan.mismatches.push({ userId: dbUser.id, dbOrgId: current, clerkOrgId: m.orgId });
-      }
-      continue;
-    }
+  for (const m of rowless) {
     const email = m.primaryEmail ? norm(m.primaryEmail) : "";
     if (!email) {
       plan.skipped.push({ reason: "member-without-email", detail: `${m.clerkUserId} in ${m.orgId}` });
       continue;
     }
     const k = key(m.orgId, email);
-    if (pending.has(k)) continue;
-    pending.add(k);
+    if (covered.has(k)) continue;
+    covered.add(k);
     plan.syntheticInvites.push({ orgId: m.orgId, email });
   }
 

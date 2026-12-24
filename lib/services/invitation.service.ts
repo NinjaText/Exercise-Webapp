@@ -10,15 +10,27 @@ export interface OrgInvitation {
   expiresAt: number;
 }
 
+const HISTORY_LIMIT = 100;
+
+/**
+ * Every PENDING invite (never capped, so none vanish behind old history) plus
+ * the newest 100 non-PENDING rows, newest first.
+ */
 export async function getOrgInvitations(clerkOrgId: string): Promise<OrgInvitation[]> {
-  const rows = await prisma.orgInvitation.findMany({
-    where: { clerkOrgId },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  const [pending, history] = await Promise.all([
+    prisma.orgInvitation.findMany({
+      where: { clerkOrgId, status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.orgInvitation.findMany({
+      where: { clerkOrgId, status: { not: "PENDING" } },
+      orderBy: { createdAt: "desc" },
+      take: HISTORY_LIMIT,
+    }),
+  ]);
   const now = Date.now();
 
-  return rows
+  return [...pending, ...history]
     .map((row) => {
       const stored = row.status.toLowerCase() as InvitationStatus;
       // Expiry is computed at read time; the row is only written lazily.
@@ -33,4 +45,11 @@ export async function getOrgInvitations(clerkOrgId: string): Promise<OrgInvitati
       };
     })
     .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/** Unexpired PENDING invites for the org — the seats they hold count against client caps. */
+export async function countPendingOrgInvitations(clerkOrgId: string): Promise<number> {
+  return prisma.orgInvitation.count({
+    where: { clerkOrgId, status: "PENDING", expiresAt: { gt: new Date() } },
+  });
 }

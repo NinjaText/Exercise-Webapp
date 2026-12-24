@@ -1,6 +1,6 @@
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOrgInvitations } from "@/lib/services/invitation.service";
+import { countPendingOrgInvitations } from "@/lib/services/invitation.service";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { isBillingExempt } from "@/lib/billing/exempt";
 import { TIER_CONFIG, type PlanTier } from "@/lib/stripe-config";
@@ -41,9 +41,9 @@ export function evaluateClientLimit(args: {
 }
 
 /**
- * Active clients in the org plus pending Clerk invitations — an accepted
- * invitation becomes a client, so pending ones count against the cap. A Clerk
- * failure listing invitations falls back to counting clients only.
+ * Active clients in the org plus unexpired pending invitations — an accepted
+ * invitation becomes a client, so pending ones count against the cap. A
+ * failure counting invitations falls back to counting clients only.
  */
 async function countClientSeats(clerkOrgId: string): Promise<number> {
   const clients = await prisma.user.count({
@@ -51,10 +51,9 @@ async function countClientSeats(clerkOrgId: string): Promise<number> {
   });
   let pending = 0;
   try {
-    const invitations = await getOrgInvitations(clerkOrgId);
-    pending = invitations.filter((i) => i.status === "pending").length;
+    pending = await countPendingOrgInvitations(clerkOrgId);
   } catch (err) {
-    console.error("[client-limit] couldn't list invitations; counting clients only:", err);
+    console.error("[client-limit] couldn't count invitations; counting clients only:", err);
   }
   return clients + pending;
 }

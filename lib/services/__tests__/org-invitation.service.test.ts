@@ -95,8 +95,9 @@ describe("createOrgInvitation", () => {
     const arg = m.createInvitation.mock.calls[0][0];
     expect(arg).toMatchObject({
       emailAddress: "sam@example.com", notify: false, ignoreExisting: true, expiresInDays: 30,
-      publicMetadata: { orgInvitationId: "inv1" },
     });
+    // Clerk copies invitation publicMetadata onto the user forever; nothing reads it.
+    expect(arg.publicMetadata).toBeUndefined();
     expect(arg.redirectUrl).toMatch(/^https:\/\/app\.test\/invite\/[A-Za-z0-9_-]+$/);
     expect(m.invUpdate).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "inv1" }, data: { clerkInvitationId: "cinv1" },

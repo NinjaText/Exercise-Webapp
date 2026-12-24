@@ -38,10 +38,11 @@ export async function attachUserToOrg(args: {
   const existing = await prisma.user.findUnique({ where: { clerkId: clerkUser.id } });
   if (existing && !canAssignPurchaseTo(existing, orgId)) return { ok: false, reason: "other_account" };
 
+  // No `email` here: User.email is unique, so overwriting it could collide
+  // with another row and fail the join. The user.updated webhook syncs it.
   const update = {
     clerkOrgId: orgId,
     imageUrl: clerkUser.imageUrl,
-    email,
     ...(onboarded ? { onboarded: true } : {}),
   };
   const create = {
@@ -63,11 +64,24 @@ export async function attachUserToOrg(args: {
   } catch (err) {
     // Mongo upserts aren't atomic: a concurrent writer can create the same
     // clerkId between our find and insert. Re-read, re-check, and update.
-    if ((err as { code?: string }).code !== "P2002") throw err;
+    if (!isClerkIdConflict(err)) throw err;
     const raced = await prisma.user.findUnique({ where: { clerkId: clerkUser.id } });
     if (!raced) throw err;
     if (!canAssignPurchaseTo(raced, orgId)) return { ok: false, reason: "other_account" };
     const user = await prisma.user.update({ where: { clerkId: clerkUser.id }, data: update });
     return { ok: true, user, created: false };
   }
+}
+
+/**
+ * A P2002 on clerkId (or with an unknown target). Conflicts on other unique
+ * fields (e.g. email) aren't a race on this user, so they're rethrown.
+ */
+function isClerkIdConflict(err: unknown): boolean {
+  const e = err as { code?: string; meta?: { target?: unknown } };
+  if (e.code !== "P2002") return false;
+  const target = e.meta?.target;
+  if (typeof target === "string") return target.includes("clerkId");
+  if (Array.isArray(target)) return target.some((t) => String(t).includes("clerkId"));
+  return true;
 }

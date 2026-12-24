@@ -59,4 +59,11 @@ describe('bulkInviteAction', () => {
     expect(logAudit).toHaveBeenCalledTimes(1)
     expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'USER_INVITED', targetLabel: 'a@x.com' }))
   })
+
+  it('normalizes emails before de-duplicating, so case/space variants send one invite', async () => {
+    const result = await bulkInviteAction(['A@x.com', ' a@x.com ', 'a@x.com'])
+    expect(createOrgInvitation).toHaveBeenCalledTimes(1)
+    expect(createOrgInvitation).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@x.com' }))
+    expect(result).toEqual({ success: true, results: [{ email: 'a@x.com', success: true }] })
+  })
 })

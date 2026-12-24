@@ -130,7 +130,6 @@ export async function createOrgInvitation(args: {
         ignoreExisting: true,
         redirectUrl: inviteLink,
         expiresInDays: INVITE_EXPIRY_DAYS,
-        publicMetadata: { orgInvitationId: row.id },
       });
       saved = await prisma.orgInvitation.update({
         where: { id: row.id },

@@ -18,9 +18,11 @@ import {
  * Reads Clerk only (orgs, memberships, pending org invitations). It never
  * revokes Clerk invitations, creates Clerk tickets or sends email. Writes:
  *   - Organization rows for Clerk orgs missing in the DB
- *   - User.clerkOrgId where it is currently unset
+ *   - User.clerkOrgId where it is currently unset (inactive users are skipped)
  *   - PENDING OrgInvitation rows (copied Clerk invites, plus synthetic ones for
- *     Clerk members with no DB row), invitedById = null
+ *     Clerk members with no DB row), invitedById = null. No invite is created
+ *     for an (org, email) that already has a DB invite of any status, or whose
+ *     DB user is already in that org.
  * Mismatches (Clerk org != DB org) are reported only.
  * Run before deploy, then again right after deploy. Safe to re-run.
  */
@@ -115,10 +117,11 @@ async function main() {
   }));
 
   // --- Read DB ---
-  const [dbOrgs, dbUsers, pendingRows] = await Promise.all([
+  const [dbOrgs, dbUsers, inviteRows] = await Promise.all([
     prisma.organization.findMany({ select: { clerkOrgId: true } }),
-    prisma.user.findMany({ select: { id: true, clerkId: true, clerkOrgId: true } }),
-    prisma.orgInvitation.findMany({ where: { status: "PENDING" }, select: { clerkOrgId: true, email: true } }),
+    prisma.user.findMany({ select: { id: true, clerkId: true, email: true, clerkOrgId: true, isActive: true } }),
+    // Every status: a revoked/accepted row must not be recreated from Clerk.
+    prisma.orgInvitation.findMany({ select: { clerkOrgId: true, email: true } }),
   ]);
 
   const plan = planOrgMembershipMigration({
@@ -126,8 +129,14 @@ async function main() {
     members,
     invites,
     dbOrgIds: new Set(dbOrgs.map((o) => o.clerkOrgId)),
-    dbUsers: dbUsers.map((u) => ({ id: u.id, clerkId: u.clerkId, clerkOrgId: u.clerkOrgId ?? null })),
-    existingPendingInvites: pendingRows.map((r) => ({ orgId: r.clerkOrgId, email: r.email })),
+    dbUsers: dbUsers.map((u) => ({
+      id: u.id,
+      clerkId: u.clerkId,
+      email: u.email,
+      clerkOrgId: u.clerkOrgId ?? null,
+      isActive: u.isActive,
+    })),
+    existingInvites: inviteRows.map((r) => ({ orgId: r.clerkOrgId, email: r.email })),
   });
 
   // --- Apply ---
@@ -179,6 +188,7 @@ async function main() {
   console.log(`  ${plan.createOrgs.length} organizations ${will}created`);
   for (const o of plan.createOrgs) console.log(`    ${o.id}  ${o.name}`);
   console.log(`  ${plan.fillUserOrg.length} users ${will}filled with clerkOrgId`);
+  for (const f of plan.fillUserOrg) console.log(`    user ${f.userId} -> ${f.orgId}`);
   console.log(`  ${plan.copyInvites.length} Clerk invitations ${will}copied to DB`);
   console.log(`  ${plan.syntheticInvites.length} synthetic invites ${will}created (members with no DB row)`);
   for (const s of plan.syntheticInvites) console.log(`    ${s.orgId}  ${s.email}`);

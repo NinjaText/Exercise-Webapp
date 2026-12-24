@@ -6,11 +6,11 @@ vi.mock("@/lib/prisma", () => ({
     trainerSubscription: { findUnique: vi.fn(), findFirst: vi.fn() },
   },
 }));
-vi.mock("@/lib/services/invitation.service", () => ({ getOrgInvitations: vi.fn() }));
+vi.mock("@/lib/services/invitation.service", () => ({ countPendingOrgInvitations: vi.fn() }));
 vi.mock("@/lib/org-capabilities.server", () => ({ getCapabilitiesForUser: vi.fn() }));
 
 import { prisma } from "@/lib/prisma";
-import { getOrgInvitations } from "@/lib/services/invitation.service";
+import { countPendingOrgInvitations } from "@/lib/services/invitation.service";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
 import { checkClientLimit, evaluateClientLimit } from "@/lib/billing/client-limit";
@@ -25,10 +25,7 @@ beforeEach(() => {
   vi.mocked(getCapabilitiesForUser).mockResolvedValue(trainerCaps);
   vi.mocked(prisma.trainerSubscription.findUnique).mockResolvedValue({ plan: "STARTER" } as any);
   vi.mocked(prisma.user.count).mockResolvedValue(8);
-  vi.mocked(getOrgInvitations).mockResolvedValue([
-    { id: "i1", email: "a@x.com", status: "pending" },
-    { id: "i2", email: "b@x.com", status: "accepted" },
-  ] as any);
+  vi.mocked(countPendingOrgInvitations).mockResolvedValue(1);
 });
 
 describe("evaluateClientLimit", () => {
@@ -57,6 +54,7 @@ describe("checkClientLimit", () => {
   it("counts active clients plus pending invitations", async () => {
     const r = await checkClientLimit(trainer, 1);
     expect(r).toMatchObject({ ok: true, used: 9, remaining: 1 });
+    expect(countPendingOrgInvitations).toHaveBeenCalledWith("org_t");
     expect((await checkClientLimit(trainer, 2)).ok).toBe(false);
   });
 
@@ -75,8 +73,8 @@ describe("checkClientLimit", () => {
     expect(getCapabilitiesForUser).not.toHaveBeenCalled();
   });
 
-  it("still counts clients when Clerk can't list invitations", async () => {
-    vi.mocked(getOrgInvitations).mockRejectedValue(new Error("clerk down"));
+  it("still counts clients when pending invitations can't be counted", async () => {
+    vi.mocked(countPendingOrgInvitations).mockRejectedValue(new Error("clerk down"));
     vi.mocked(prisma.user.count).mockResolvedValue(10);
     expect((await checkClientLimit(trainer, 1)).ok).toBe(false);
   });
