@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { SignIn } from "@clerk/nextjs";
 import { ConsentedSignUp } from "@/components/auth/consented-sign-up";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { BrandStyle } from "@/components/branding/brand-style";
@@ -10,14 +11,24 @@ import { clerkAuthAppearance } from "@/lib/ui/clerk-appearance";
 import { checkOrgInvitationAcceptable, findInvitationByToken } from "@/lib/services/org-invitation.service";
 import { InviteConfirm, InviteStatus } from "../invite-status";
 
+const LINK = "font-medium text-foreground underline underline-offset-4 hover:text-primary";
+
 /**
  * The link in an org invitation email. Signed out: sign up here (Clerk's
  * `__clerk_ticket` from the email button is consumed by ConsentedSignUp) or
- * sign in, then land back on this page. Signed in: read-only checks, then a
+ * sign in, then land back on this page. With no ticket (the email already had
+ * a Clerk account when the invite was sent) sign-in leads and `?mode=signup`
+ * switches to sign-up. The invited email is never shown to signed-out visitors. Signed in: read-only checks, then a
  * "Join <org>" confirmation whose button runs the accept server action.
  * Nothing is accepted on render.
  */
-export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function InvitePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ mode?: string | string[] }>;
+}) {
   const { token } = await params;
   const self = `/invite/${token}`;
   const lookup = await findInvitationByToken(token);
@@ -30,6 +41,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   if (!userId) {
     if (lookup.state === "accepted") return <InviteStatus kind="accepted" orgId={invitation.clerkOrgId} />;
     const branding = await getOrgBranding(invitation.clerkOrgId);
+    const hasTicket = Boolean(invitation.clerkInvitationId);
+    const signUpHref = `${self}?mode=signup`;
+    const leadWithSignIn = !hasTicket && (await searchParams).mode !== "signup";
     return (
       <>
         <BrandStyle branding={branding} />
@@ -37,24 +51,47 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           branding={toViewModel(branding)}
           headingMode="form"
           headline={`Join ${branding.displayName}`}
-          subhead="Create your account to accept your invitation."
+          subhead={
+            leadWithSignIn
+              ? "Sign in to accept your invitation."
+              : "Create your account to accept your invitation."
+          }
         >
           <div className="flex flex-col gap-4">
-            <ConsentedSignUp
-              routing="hash"
-              forceRedirectUrl={self}
-              signInForceRedirectUrl={self}
-              appearance={clerkAuthAppearance()}
-            />
-            <p className="text-body text-muted-foreground">
-              Already have an account?{" "}
-              <Link
-                href={`/sign-in?redirect_url=${encodeURIComponent(self)}`}
-                className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-              >
-                Sign in
-              </Link>
-            </p>
+            {leadWithSignIn ? (
+              <>
+                <SignIn
+                  routing="hash"
+                  forceRedirectUrl={self}
+                  signUpUrl={signUpHref}
+                  appearance={clerkAuthAppearance()}
+                />
+                <p className="text-body text-muted-foreground">
+                  New here?{" "}
+                  <Link href={signUpHref} className={LINK}>
+                    Create an account
+                  </Link>
+                </p>
+              </>
+            ) : (
+              <>
+                <ConsentedSignUp
+                  routing="hash"
+                  forceRedirectUrl={self}
+                  signInForceRedirectUrl={self}
+                  appearance={clerkAuthAppearance()}
+                />
+                <p className="text-body text-muted-foreground">
+                  Already have an account?{" "}
+                  <Link
+                    href={hasTicket ? `/sign-in?redirect_url=${encodeURIComponent(self)}` : self}
+                    className={LINK}
+                  >
+                    Sign in
+                  </Link>
+                </p>
+              </>
+            )}
           </div>
         </AuthShell>
       </>

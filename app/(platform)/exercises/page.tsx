@@ -50,7 +50,7 @@ export default async function ExercisesPage({ searchParams }: Props) {
   const sort = params.sort === "name_desc" ? "name_desc" : "name_asc";
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
-  // DB org first (a session can be switched to another org the user belongs to); session org covers accounts created before orgs were set up
+  // Org membership lives on the DB user row (User.clerkOrgId).
   const organizationOrgId = user.clerkOrgId ?? undefined;
 
   const exercisePhases = params.exercisePhase
