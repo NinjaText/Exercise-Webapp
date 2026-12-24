@@ -88,12 +88,6 @@ export async function createOrgInvitation(args: {
     }
   }
 
-  const prior = await prisma.orgInvitation.findMany({
-    where: { clerkOrgId: args.orgId, email, status: "PENDING" },
-    select: { id: true, clerkInvitationId: true },
-  });
-  await revokeRows(prior);
-
   const token = randomBytes(32).toString("base64url");
   const inviteLink = inviteLinkFor(token);
   const row = await prisma.orgInvitation.create({
@@ -109,6 +103,14 @@ export async function createOrgInvitation(args: {
       expiresAt: new Date(Date.now() + INVITE_EXPIRY_DAYS * 86_400_000),
     },
   });
+
+  // At most one PENDING per (org, email), even under concurrent calls: after
+  // creating ours, revoke every other PENDING sibling (incl. their Clerk tickets).
+  const siblings = await prisma.orgInvitation.findMany({
+    where: { clerkOrgId: args.orgId, email, status: "PENDING", id: { not: row.id } },
+    select: { id: true, clerkInvitationId: true },
+  });
+  await revokeRows(siblings);
 
   let saved = row;
   let href = inviteLink;
@@ -168,13 +170,21 @@ export async function createOrgInvitation(args: {
   return { ok: true, invitation, emailSent };
 }
 
-/** Revokes a PENDING invitation of this org (and, best-effort, its Clerk ticket). */
+/**
+ * Revokes an invitation of this org, and every other PENDING row for the same
+ * (org, email), so no stale token survives (and its Clerk ticket, best-effort).
+ */
 export async function revokeOrgInvitation(args: {
   orgId: string;
   invitationId: string;
 }): Promise<{ ok: boolean }> {
+  const target = await prisma.orgInvitation.findFirst({
+    where: { id: args.invitationId, clerkOrgId: args.orgId },
+    select: { clerkOrgId: true, email: true },
+  });
+  if (!target) return { ok: false };
   const rows = await prisma.orgInvitation.findMany({
-    where: { id: args.invitationId, clerkOrgId: args.orgId, status: "PENDING" },
+    where: { clerkOrgId: target.clerkOrgId, email: target.email, status: "PENDING" },
     select: { id: true, clerkInvitationId: true },
   });
   if (rows.length === 0) return { ok: false };

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const m = vi.hoisted(() => ({
   userFindFirst: vi.fn(),
   invFindMany: vi.fn(),
+  invFindFirst: vi.fn(),
   invCreate: vi.fn(),
   invUpdate: vi.fn(),
   invUpdateMany: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock("@/lib/prisma", () => ({
     user: { findFirst: m.userFindFirst },
     organization: { findUnique: m.orgFindUnique },
     orgInvitation: {
-      findMany: m.invFindMany, create: m.invCreate, update: m.invUpdate, updateMany: m.invUpdateMany,
+      findMany: m.invFindMany, findFirst: m.invFindFirst, create: m.invCreate, update: m.invUpdate, updateMany: m.invUpdateMany,
     },
   },
 }));
@@ -139,7 +140,7 @@ describe("createOrgInvitation", () => {
     ]);
     await call();
     expect(m.invFindMany.mock.calls[0][0].where).toEqual({
-      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING",
+      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING", id: { not: "inv1" },
     });
     expect(m.invUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: { in: ["old1", "old2"] }, status: "PENDING" },
@@ -147,6 +148,17 @@ describe("createOrgInvitation", () => {
     }));
     expect(m.revokeInvitation).toHaveBeenCalledTimes(1);
     expect(m.revokeInvitation).toHaveBeenCalledWith("cold1");
+  });
+
+  it("a sibling PENDING row created concurrently is revoked and the new row is not", async () => {
+    m.invFindMany.mockResolvedValue([{ id: "race1", clerkInvitationId: "crace" }]);
+    await call();
+    const where = m.invFindMany.mock.calls[0][0].where;
+    expect(where.id).toEqual({ not: "inv1" });
+    const ids = m.invUpdateMany.mock.calls[0][0].where.id.in;
+    expect(ids).toEqual(["race1"]);
+    expect(ids).not.toContain("inv1");
+    expect(m.revokeInvitation).toHaveBeenCalledWith("crace");
   });
 
   it("a failing Clerk revoke of the old ticket does not fail the invite", async () => {
@@ -200,17 +212,29 @@ describe("createOrgInvitation", () => {
 });
 
 describe("revokeOrgInvitation", () => {
-  it("only revokes PENDING rows of that org", async () => {
-    m.invFindMany.mockResolvedValue([{ id: "inv1", clerkInvitationId: "c1" }]);
+  it("revokes the invite and sibling PENDING rows of the same email, scoped to that org", async () => {
+    m.invFindFirst.mockResolvedValue({ clerkOrgId: "org_1", email: "sam@example.com" });
+    m.invFindMany.mockResolvedValue([
+      { id: "inv1", clerkInvitationId: "c1" },
+      { id: "inv2", clerkInvitationId: null },
+    ]);
     const res = await revokeOrgInvitation({ orgId: "org_1", invitationId: "inv1" });
     expect(res).toEqual({ ok: true });
-    expect(m.invFindMany.mock.calls[0][0].where).toEqual({ id: "inv1", clerkOrgId: "org_1", status: "PENDING" });
+    expect(m.invFindFirst.mock.calls[0][0].where).toEqual({ id: "inv1", clerkOrgId: "org_1" });
+    expect(m.invFindMany.mock.calls[0][0].where).toEqual({
+      clerkOrgId: "org_1", email: "sam@example.com", status: "PENDING",
+    });
+    expect(m.invUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: { in: ["inv1", "inv2"] }, status: "PENDING" },
+      data: expect.objectContaining({ status: "REVOKED" }),
+    }));
     expect(m.revokeInvitation).toHaveBeenCalledWith("c1");
   });
 
-  it("returns ok:false when nothing matches", async () => {
-    m.invFindMany.mockResolvedValue([]);
+  it("returns ok:false for another org's invite and touches nothing", async () => {
+    m.invFindFirst.mockResolvedValue(null);
     expect(await revokeOrgInvitation({ orgId: "org_1", invitationId: "x" })).toEqual({ ok: false });
+    expect(m.invFindMany).not.toHaveBeenCalled();
     expect(m.invUpdateMany).not.toHaveBeenCalled();
   });
 });
