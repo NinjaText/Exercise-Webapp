@@ -295,6 +295,36 @@ model Organization {
   @@index([houseCoachUserId])
 }
 
+enum OrgInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+model OrgInvitation {
+  id                String              @id @default(auto()) @map("_id") @db.ObjectId
+  clerkOrgId        String // org being joined
+  email             String // lower-cased, trimmed
+  role              UserRole            @default(CLIENT)
+  tokenHash         String              @unique // sha256(token); raw token only in the email link
+  status            OrgInvitationStatus @default(PENDING)
+  invitedById       String?             @db.ObjectId // User who sent it (null = system/migrated)
+  invitedFirstName  String?
+  invitedLastName   String?
+  invitedPhone      String?
+  clerkInvitationId String? // silent Clerk application invitation, if one was created
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  acceptedUserId    String?             @db.ObjectId
+  revokedAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([clerkOrgId, status])
+  @@index([email, status])
+}
+
 /// One row per admin "Manage club" visit.
 model AdminClubSession {
   id               String    @id @default(auto()) @map("_id") @db.ObjectId
