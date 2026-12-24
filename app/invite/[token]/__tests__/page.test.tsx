@@ -28,8 +28,9 @@ vi.mock("@/lib/ui/clerk-appearance", () => ({ clerkAuthAppearance: () => ({}) })
 vi.mock("@/lib/branding/types", () => ({ toViewModel: (b: unknown) => b }));
 vi.mock("@/components/branding/brand-style", () => ({ BrandStyle: () => null }));
 vi.mock("@/components/auth/auth-shell", () => ({
-  AuthShell: ({ children, subhead }: { children: React.ReactNode; subhead?: string }) => (
+  AuthShell: ({ children, subhead, headline }: { children: React.ReactNode; subhead?: string; headline?: string }) => (
     <div>
+      <h1>{headline}</h1>
       <p>{subhead}</p>
       {children}
     </div>
@@ -39,7 +40,7 @@ vi.mock("@/lib/services/org-invitation.service", () => ({
   findInvitationByToken: vi.fn(),
   checkOrgInvitationAcceptable: vi.fn(),
 }));
-vi.mock("../../invite-status", () => ({ InviteStatus: () => "STATUS", InviteConfirm: () => "CONFIRM" }));
+vi.mock("../../invite-status", () => ({ InviteStatus: () => "STATUS", InviteConfirm: () => "CONFIRM", getInviteOrgName: vi.fn(async () => "QA Fitness Studio") }));
 
 import { findInvitationByToken } from "@/lib/services/org-invitation.service";
 import InvitePage from "../page";
@@ -75,6 +76,8 @@ describe("invite page, signed out", () => {
     expect(html).toContain('href="/invite/tok?mode=signup"');
     expect(html).toContain("Create an account");
     expect(html).not.toContain("secret-invitee");
+    expect(html).toContain("Join QA Fitness Studio");
+    expect(html).not.toContain("Pine Valley");
   });
 
   it("shows sign-up on ?mode=signup with a link back to sign-in on the same page", async () => {

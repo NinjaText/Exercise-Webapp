@@ -9,7 +9,7 @@ import { getOrgBranding } from "@/lib/services/branding.service";
 import { toViewModel } from "@/lib/branding/types";
 import { clerkAuthAppearance } from "@/lib/ui/clerk-appearance";
 import { checkOrgInvitationAcceptable, findInvitationByToken } from "@/lib/services/org-invitation.service";
-import { InviteConfirm, InviteStatus } from "../invite-status";
+import { InviteConfirm, InviteStatus, getInviteOrgName } from "../invite-status";
 
 const LINK = "font-medium text-foreground underline underline-offset-4 hover:text-primary";
 
@@ -41,6 +41,7 @@ export default async function InvitePage({
   if (!userId) {
     if (lookup.state === "accepted") return <InviteStatus kind="accepted" orgId={invitation.clerkOrgId} />;
     const branding = await getOrgBranding(invitation.clerkOrgId);
+    const orgName = await getInviteOrgName(invitation.clerkOrgId, branding.displayName);
     const hasTicket = Boolean(invitation.clerkInvitationId);
     const signUpHref = `${self}?mode=signup`;
     const leadWithSignIn = !hasTicket && (await searchParams).mode !== "signup";
@@ -50,7 +51,7 @@ export default async function InvitePage({
         <AuthShell
           branding={toViewModel(branding)}
           headingMode="form"
-          headline={`Join ${branding.displayName}`}
+          headline={`Join ${orgName}`}
           subhead={
             leadWithSignIn
               ? "Sign in to accept your invitation."

@@ -3,9 +3,16 @@ import { SignOutButton } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { BrandStyle } from "@/components/branding/brand-style";
+import { prisma } from "@/lib/prisma";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import { toViewModel } from "@/lib/branding/types";
 import { acceptOrgInvitationAction } from "@/actions/org-invitation-actions";
+
+/** The inviting org's own name (branding may be disabled, so displayName can be the product name). */
+export async function getInviteOrgName(orgId: string, fallback: string): Promise<string> {
+  const org = await prisma.organization.findUnique({ where: { clerkOrgId: orgId }, select: { name: true } });
+  return org?.name || fallback;
+}
 
 export type InviteStatusKind =
   | "invalid"
@@ -104,15 +111,19 @@ export async function InviteStatus({
  */
 export async function InviteConfirm({ orgId, invitationId }: { orgId: string; invitationId: string }) {
   const branding = await getOrgBranding(orgId);
+  const orgName = await getInviteOrgName(orgId, branding.displayName);
   return (
     <>
       <BrandStyle branding={branding} />
       <AuthShell
         branding={toViewModel(branding)}
-        headline={`Join ${branding.displayName}`}
-        subhead={`You've been invited to join ${branding.displayName}.`}
+        headline={`Join ${orgName}`}
+        subhead={`You've been invited to join ${orgName}.`}
       >
-        <form action={acceptOrgInvitationAction}>
+        <form action={acceptOrgInvitationAction} className="flex flex-col items-start gap-4">
+          <p className="text-body text-muted-foreground">
+            Accepting adds your account to {orgName} so they can send you programs and track your progress.
+          </p>
           <input type="hidden" name="invitationId" value={invitationId} />
           <Button type="submit" size="lg" className="w-full sm:w-auto">Accept invitation</Button>
         </form>
