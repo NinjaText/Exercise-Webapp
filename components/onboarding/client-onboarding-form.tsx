@@ -52,7 +52,13 @@ export function clientOnboardingSteps(variant: ClientOnboardingVariant): readonl
 /** Sends the profile; a server-side refusal is shown as a toast, as before. */
 export async function submitClientOnboarding(values: ClientOnboardingValues) {
   const result = await completeClientOnboarding(buildClientOnboardingPayload(values));
-  if (result && !result.success) toast.error(result.error);
+  if (result && !result.success) {
+    if ("redirectTo" in result && result.redirectTo) {
+      window.location.assign(result.redirectTo);
+      return;
+    }
+    toast.error(result.error);
+  }
 }
 
 export function ClientOnboardingForm({ variant = "clinic" }: { variant?: ClientOnboardingVariant } = {}) {

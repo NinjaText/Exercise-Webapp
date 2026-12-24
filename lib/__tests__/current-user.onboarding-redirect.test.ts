@@ -6,16 +6,21 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT:${to}`);
   }),
 }));
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: vi.fn(async () => null) }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: vi.fn(), update: vi.fn() }, organization: { findUnique: vi.fn(), findFirst: vi.fn() } },
 }));
 
 import { prisma } from "@/lib/prisma";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { getCurrentUser } from "../current-user";
 
 const base = { id: "u1", isActive: true, onboarded: false };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(pendingInviteRedirect).mockResolvedValue(null);
+});
 
 describe("getCurrentUser un-onboarded redirects", () => {
   it("sends a not-yet-onboarded TRAINER in a member-billed org to /onboarding like any trainer", async () => {
@@ -39,5 +44,16 @@ describe("getCurrentUser un-onboarded redirects", () => {
   it("keeps a CLIENT on /onboarding/client", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...base, role: "CLIENT", clerkOrgId: "org_club" } as any);
     await expect(getCurrentUser()).rejects.toThrow(/^REDIRECT:\/onboarding\/client$/);
+  });
+
+  it("sends a row-less user with a pending invitation to accept it", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(pendingInviteRedirect).mockResolvedValue("/invite/accept?id=inv_1");
+    await expect(getCurrentUser()).rejects.toThrow(/^REDIRECT:\/invite\/accept\?id=inv_1$/);
+  });
+
+  it("sends a row-less user with no invitation to /onboarding", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    await expect(getCurrentUser()).rejects.toThrow(/^REDIRECT:\/onboarding$/);
   });
 });

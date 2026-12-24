@@ -1,4 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
 import { requireRole } from "@/lib/current-user";
 import { getExercises, getExerciseUsageForTrainer, rankExercisesByUsage } from "@/lib/services/exercise.service";
 import { listCollections } from "@/lib/services/collection.service";
@@ -13,12 +12,11 @@ export default async function NewProgramPage({
   searchParams: Promise<{ clientId?: string }>;
 }) {
   const { clientId } = await searchParams;
-  const [user, { orgId: sessionOrgId }, organizationProfile] = await Promise.all([
+  const [user, organizationProfile] = await Promise.all([
     requireRole("TRAINER"),
-    auth(),
     getOrganizationProfile().catch(() => null),
   ]);
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? undefined;
   const [exercises, usage, collections] = await Promise.all([
     // UNIVERSAL plus this org's own library — never another org's exercises.
     getExercises({ visibleToOrganizationId: organizationOrgId ?? null }),

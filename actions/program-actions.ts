@@ -1041,10 +1041,9 @@ export async function matchProgramExercisesAction(input: {
       sessionBlueprint: brief.sessionBlueprint,
     };
 
-    const { orgId } = await auth();
     const preview = await buildProgramPreviewFromBlueprint({
       ...params,
-      organizationId: user.clerkOrgId ?? orgId ?? null,
+      organizationId: user.clerkOrgId ?? null,
     });
 
     return {

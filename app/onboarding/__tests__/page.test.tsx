@@ -9,11 +9,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: vi.fn() }, trainerSubscription: { findUnique: vi.fn() } },
 }));
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: vi.fn(async () => null) }));
 vi.mock("@/lib/org-capabilities.server", () => ({ getCapabilitiesForUser: vi.fn() }));
 vi.mock("@/components/onboarding/onboarding-form", () => ({ OnboardingForm: () => null }));
 vi.mock("@/components/auth/auth-shell", () => ({ AuthShell: () => null }));
 
-import { auth } from "@clerk/nextjs/server";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { prisma } from "@/lib/prisma";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
@@ -63,9 +64,9 @@ describe("/onboarding", () => {
     await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/onboarding\/client$/);
   });
 
-  it("sends a new user who joined via an org invitation to client onboarding", async () => {
-    vi.mocked(auth).mockResolvedValueOnce({ userId: "clerk_1", orgId: "org_t", orgRole: "org:member" } as any);
+  it("sends a new user with a pending invitation to accept it", async () => {
+    vi.mocked(pendingInviteRedirect).mockResolvedValueOnce("/invite/accept?id=inv_1");
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
-    await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/onboarding\/client$/);
+    await expect(OnboardingPage()).rejects.toThrow(/^REDIRECT:\/invite\/accept\?id=inv_1$/);
   });
 });

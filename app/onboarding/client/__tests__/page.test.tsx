@@ -16,6 +16,8 @@ vi.mock("@clerk/nextjs", () => ({
   SignUp: (p: { forceRedirectUrl: string; routing: string }) =>
     React.createElement("div", { "data-testid": "sign-up", "data-redirect": p.forceRedirectUrl, "data-routing": p.routing }),
 }));
+const mockPending = vi.fn(async (): Promise<string | null> => null);
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: mockPending }));
 vi.mock("next/navigation", () => ({ redirect: mockRedirect }));
 const mockOrgFindUnique = vi.fn(async () => null);
 vi.mock("@/lib/prisma", () => ({
@@ -95,14 +97,30 @@ describe("ClientOnboardingPage", () => {
     expect(html).toContain('data-testid="onboarding-form"');
   });
 
-  it("falls back to the session orgId when there is no DB user row yet (freshly invited client)", async () => {
-    mockAuth.mockResolvedValue({ userId: "user_1", orgId: "org_from_claim" });
+  it("sends a row-less user with a pending invitation to accept it first", async () => {
+    mockAuth.mockResolvedValue({ userId: "user_1" });
+    mockFindUnique.mockResolvedValue(null);
+    mockPending.mockResolvedValueOnce("/invite/accept?id=inv_1");
+
+    await expect(ClientOnboardingPage()).rejects.toThrow("NEXT_REDIRECT:/invite/accept?id=inv_1");
+  });
+
+  it("sends an org-less CLIENT row with a pending invitation to accept it first", async () => {
+    mockAuth.mockResolvedValue({ userId: "user_1" });
+    mockFindUnique.mockResolvedValue({ role: "CLIENT", clerkOrgId: null, onboarded: false });
+    mockPending.mockResolvedValueOnce("/invite/accept?id=inv_1");
+
+    await expect(ClientOnboardingPage()).rejects.toThrow("NEXT_REDIRECT:/invite/accept?id=inv_1");
+  });
+
+  it("shows product branding to a row-less user with no pending invitation", async () => {
+    mockAuth.mockResolvedValue({ userId: "user_1" });
     mockFindUnique.mockResolvedValue(null);
     mockGetOrgBranding.mockResolvedValue(unbrandedBranding);
 
     await ClientOnboardingPage();
 
-    expect(mockGetOrgBranding).toHaveBeenCalledWith("org_from_claim");
+    expect(mockGetOrgBranding).toHaveBeenCalledWith(null);
   });
 
   it("keeps the product copy and MIA Performance name when branding is disabled", async () => {

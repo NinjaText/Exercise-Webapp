@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { auth } from "@clerk/nextjs/server";
 import { requireRole } from "@/lib/current-user";
 import * as programService from "@/lib/services/program.service";
 import { getExercises, getExerciseUsageForTrainer, rankExercisesByUsage } from "@/lib/services/exercise.service";
@@ -18,13 +17,12 @@ interface Props {
 export default async function EditProgramPage({ params }: Props) {
   const { id } = await params;
 
-  const [user, { orgId: sessionOrgId }, program, organizationProfile] = await Promise.all([
+  const [user, program, organizationProfile] = await Promise.all([
     requireRole("TRAINER"),
-    auth(),
     programService.getProgramById(id),
     getOrganizationProfile().catch(() => null),
   ]);
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? undefined;
 
   if (!program || program.trainerId !== user.id) notFound();
 

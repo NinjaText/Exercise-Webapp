@@ -22,6 +22,7 @@ import { getCapabilitiesForUser, getOrgForUser } from "@/lib/org-capabilities.se
 import { isHouseCoach } from "@/lib/services/house-coach.service";
 import { getActingAdmin } from "@/lib/clubs/admin-session";
 import { ClubAdminBanner } from "@/components/clubs/club-admin-banner";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { touchLastActive } from "@/lib/activity/last-active";
 import { ActivityHeartbeat } from "@/components/activity/activity-heartbeat";
 import { TimezoneCookie } from "@/components/shared/timezone-cookie";
@@ -46,12 +47,13 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const { userId, orgId } = await auth();
+  const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
   const user = await prisma.user.findUnique({ where: { clerkId: userId } });
   if (!user) {
-    if (orgId) redirect("/onboarding/client");
+    const invite = await pendingInviteRedirect(userId);
+    if (invite) redirect(invite);
     redirect("/onboarding");
   }
   // Deactivated accounts (e.g. a removed trainer) never reach the billing gate.

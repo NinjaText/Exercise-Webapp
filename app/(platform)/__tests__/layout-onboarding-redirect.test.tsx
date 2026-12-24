@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(async () => ({ userId: "clerk_1", orgId: "org_x" })) }));
+vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(async () => ({ userId: "clerk_1", })) }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
     throw new Error(`REDIRECT:${to}`);
   }),
 }));
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: vi.fn(async () => null) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: vi.fn() }, trainerSubscription: { findUnique: vi.fn() } } }));
 vi.mock("@/lib/org-capabilities.server", () => ({ getCapabilitiesForUser: vi.fn() }));
 vi.mock("@/lib/current-user", () => ({ isSuperAdmin: vi.fn() }));
@@ -21,6 +22,7 @@ vi.mock("@/components/branding/brand-style", () => ({ BrandStyle: () => null }))
 vi.mock("@/lib/services/branding.service", () => ({ getCurrentBranding: vi.fn(), getOrgBranding: vi.fn() }));
 
 import { prisma } from "@/lib/prisma";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
 import PlatformLayout from "../layout";
@@ -37,6 +39,17 @@ beforeEach(() => {
 });
 
 describe("platform layout onboarding redirects", () => {
+  it("sends a row-less user with a pending invitation to accept it", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(pendingInviteRedirect).mockResolvedValueOnce("/invite/accept?id=inv_1");
+    await expect(run()).rejects.toThrow(/^REDIRECT:\/invite\/accept\?id=inv_1$/);
+  });
+
+  it("sends a row-less user with no invitation to /onboarding", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    await expect(run()).rejects.toThrow(/^REDIRECT:\/onboarding$/);
+  });
+
   it("sends an un-onboarded TRAINER in a club org to /onboarding like any trainer", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "t1", role: "TRAINER", clerkOrgId: "org_club", onboarded: false } as any);
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(caps("CLUB", "TRAINER"));

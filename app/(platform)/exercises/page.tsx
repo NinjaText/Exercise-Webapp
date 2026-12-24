@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { auth } from "@clerk/nextjs/server";
 import { isSuperAdmin, requireRole } from "@/lib/current-user";
 import { getExercisesPage, getDistinctEquipment, getFavoriteExerciseIds } from "@/lib/services/exercise.service";
 import { ExerciseGrid } from "@/components/exercises/exercise-grid";
@@ -41,9 +40,8 @@ interface Props {
 }
 
 export default async function ExercisesPage({ searchParams }: Props) {
-  const [user, { orgId: sessionOrgId }, admin] = await Promise.all([
+  const [user, admin] = await Promise.all([
     requireRole("TRAINER"),
-    auth(),
     isSuperAdmin(),
   ]);
   const params = await searchParams;
@@ -53,7 +51,7 @@ export default async function ExercisesPage({ searchParams }: Props) {
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
   // DB org first (a session can be switched to another org the user belongs to); session org covers accounts created before orgs were set up
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? undefined;
 
   const exercisePhases = params.exercisePhase
     ? (params.exercisePhase.split(",").filter(Boolean) as ExercisePhase[])

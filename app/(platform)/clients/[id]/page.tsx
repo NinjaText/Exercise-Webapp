@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@clerk/nextjs/server";
 import { requireRole } from "@/lib/current-user";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getClientCoachingPanel } from "@/lib/clubs/trainer-coaching";
@@ -63,11 +62,8 @@ export default async function ClientDetailPage({ params, searchParams }: Props) 
   const { id } = await params;
   const { tab } = (await searchParams) ?? {};
   const requestedTab = resolveInitialTab(tab);
-  const [user, { orgId: sessionOrgId }] = await Promise.all([
-    requireRole("TRAINER"),
-    auth(),
-  ]);
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  const user = await requireRole("TRAINER");
+  const organizationOrgId = user.clerkOrgId ?? undefined;
   const clientIds = await getClientIdsForTrainer(user.id);
   if (!clientIds.includes(id)) notFound();
   const client = await getClientDetail(id);
