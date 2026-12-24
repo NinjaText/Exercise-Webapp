@@ -1,4 +1,4 @@
-import { clerkClient } from "@clerk/nextjs/server";
+import { prisma } from "@/lib/prisma";
 
 export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
 
@@ -11,19 +11,26 @@ export interface OrgInvitation {
 }
 
 export async function getOrgInvitations(clerkOrgId: string): Promise<OrgInvitation[]> {
-  const client = await clerkClient();
-  const { data } = await client.organizations.getOrganizationInvitationList({
-    organizationId: clerkOrgId,
-    limit: 100,
+  const rows = await prisma.orgInvitation.findMany({
+    where: { clerkOrgId },
+    orderBy: { createdAt: "desc" },
+    take: 100,
   });
+  const now = Date.now();
 
-  return data
-    .map((invite) => ({
-      id: invite.id,
-      email: invite.emailAddress,
-      status: (invite.status ?? "pending") as InvitationStatus,
-      createdAt: invite.createdAt,
-      expiresAt: invite.expiresAt,
-    }))
+  return rows
+    .map((row) => {
+      const stored = row.status.toLowerCase() as InvitationStatus;
+      // Expiry is computed at read time; the row is only written lazily.
+      const status: InvitationStatus =
+        stored === "pending" && row.expiresAt.getTime() < now ? "expired" : stored;
+      return {
+        id: row.id,
+        email: row.email,
+        status,
+        createdAt: row.createdAt.getTime(),
+        expiresAt: row.expiresAt.getTime(),
+      };
+    })
     .sort((a, b) => b.createdAt - a.createdAt);
 }
