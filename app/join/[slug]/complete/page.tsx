@@ -18,6 +18,7 @@ import { BrandStyle } from "@/components/branding/brand-style";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import type { ResolvedBranding } from "@/lib/branding/types";
 import { toViewModel } from "@/lib/branding/types";
+import { HardNavigate } from "./hard-navigate";
 
 function JoinStatusShell({
   branding, headline, subhead, children,
@@ -107,5 +108,7 @@ export default async function JoinCompletePage({ params }: { params: Promise<{ s
     const sub = await prisma.memberSubscription.findUnique({ where: { userId: memberId } });
     if (awaitingFirstCheckout(sub)) next = `/join/${slug}/checkout`;
   }
+  // The checkout step 303s to Stripe: it needs a full-page navigation (see HardNavigate).
+  if (next.endsWith("/checkout")) return <HardNavigate href={next} />;
   redirect(next);
 }

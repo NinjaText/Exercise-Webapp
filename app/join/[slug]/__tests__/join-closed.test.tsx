@@ -30,6 +30,7 @@ vi.mock("@/lib/branding/types", () => ({ toViewModel: (b: unknown) => b }));
 vi.mock("@/components/branding/brand-style", () => ({ BrandStyle: () => null }));
 vi.mock("@/components/branding/org-identity", () => ({ OrgIdentity: () => null }));
 vi.mock("@/lib/clubs/join-token", () => ({ JOIN_COOKIE: "club_join", verifyJoinToken: vi.fn(() => true) }));
+vi.mock("../complete/hard-navigate", () => ({ HardNavigate: ({ href }: { href: string }) => `HARD:${href}` }));
 vi.mock("../join-code-form", () => ({ JoinCodeForm: () => "JOIN_FORM" }));
 
 import { getClubBySlug } from "@/lib/services/club.service";
@@ -81,6 +82,7 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
     vi.mocked(prisma.memberSubscription.findUnique).mockResolvedValue({
       status: "TRIALING", stripeSubscriptionId: null, trialEndsAt: new Date(0),
     } as any);
-    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/join/pine/checkout");
+    const html = renderToStaticMarkup(await JoinCompletePage(params));
+    expect(html).toContain("HARD:/join/pine/checkout");
   });
 });
