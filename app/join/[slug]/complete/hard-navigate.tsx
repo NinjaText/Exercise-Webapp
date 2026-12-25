@@ -4,12 +4,13 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 /**
- * Full-page navigation to `href`. Used for the card-required club checkout
- * step, which is a route handler that 303s to Stripe on another origin. A
- * server `redirect()` from this page can be served as a client-side RSC
- * navigation (Clerk's forceRedirectUrl), where that cross-origin 303 fails
- * CORS and Next retries with a hard navigation, running the handler twice and
- * creating two Checkout sessions. A hard navigation hits it exactly once.
+ * Moves the new member on from /join/<slug>/complete with a full-page
+ * navigation. This page is reached by Clerk's forceRedirectUrl as a
+ * client-side transition, and continuing that transition (server `redirect()`
+ * or `router.replace`) was seen to hang on "Rendering…" in the browser pass.
+ * The card-required checkout step also needs a real navigation: it's a route
+ * handler that 303s to Stripe on another origin, and as an RSC fetch that
+ * fails CORS, Next retries, and two Checkout sessions get created.
  */
 export function HardNavigate({ href }: { href: string }) {
   useEffect(() => {

@@ -108,7 +108,6 @@ export default async function JoinCompletePage({ params }: { params: Promise<{ s
     const sub = await prisma.memberSubscription.findUnique({ where: { userId: memberId } });
     if (awaitingFirstCheckout(sub)) next = `/join/${slug}/checkout`;
   }
-  // The checkout step 303s to Stripe: it needs a full-page navigation (see HardNavigate).
-  if (next.endsWith("/checkout")) return <HardNavigate href={next} />;
-  redirect(next);
+  // The hop to `next` happens on the client (see HardNavigate).
+  return <HardNavigate href={next} />;
 }

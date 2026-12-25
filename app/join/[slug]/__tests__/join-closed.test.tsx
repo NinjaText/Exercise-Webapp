@@ -62,7 +62,8 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
   });
 
   it("complete page enrolls the member", async () => {
-    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/onboarding/client");
+    const html = renderToStaticMarkup(await JoinCompletePage(params));
+    expect(html).toContain("HARD:/onboarding/client");
     expect(enrollClubMember).toHaveBeenCalled();
   });
 
@@ -72,7 +73,7 @@ describe("/join/[slug] is open for every club (the house coach always exists)", 
     vi.mocked(getClubBySlug).mockResolvedValue({ clerkOrgId: "org_club", openJoin: true } as any);
     const html = renderToStaticMarkup(await JoinClubPage(params));
     expect(html).not.toContain("JOIN_FORM");
-    await expect(JoinCompletePage(params)).rejects.toThrow("REDIRECT:/onboarding/client");
+    expect(renderToStaticMarkup(await JoinCompletePage(params))).toContain("HARD:/onboarding/client");
     vi.mocked(verifyJoinToken).mockReturnValue(true as any);
   });
 
