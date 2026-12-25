@@ -33,6 +33,9 @@ export const PUBLIC_ROUTES = [
   // Club join pages: the code form and Clerk sign-up render before any
   // session exists. /join/<slug>/complete checks auth itself.
   "/join/(.*)",
+  // Org invitation links (app/invite/*): the invitee may have no account yet,
+  // so sign-up renders here. Accepting checks auth + verified email itself.
+  "/invite/(.*)",
   // Admin "Manage club" hand-off: /enter runs before any house-coach session
   // exists and /ended must stay reachable when the session is rejected. The
   // single-use sign-in ticket and the signed club_admin_session marker are the

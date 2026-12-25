@@ -1,6 +1,6 @@
 import { requireSuperAdmin } from "@/lib/current-user";
 import { getExercises } from "@/lib/services/exercise.service";
-import { listClerkOrganizations } from "@/lib/services/admin.service";
+import { listOrganizations } from "@/lib/services/admin.service";
 import { GlobalProgramEditorWrapper } from "../global-program-editor-wrapper";
 import { PageShell } from "@/components/shared/page-shell";
 import { BreadcrumbRegistrar } from "@/components/layout/breadcrumb-context";
@@ -11,7 +11,7 @@ export default async function NewGlobalProgramPage() {
   await requireSuperAdmin();
   const [exercises, clinics] = await Promise.all([
     getExercises(),
-    listClerkOrganizations(),
+    listOrganizations(),
   ]);
 
   return (

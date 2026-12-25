@@ -1,5 +1,4 @@
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@clerk/nextjs/server";
 import { getCurrentUser, isSuperAdmin } from "@/lib/current-user";
 import { canEditExercise } from "@/components/exercises/exercise-grid";
 import { getExerciseById } from "@/lib/services/exercise.service";
@@ -13,9 +12,8 @@ interface Props {
 
 export default async function EditExercisePage({ params }: Props) {
   const { id } = await params;
-  const [user, { orgId: sessionOrgId }, admin, exercise] = await Promise.all([
+  const [user, admin, exercise] = await Promise.all([
     getCurrentUser(),
-    auth(),
     isSuperAdmin(),
     getExerciseById(id),
   ]);
@@ -25,7 +23,7 @@ export default async function EditExercisePage({ params }: Props) {
   // (Universal is admin-curated). The library hides Edit on the same rule.
   const canEdit =
     user.role === "TRAINER" &&
-    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: user.clerkOrgId ?? sessionOrgId });
+    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: user.clerkOrgId });
   if (!canEdit) redirect(`/exercises/${id}`);
 
   return (

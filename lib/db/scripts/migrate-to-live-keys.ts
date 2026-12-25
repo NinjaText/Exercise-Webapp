@@ -2,7 +2,6 @@ import { writeFileSync } from "fs";
 import { createClerkClient } from "@clerk/nextjs/server";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
-import { ORG_MEMBER_LIMIT } from "@/lib/clerk-org-limits";
 import {
   migrateClerk,
   migrateStripe,
@@ -47,6 +46,8 @@ import {
  */
 
 const PAGE = 100;
+// Clerk free-plan member cap this historical migration created orgs with (the app no longer uses Clerk orgs).
+const ORG_MEMBER_LIMIT = 20;
 
 function requireKey(name: string, prefixes: string[]): string {
   const value = process.env[name]?.trim();

@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/services/audit-log.service", () => ({ logUserAudit: vi.fn(), AUDIT_ACTIONS: {} }));
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: vi.fn() }));
 vi.mock("@/lib/stripe", () => ({ stripe: { customers: { create: vi.fn(async () => ({ id: "cus_1" })) } } }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
@@ -36,6 +37,7 @@ vi.mock("@/lib/services/stripe-billing.service", () => ({ createTrainerCheckoutS
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
 import { completeTrainerOnboarding, completeClientOnboarding } from "../onboarding-actions";
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.mocked(auth).mockResolvedValue({ userId: "clerk_1", orgId: null } as any);
   vi.mocked(currentUser).mockResolvedValue({ emailAddresses: [{ emailAddress: "a@x.com" }], imageUrl: "" } as any);
   vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+  vi.mocked(pendingInviteRedirect).mockResolvedValue(null);
   vi.mocked(prisma.user.upsert).mockResolvedValue({ id: "u1" } as any);
   vi.mocked(prisma.trainerSubscription.findUnique).mockResolvedValue(null);
 });
@@ -77,7 +80,10 @@ describe("completeTrainerOnboarding club guard", () => {
   it("first-time trainer-org signup is unchanged (regression)", async () => {
     await expect(completeTrainerOnboarding(trainerForm)).rejects.toThrow(/^REDIRECT:\/billing$/);
     expect(getCapabilitiesForUser).not.toHaveBeenCalled();
-    expect(clerk.createOrganization).toHaveBeenCalledWith({ name: "Clinic", createdBy: "clerk_1", maxAllowedMemberships: 20 });
+    expect(clerk.createOrganization).not.toHaveBeenCalled();
+    expect(prisma.organization.create).toHaveBeenCalledWith({
+      data: { clerkOrgId: expect.stringMatching(/^org_/), name: "Clinic" },
+    });
     expect(prisma.trainerSubscription.create).toHaveBeenCalled();
   });
 
@@ -85,16 +91,18 @@ describe("completeTrainerOnboarding club guard", () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "u1", role: "TRAINER", clerkOrgId: null } as any);
     vi.mocked(getCapabilitiesForUser).mockResolvedValue(trainerOrgCaps);
     await expect(completeTrainerOnboarding(trainerForm)).rejects.toThrow(/^REDIRECT:\/billing$/);
-    expect(clerk.createOrganization).toHaveBeenCalled();
+    expect(clerk.createOrganization).not.toHaveBeenCalled();
+    expect(prisma.organization.create).toHaveBeenCalledWith({
+      data: { clerkOrgId: expect.stringMatching(/^org_/), name: "Clinic" },
+    });
   });
 });
 
 describe("completeClientOnboarding", () => {
-  it("creates a normal invited client (regression)", async () => {
-    vi.mocked(auth).mockResolvedValue({ userId: "clerk_1", orgId: "org_t" } as any);
+  it("creates an org-less client when no invite is pending", async () => {
     await expect(completeClientOnboarding({ firstName: "A", lastName: "B" })).rejects.toThrow(/^REDIRECT:\/dashboard$/);
     expect(prisma.user.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ create: expect.objectContaining({ role: "CLIENT", clerkOrgId: "org_t" }) })
+      expect.objectContaining({ create: expect.objectContaining({ role: "CLIENT", clerkOrgId: null }) })
     );
   });
 });

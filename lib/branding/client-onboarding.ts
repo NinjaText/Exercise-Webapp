@@ -6,18 +6,14 @@
  */
 
 /**
- * Which org's branding the client onboarding page shows (spec §7: "org known
- * from `auth().orgId`" — refined below). Once the DB user exists, its
- * `clerkOrgId` is canonical (clients inherit their trainer's org, same as the
- * platform layout); before that row exists — a freshly invited client still
- * inside Clerk's ticket/SignUp flow, on their first hit of this page
- * post-auth — fall back to the Clerk session's `orgId` claim. Display only:
- * nothing else is derived from this value, and all existing redirects run
- * before it's used.
+ * Which org's branding the client onboarding page shows. Once the DB user
+ * exists, its `clerkOrgId` is canonical (clients inherit their trainer's org,
+ * same as the platform layout); before that row exists, fall back to the org
+ * of the user's pending invitation. Display only.
  */
 export function resolveClientOnboardingOrgId(
   dbUser: { clerkOrgId: string | null } | null,
-  authOrgId: string | null,
+  pendingInviteOrgId: string | null,
 ): string | null {
-  return dbUser ? dbUser.clerkOrgId : authOrgId;
+  return dbUser ? dbUser.clerkOrgId : pendingInviteOrgId;
 }

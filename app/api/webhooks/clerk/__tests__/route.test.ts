@@ -22,6 +22,7 @@ vi.mock('@/lib/prisma', () => ({
     user: { deleteMany: vi.fn(), updateMany: vi.fn(), upsert: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
     auditLog: { create: vi.fn() },
     organization: { updateMany: vi.fn(), findUnique: vi.fn() },
+    orgInvitation: { findFirst: vi.fn() },
   },
 }))
 vi.mock('@/lib/services/user-deletion.service', () => ({
@@ -30,25 +31,15 @@ vi.mock('@/lib/services/user-deletion.service', () => ({
   cancelTrainerBillingForDeletion: vi.fn(),
 }))
 
-vi.mock('@/lib/services/club-member.service', () => ({ ensureMemberSubscription: vi.fn() }))
 vi.mock('@/lib/services/member-billing.service', () => ({ cancelMemberBillingForDeletion: vi.fn() }))
-vi.mock('@/lib/services/pending-program-assignment.service', () => ({
-  applyPendingAssignmentsForNewClient: vi.fn(),
-}))
-
-vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }))
-vi.mock('@/lib/services/branding.service', () => ({
-  brandingTag: (id: string) => `org-branding:${id}`,
-}))
+vi.mock('@/lib/services/org-invitation.service', () => ({ acceptOrgInvitation: vi.fn() }))
 
 process.env.CLERK_WEBHOOK_SECRET = 'test_secret'
 
 import { prisma } from '@/lib/prisma'
 import { deleteUserData, findDeletionBlockers, cancelTrainerBillingForDeletion } from '@/lib/services/user-deletion.service'
-import { revalidateTag } from 'next/cache'
 import { clerkClient } from '@clerk/nextjs/server'
-import { ensureMemberSubscription } from '@/lib/services/club-member.service'
-import { applyPendingAssignmentsForNewClient } from '@/lib/services/pending-program-assignment.service'
+import { acceptOrgInvitation } from '@/lib/services/org-invitation.service'
 import { cancelMemberBillingForDeletion } from '@/lib/services/member-billing.service'
 import { POST } from '../route'
 
@@ -56,8 +47,6 @@ const mockFindUnique = vi.mocked(prisma.user.findUnique)
 const mockAuditCreate = vi.mocked(prisma.auditLog.create)
 const mockDeleteUserData = vi.mocked(deleteUserData)
 const mockFindBlockers = vi.mocked(findDeletionBlockers)
-const mockOrgUpdateMany = vi.mocked(prisma.organization.updateMany)
-const mockRevalidateTag = vi.mocked(revalidateTag)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -233,36 +222,6 @@ describe('user.deleted webhook event', () => {
   })
 })
 
-describe('organization.updated webhook event', () => {
-  it('syncs the org name to the DB row via updateMany', async () => {
-    const res = await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: 'New Name' } }))
-
-    expect(res.status).toBe(200)
-    expect(mockOrgUpdateMany).toHaveBeenCalledWith({
-      where: { clerkOrgId: 'org_1' },
-      data: { name: 'New Name' },
-    })
-  })
-
-  it('expires the org branding cache tag after the rename (revalidateTag — updateTag throws in route handlers)', async () => {
-    await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: 'New Name' } }))
-
-    expect(mockRevalidateTag).toHaveBeenCalledWith('org-branding:org_1', 'max')
-    expect(mockOrgUpdateMany.mock.invocationCallOrder[0])
-      .toBeLessThan(mockRevalidateTag.mock.invocationCallOrder[0])
-  })
-
-  it('ignores events without a non-empty string name', async () => {
-    await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: '' } }))
-    await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: '   ' } }))
-    await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1' } }))
-    await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: 42 } }))
-
-    expect(mockOrgUpdateMany).not.toHaveBeenCalled()
-    expect(mockRevalidateTag).not.toHaveBeenCalled()
-  })
-})
-
 describe('user.updated webhook event', () => {
   it('syncs the primary email address, not the first one in the list', async () => {
     await POST(
@@ -287,159 +246,110 @@ describe('user.updated webhook event', () => {
   })
 })
 
-describe('organizationMembership.created webhook event (club backup path)', () => {
+describe('organizationMembership.created (TRANSITIONAL clerk-org-invites)', () => {
   const membershipEvent = {
     type: 'organizationMembership.created',
-    data: {
-      organization: { id: 'org_club' },
-      public_user_data: { user_id: 'clerk_1' },
-    },
+    data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_1' } },
   }
-
-  beforeEach(() => {
-    vi.mocked(clerkClient).mockResolvedValue({
-      users: {
-        getUser: vi.fn().mockResolvedValue({
-          emailAddresses: [{ id: 'e1', emailAddress: 'm@example.com' }],
-          primaryEmailAddressId: 'e1',
-          firstName: 'M',
-          lastName: 'Ember',
-          imageUrl: '',
-        }),
-      },
-      organizations: { getOrganizationInvitationList: vi.fn().mockResolvedValue({ data: [] }) },
-    } as never)
-    vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 'u1', role: 'CLIENT' } as never)
-    vi.mocked(prisma.user.findFirst).mockResolvedValue(null as never)
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never)
-  })
-
-  it('ensures a member subscription for a club org', async () => {
-    const org = { clerkOrgId: 'org_club', type: 'CLUB' }
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue(org as never)
-
-    const res = await POST(makeRequest(membershipEvent))
-
-    expect(res.status).toBe(200)
-    expect(ensureMemberSubscription).toHaveBeenCalledWith('u1', org)
-  })
-
-  it('does not touch subscriptions for a non-club org', async () => {
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: 'org_club', type: null } as never)
-
-    await POST(makeRequest(membershipEvent))
-
-    expect(ensureMemberSubscription).not.toHaveBeenCalled()
-  })
-})
-
-describe('organizationMembership.created never re-homes an existing account', () => {
-  const membershipEvent = {
-    type: 'organizationMembership.created',
-    data: { organization: { id: 'org_inviter' }, public_user_data: { user_id: 'clerk_1' } },
-  }
-
-  beforeEach(() => {
-    vi.mocked(clerkClient).mockResolvedValue({
-      users: {
-        getUser: vi.fn().mockResolvedValue({
-          emailAddresses: [{ id: 'e1', emailAddress: 'x@example.com' }],
-          primaryEmailAddressId: 'e1',
-          firstName: 'X',
-          lastName: 'Y',
-          imageUrl: '',
-          publicMetadata: {},
-        }),
-      },
-      organizations: { getOrganizationInvitationList: vi.fn().mockResolvedValue({ data: [] }) },
-    } as never)
-    vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 'u1', role: 'CLIENT' } as never)
-    vi.mocked(prisma.user.findFirst).mockResolvedValue(null as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue(null as never)
-  })
-
-  it.each([
-    ['a trainer of another org', { id: 'u1', role: 'TRAINER', clerkOrgId: 'org_other' }],
-    ['a trainer with no org', { id: 'u1', role: 'TRAINER', clerkOrgId: null }],
-    ['a client of another org', { id: 'u1', role: 'CLIENT', clerkOrgId: 'org_other' }],
-  ])('leaves %s where they are', async (_label, row) => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(row as never)
-
-    const res = await POST(makeRequest(membershipEvent))
-
-    expect(res.status).toBe(200)
-    expect(prisma.user.upsert).not.toHaveBeenCalled()
-    expect(applyPendingAssignmentsForNewClient).not.toHaveBeenCalled()
-    expect(ensureMemberSubscription).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['an org-less client', { id: 'u1', role: 'CLIENT', clerkOrgId: null }],
-    ['a client already in this org', { id: 'u1', role: 'CLIENT', clerkOrgId: 'org_inviter' }],
-    ['a brand-new user', null],
-  ])('links %s to the inviting org', async (_label, row) => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(row as never)
-
-    await POST(makeRequest(membershipEvent))
-
-    expect(prisma.user.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ clerkOrgId: 'org_inviter' }) })
-    )
-  })
-})
-
-describe('house coach events are ignored', () => {
-  const coachClerkUser = (publicMetadata: unknown) => ({
-    emailAddresses: [{ id: 'e1', emailAddress: 'house-coach+org_club@x.com' }],
+  const clerkUser = (publicMetadata: unknown = {}) => ({
+    emailAddresses: [
+      { id: 'e1', emailAddress: 'M@Example.com' },
+      { id: 'e2', emailAddress: 'other@example.com' },
+    ],
     primaryEmailAddressId: 'e1',
-    firstName: 'Coach',
-    lastName: 'Pine',
-    imageUrl: 'https://img.clerk.com/default.png',
     publicMetadata,
   })
 
   beforeEach(() => {
+    vi.mocked(clerkClient).mockResolvedValue({
+      users: { getUser: vi.fn().mockResolvedValue(clerkUser()) },
+    } as never)
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue(null as never)
   })
 
-  it('organizationMembership.created for a Clerk user flagged houseCoach creates nothing', async () => {
-    vi.mocked(clerkClient).mockResolvedValue({
-      users: { getUser: vi.fn().mockResolvedValue(coachClerkUser({ houseCoach: true })) },
-      organizations: { getOrganizationInvitationList: vi.fn() },
-    } as never)
+  it('accepts a matching copied invite', async () => {
+    vi.mocked(prisma.orgInvitation.findFirst).mockResolvedValue({ id: 'inv_1' } as never)
+    vi.mocked(acceptOrgInvitation).mockResolvedValue({ ok: true, userId: 'u1', onboarded: false })
 
-    const res = await POST(
-      makeRequest({
-        type: 'organizationMembership.created',
-        data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_hc' } },
-      })
-    )
+    const res = await POST(makeRequest(membershipEvent))
 
     expect(res.status).toBe(200)
-    expect(prisma.user.upsert).not.toHaveBeenCalled()
-    expect(prisma.user.updateMany).not.toHaveBeenCalled()
-    expect(ensureMemberSubscription).not.toHaveBeenCalled()
+    expect(prisma.orgInvitation.findFirst).toHaveBeenCalledWith({
+      where: {
+        clerkOrgId: 'org_club',
+        email: { in: ['m@example.com', 'other@example.com'] },
+        status: 'PENDING',
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+    expect(acceptOrgInvitation).toHaveBeenCalledWith({ invitationId: 'inv_1', clerkUserId: 'clerk_1' })
   })
 
-  it('organizationMembership.created is also ignored when only the DB link identifies the coach', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'u_hc', clerkOrgId: 'org_club' } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: 'org_club', houseCoachUserId: 'u_hc' } as never)
+  it('does nothing without a matching invite', async () => {
+    vi.mocked(prisma.orgInvitation.findFirst).mockResolvedValue(null as never)
+
+    const res = await POST(makeRequest(membershipEvent))
+
+    expect(res.status).toBe(200)
+    expect(acceptOrgInvitation).not.toHaveBeenCalled()
+    expect(prisma.user.upsert).not.toHaveBeenCalled()
+  })
+
+  it('acks 200 and warns when the invite is refused', async () => {
+    vi.mocked(prisma.orgInvitation.findFirst).mockResolvedValue({ id: 'inv_1' } as never)
+    vi.mocked(acceptOrgInvitation).mockResolvedValue({ ok: false, reason: 'email_mismatch' })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const res = await POST(makeRequest(membershipEvent))
+
+    expect(res.status).toBe(200)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('email_mismatch'))
+    warn.mockRestore()
+  })
+
+  it('ignores a Clerk user flagged houseCoach', async () => {
     vi.mocked(clerkClient).mockResolvedValue({
-      users: { getUser: vi.fn().mockResolvedValue(coachClerkUser({})) },
-      organizations: { getOrganizationInvitationList: vi.fn() },
+      users: { getUser: vi.fn().mockResolvedValue(clerkUser({ houseCoach: true })) },
     } as never)
 
-    await POST(
-      makeRequest({
-        type: 'organizationMembership.created',
-        data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_hc' } },
-      })
-    )
+    const res = await POST(makeRequest(membershipEvent))
 
-    expect(prisma.user.upsert).not.toHaveBeenCalled()
+    expect(res.status).toBe(200)
+    expect(prisma.orgInvitation.findFirst).not.toHaveBeenCalled()
+    expect(acceptOrgInvitation).not.toHaveBeenCalled()
   })
 
+  it('ignores a house coach identified only by the DB link', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'u_hc', clerkOrgId: 'org_club' } as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: 'org_club', houseCoachUserId: 'u_hc' } as never)
+
+    await POST(makeRequest(membershipEvent))
+
+    expect(acceptOrgInvitation).not.toHaveBeenCalled()
+  })
+})
+
+describe('removed Clerk org events no longer write', () => {
+  it('organization.updated does nothing', async () => {
+    const res = await POST(makeRequest({ type: 'organization.updated', data: { id: 'org_1', name: 'New Name' } }))
+    expect(res.status).toBe(200)
+    expect(prisma.organization.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('organizationMembership.deleted does nothing', async () => {
+    const res = await POST(
+      makeRequest({
+        type: 'organizationMembership.deleted',
+        data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_member' } },
+      })
+    )
+    expect(res.status).toBe(200)
+    expect(prisma.user.updateMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('house coach user.updated is ignored', () => {
   it('user.updated for a houseCoach user does not overwrite the row (image, email)', async () => {
     const res = await POST(
       makeRequest({
@@ -456,38 +366,5 @@ describe('house coach events are ignored', () => {
 
     expect(res.status).toBe(200)
     expect(prisma.user.updateMany).not.toHaveBeenCalled()
-  })
-
-  it('organizationMembership.deleted for the house coach does not null its clerkOrgId', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'u_hc', clerkOrgId: 'org_club' } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: 'org_club', houseCoachUserId: 'u_hc' } as never)
-
-    await POST(
-      makeRequest({
-        type: 'organizationMembership.deleted',
-        data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_hc' } },
-      })
-    )
-
-    expect(prisma.user.updateMany).not.toHaveBeenCalled()
-  })
-
-  it('organizationMembership.deleted for a normal member nulls its clerkOrgId', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'u_member', clerkOrgId: 'org_club' } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ clerkOrgId: 'org_club', houseCoachUserId: 'u_hc' } as never)
-
-    await POST(
-      makeRequest({
-        type: 'organizationMembership.deleted',
-        data: { organization: { id: 'org_club' }, public_user_data: { user_id: 'clerk_member' } },
-      })
-    )
-
-    // Scoped to the org whose membership ended, so a user on several Clerk
-    // orgs keeps the DB org they are actually on.
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { clerkId: 'clerk_member', clerkOrgId: 'org_club' },
-      data: { clerkOrgId: null },
-    })
   })
 })

@@ -1,12 +1,13 @@
 "use server";
 
 import { activeCallerOnly } from "@/lib/auth/active-user";
-import { auth, clerkClient } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { logAudit, deriveActorType, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
 import { checkClientLimit } from "@/lib/billing/client-limit";
 import { isSuperAdmin } from "@/lib/current-user";
+import { createOrgInvitation } from "@/lib/services/org-invitation.service";
 
 export interface InviteClientInput {
   email: string;
@@ -16,10 +17,9 @@ export interface InviteClientInput {
 }
 
 /**
- * Details captured at invite time and carried on the Clerk invitation's
- * `publicMetadata`, so the webhook can seed the client's `User` row with the
- * name/phone the trainer already knows rather than waiting for the client to
- * fill them in during onboarding.
+ * Shape of the invite-time details the Clerk invitation `publicMetadata` used
+ * to carry. No longer sent to Clerk (the DB invitation stores the profile), but
+ * still exported because the transitional webhook branch reads it.
  */
 export interface InviteClientMetadata {
   // Clerk types invitation metadata as an open JSON bag, so the index
@@ -57,13 +57,11 @@ export async function inviteClientAction(input: string | InviteClientInput) {
   const trimmedEmail = normalized.email.trim().toLowerCase();
   if (!trimmedEmail) return { success: false as const, error: "Email is required" };
 
-  const publicMetadata: InviteClientMetadata = {};
-  const firstName = optionalTrimmed(normalized.firstName);
-  const lastName = optionalTrimmed(normalized.lastName);
-  const phone = optionalTrimmed(normalized.phone);
-  if (firstName) publicMetadata.invitedFirstName = firstName;
-  if (lastName) publicMetadata.invitedLastName = lastName;
-  if (phone) publicMetadata.invitedPhone = phone;
+  const profile = {
+    firstName: optionalTrimmed(normalized.firstName),
+    lastName: optionalTrimmed(normalized.lastName),
+    phone: optionalTrimmed(normalized.phone),
+  };
 
   // Plan client cap (trainer orgs only; clubs and exempt accounts are uncapped).
   const limit = await checkClientLimit(dbUser, 1, { isAdmin: await isSuperAdmin() });
@@ -71,39 +69,30 @@ export async function inviteClientAction(input: string | InviteClientInput) {
     return { success: false as const, error: limit.error, code: "client_limit" as const, upgradeHref: limit.upgradeHref };
   }
 
+  let created: Awaited<ReturnType<typeof createOrgInvitation>>;
   try {
-    const client = await clerkClient();
-    await client.organizations.createOrganizationInvitation({
-      organizationId: dbUser.clerkOrgId,
-      inviterUserId: userId,
-      emailAddress: trimmedEmail,
-      role: "org:member",
-      redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/onboarding/client`,
-      ...(Object.keys(publicMetadata).length > 0 ? { publicMetadata } : {}),
-    });
-
-    await logAudit({
-      actorId: dbUser.id,
-      actorType: deriveActorType(dbUser),
-      actorName: `${dbUser.firstName} ${dbUser.lastName}`,
-      action: AUDIT_ACTIONS.USER_INVITED,
-      targetType: "User",
-      targetLabel: trimmedEmail,
+    created = await createOrgInvitation({
       orgId: dbUser.clerkOrgId,
+      email: trimmedEmail,
+      invitedBy: { id: dbUser.id, firstName: dbUser.firstName, lastName: dbUser.lastName },
+      profile,
     });
-
-    revalidatePath("/clients");
-    return { success: true as const, data: { email: trimmedEmail } };
   } catch (err: unknown) {
-    // Clerk errors have an `errors` array with the real messages
-    if (err && typeof err === "object" && "errors" in err) {
-      const clerkErrors = (err as { errors: Array<{ message: string; longMessage?: string }> }).errors;
-      const detail = clerkErrors.map((e) => e.longMessage ?? e.message).join("; ");
-      console.error("Clerk invitation error:", detail, clerkErrors);
-      return { success: false as const, error: detail || "Failed to send invitation" };
-    }
-    const message = err instanceof Error ? err.message : "Failed to send invitation";
     console.error("Failed to invite client:", err);
-    return { success: false as const, error: message };
+    return { success: false as const, error: err instanceof Error ? err.message : "Failed to send invitation" };
   }
+  if (!created.ok) return { success: false as const, error: created.message };
+
+  await logAudit({
+    actorId: dbUser.id,
+    actorType: deriveActorType(dbUser),
+    actorName: `${dbUser.firstName} ${dbUser.lastName}`,
+    action: AUDIT_ACTIONS.USER_INVITED,
+    targetType: "User",
+    targetLabel: trimmedEmail,
+    orgId: dbUser.clerkOrgId,
+  });
+
+  revalidatePath("/clients");
+  return { success: true as const, data: { email: trimmedEmail, emailSent: created.emailSent } };
 }

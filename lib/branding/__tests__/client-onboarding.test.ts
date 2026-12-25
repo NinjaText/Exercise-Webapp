@@ -6,15 +6,15 @@ describe("resolveClientOnboardingOrgId", () => {
     expect(resolveClientOnboardingOrgId({ clerkOrgId: "org_1" }, "org_2")).toBe("org_1");
   });
 
-  it("uses the DB user's clerkOrgId (even null) over the session claim", () => {
+  it("uses the DB user's clerkOrgId (even null) over the pending invite's org", () => {
     expect(resolveClientOnboardingOrgId({ clerkOrgId: null }, "org_2")).toBeNull();
   });
 
-  it("falls back to the session's orgId when there is no DB user yet", () => {
+  it("falls back to the pending invite's org when there is no DB user yet", () => {
     expect(resolveClientOnboardingOrgId(null, "org_2")).toBe("org_2");
   });
 
-  it("is null when neither a DB user nor a session orgId is available", () => {
+  it("is null when neither a DB user nor a pending invite is available", () => {
     expect(resolveClientOnboardingOrgId(null, null)).toBeNull();
   });
 });

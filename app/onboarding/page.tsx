@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { resolveBranding } from "@/lib/branding/resolve";
 import { toViewModel } from "@/lib/branding/types";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import type { User } from "@prisma/client";
 import { isBillingExempt } from "@/lib/billing/exempt";
 
@@ -17,7 +18,7 @@ async function needsTrainerSubscription(user: User): Promise<boolean> {
 }
 
 export default async function OnboardingPage() {
-  const { userId, orgId, orgRole } = await auth();
+  const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
   // If already onboarded, redirect to dashboard — unless a trainer's signup
@@ -26,9 +27,12 @@ export default async function OnboardingPage() {
   if (user?.onboarded && !(await needsTrainerSubscription(user))) redirect("/dashboard");
 
   // Clients never see the trainer form: an existing CLIENT row, or a new user
-  // who joined through an org invitation (member, not the org's creator).
+  // with a pending invitation (accept it first).
   if (user?.role === "CLIENT") redirect("/onboarding/client");
-  if (!user && orgId && orgRole !== "org:admin") redirect("/onboarding/client");
+  if (!user) {
+    const invite = await pendingInviteRedirect(userId);
+    if (invite) redirect(invite);
+  }
 
   // A new trainer has no org yet: product branding (no DB read).
   const branding = toViewModel(resolveBranding(null));

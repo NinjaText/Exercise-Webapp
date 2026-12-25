@@ -1,8 +1,8 @@
 "use server";
 
-import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { ORG_MEMBER_LIMIT } from "@/lib/clerk-org-limits";
+import { newOrgId } from "@/lib/orgs/org-id";
 import { redirect } from "next/navigation";
 import { stripe } from "@/lib/stripe";
 import { logUserAudit, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
@@ -14,6 +14,7 @@ import { START_PLAN_COOKIE, parseStartPlan } from "@/lib/billing/start-plan";
 import { createTrainerCheckoutSession } from "@/lib/services/stripe-billing.service";
 import { consentFieldsFromClerkUser, isProfessionalRole } from "@/lib/legal/consent";
 import { attributeReferralFromRequest } from "@/lib/referrals/attribution";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import type { User } from "@prisma/client";
 
 /** Sign-up consent to copy onto the User row, unless one is already recorded. */
@@ -39,7 +40,7 @@ export async function completeTrainerOnboarding(data: {
   /** The "I will not submit PHI without a BAA" clickwrap. */
   phiAttested: boolean;
 }) {
-  const { userId, orgId: sessionOrgId, orgRole } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
   if (!isProfessionalRole(data.professionalRole)) {
     return { success: false as const, error: "Choose your professional role." };
@@ -58,8 +59,8 @@ export async function completeTrainerOnboarding(data: {
     return { success: false as const, error: "This account already belongs to a club." };
   }
   // Never promote a client to trainer: an existing CLIENT row, or a new user
-  // who joined an org by invitation (Clerk member, not the org's creator).
-  if (existing?.role === "CLIENT" || (!existing && sessionOrgId && orgRole !== "org:admin")) {
+  // with a pending invitation to someone's org.
+  if (existing?.role === "CLIENT" || (!existing && (await pendingInviteRedirect(userId)))) {
     return { success: false as const, error: "This account is a client account." };
   }
   // Already set up: only a trainer whose signup never got its subscription
@@ -84,15 +85,9 @@ export async function completeTrainerOnboarding(data: {
     if (previousOrg) {
       orgId = previousOrg.clerkOrgId;
     } else {
-      const client = await clerkClient();
-      const org = await client.organizations.createOrganization({
-        name: organizationName,
-        createdBy: userId,
-        maxAllowedMemberships: ORG_MEMBER_LIMIT,
-      });
-      orgId = org.id;
+      orgId = newOrgId();
 
-      // The DB Organization row is the canonical org profile.
+      // The DB Organization row is the org; there is no Clerk organization.
       await prisma.organization.create({
         data: { clerkOrgId: orgId, name: organizationName },
       });
@@ -220,7 +215,7 @@ export async function completeClientOnboarding(data: {
   surgeryHistory?: string;
   occupation?: string;
 }) {
-  const { userId, orgId } = await auth();
+  const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Unauthorized" };
 
   const clerkUser = await currentUser();
@@ -247,8 +242,16 @@ export async function completeClientOnboarding(data: {
 
   const existingClient = await prisma.user.findUnique({
     where: { clerkId: userId },
-    select: { termsAcceptedAt: true },
+    select: { termsAcceptedAt: true, clerkOrgId: true },
   });
+  // Backstop: never create (or finish) an org-less client while an invitation
+  // is waiting; they accept it first.
+  if (!existingClient?.clerkOrgId) {
+    const redirectTo = await pendingInviteRedirect(userId);
+    if (redirectTo) {
+      return { success: false as const, error: "Please accept your invitation first.", redirectTo };
+    }
+  }
   const consent = pendingConsent(existingClient, clerkUser);
 
   const user = await prisma.user.upsert({
@@ -259,10 +262,8 @@ export async function completeClientOnboarding(data: {
       lastName: data.lastName,
       phone: data.phone ?? null,
       dateOfBirth: data.dateOfBirth ?? null,
-      // Keep the stored org when the session has no active org — club members
-      // and webhook-created clients already have the right clerkOrgId, and
-      // nulling it would detach them from their org and its billing.
-      ...(orgId ? { clerkOrgId: orgId } : {}),
+      // clerkOrgId is left as stored: club members and invite-created clients
+      // already have the right org, and nulling it would detach them.
       onboarded: true,
     },
     create: {
@@ -274,7 +275,7 @@ export async function completeClientOnboarding(data: {
       phone: data.phone ?? null,
       dateOfBirth: data.dateOfBirth ?? null,
       imageUrl: clerkUser.imageUrl,
-      clerkOrgId: orgId ?? null,
+      clerkOrgId: null,
       onboarded: true,
       ...consent,
     },

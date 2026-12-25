@@ -1,4 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
 import { requireRole } from "@/lib/current-user";
 import { getBusinessMetrics } from "@/lib/services/business-metrics.service";
 import {
@@ -18,17 +17,13 @@ import { DollarSign, UserPlus, Repeat, CalendarCheck, Package, Users, Building2 
  * Trainer-facing, organization-scoped business analytics.
  *
  * Distinct from the platform-wide super-admin analytics at /admin/analytics:
- * every figure here is scoped to the viewing trainer's Clerk organization.
+ * every figure here is scoped to the viewing trainer's organization.
  */
 export default async function AnalyticsPage() {
-  const [user, { orgId: sessionOrgId }] = await Promise.all([
-    requireRole("TRAINER"),
-    auth(),
-  ]);
+  const user = await requireRole("TRAINER");
 
-  // DB org first (a session can be switched to another org the user belongs to);
-  // the session org covers accounts created before Clerk Organizations were configured.
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  // Org membership lives on the DB user row (User.clerkOrgId).
+  const organizationOrgId = user.clerkOrgId ?? undefined;
 
   const metrics = await getBusinessMetrics({ orgId: organizationOrgId });
 

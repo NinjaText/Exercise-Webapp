@@ -126,18 +126,7 @@ describe('fulfillProgramPurchase', () => {
     expect(sendProgramWelcomeEmail).not.toHaveBeenCalled()
   })
 
-  it('skips adding org membership when the buyer already belongs to the seller org', async () => {
-    vi.mocked(prisma.user.findUnique).mockReset()
-    vi.mocked(prisma.user.findUnique)
-      .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any) // trainer lookup
-      .mockResolvedValue({ id: 'user_buyer', clerkId: 'clerk_x', role: 'CLIENT', clerkOrgId: 'org_jane', firstName: 'Pat' } as any) // buyer already in org_jane
-
-    await fulfillProgramPurchase(session)
-
-    expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled()
-  })
-
-  it('still adds org membership when an org-less CLIENT buys (and never touches role or clerkId)', async () => {
+  it('links an org-less CLIENT to the seller org in the DB only (never touches role or clerkId, no Clerk org call)', async () => {
     vi.mocked(prisma.user.findUnique).mockReset()
     vi.mocked(prisma.user.findUnique)
       .mockResolvedValueOnce({ id: 'trainer1', clerkOrgId: 'org_jane' } as any)
@@ -145,9 +134,7 @@ describe('fulfillProgramPurchase', () => {
 
     await fulfillProgramPurchase(session)
 
-    expect(clerkMocks.createOrganizationMembership).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_jane', userId: 'clerk_x' })
-    )
+    expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled()
     const upsert = vi.mocked(prisma.user.upsert).mock.calls[0][0]
     expect(upsert.update).toEqual({ clerkOrgId: 'org_jane', onboarded: true })
     expect(upsert.update).not.toHaveProperty('role')

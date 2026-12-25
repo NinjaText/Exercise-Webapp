@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import { escapeRegExp } from "@/lib/utils/regex";
 import { freeAccessKind, type FreeAccessKind } from "@/lib/billing/exempt";
 import type { BodyRegion } from "@prisma/client";
-import { clerkClient } from "@clerk/nextjs/server";
 import { subMonths, startOfMonth, endOfMonth, format } from "date-fns";
 
 export async function getPlatformStats() {
@@ -44,10 +43,12 @@ export async function getPlatformStats() {
   };
 }
 
-export async function listClerkOrganizations() {
-  const client = await clerkClient();
-  const { data } = await client.organizations.getOrganizationList({ limit: 100 });
-  return data.map((org) => ({ id: org.id, name: org.name }));
+export async function listOrganizations(): Promise<{ id: string; name: string }[]> {
+  const orgs = await prisma.organization.findMany({
+    select: { clerkOrgId: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  return orgs.map((org) => ({ id: org.clerkOrgId, name: org.name }));
 }
 
 export async function getUserGrowthData(months = 6) {

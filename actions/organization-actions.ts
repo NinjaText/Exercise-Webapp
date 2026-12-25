@@ -1,7 +1,7 @@
 "use server";
 
 import { activeCallerOnly } from "@/lib/auth/active-user";
-import { auth, clerkClient } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import type { Organization } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -90,14 +90,6 @@ export async function saveOrganizationProfile(input: OrganizationMetadata) {
       address: input.address ?? "",
       exerciseSourcePreference: normalizePreference(input.exerciseSourcePreference),
     });
-
-    // The DB is canonical; Clerk's org name is kept in sync best-effort only.
-    try {
-      const client = await clerkClient();
-      await client.organizations.updateOrganization(clerkOrgId, { name: afterRow.name });
-    } catch (err) {
-      console.error("Failed to sync organization name to Clerk:", err);
-    }
 
     // Both sides go through toMetadata so unset fields compare as "" and don't
     // register as spurious diffs.

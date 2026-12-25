@@ -4,14 +4,14 @@ const clerkMocks = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({
     id: "clerk_1", firstName: "Sam", lastName: "Lee", imageUrl: "",
     primaryEmailAddressId: "e1", emailAddresses: [{ id: "e1", emailAddress: "sam@example.com" }],
+    createdAt: 0,
   })),
-  getOrganizationMembershipList: vi.fn(async () => ({ data: [] })),
   createOrganizationMembership: vi.fn(async () => ({})),
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({
   clerkClient: vi.fn(async () => ({
-    users: { getUser: clerkMocks.getUser, getOrganizationMembershipList: clerkMocks.getOrganizationMembershipList },
+    users: { getUser: clerkMocks.getUser },
     organizations: { createOrganizationMembership: clerkMocks.createOrganizationMembership },
   })),
 }));
@@ -53,12 +53,10 @@ beforeEach(() => {
 });
 
 describe("enrollClubMember", () => {
-  it("creates the CLIENT, Clerk membership and a trial", async () => {
+  it("creates the CLIENT row and a trial without touching Clerk orgs", async () => {
     const res = await enrollClubMember({ clerkUserId: "clerk_1", club });
     expect(res).toEqual({ ok: true, userId: "u1" });
-    expect(clerkMocks.createOrganizationMembership).toHaveBeenCalledWith({
-      organizationId: "org_club", userId: "clerk_1", role: "org:member",
-    });
+    expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled();
     expect(prisma.user.upsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ role: "CLIENT", clerkOrgId: "org_club", email: "sam@example.com" }),
     }));
@@ -81,7 +79,6 @@ describe("enrollClubMember", () => {
 
   it("is idempotent for someone already in this club", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "u1", role: "CLIENT", clerkOrgId: "org_club" } as any);
-    clerkMocks.getOrganizationMembershipList.mockResolvedValueOnce({ data: [{ organization: { id: "org_club" } }] } as any);
     vi.mocked(prisma.memberSubscription.findUnique).mockResolvedValue({ id: "ms1" } as any);
     expect(await enrollClubMember({ clerkUserId: "clerk_1", club })).toEqual({ ok: true, userId: "u1" });
     expect(clerkMocks.createOrganizationMembership).not.toHaveBeenCalled();
@@ -101,7 +98,10 @@ describe("enrollClubMember upsert race", () => {
 
     expect(await enrollClubMember({ clerkUserId: "clerk_1", club })).toEqual({ ok: true, userId: "u7" });
     expect(prisma.user.findUnique).toHaveBeenLastCalledWith({ where: { clerkId: "clerk_1" } });
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { clerkId: "clerk_1" }, data: { clerkOrgId: "org_club" } });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { clerkId: "clerk_1" },
+      data: expect.objectContaining({ clerkOrgId: "org_club" }),
+    });
     expect(prisma.memberSubscription.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ userId: "u7", clerkOrgId: "org_club" }),
     });

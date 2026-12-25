@@ -20,7 +20,7 @@ export default async function ProgramBriefUploadPage({
 }: {
   searchParams: Promise<{ clientId?: string }>;
 }) {
-  const { userId, orgId: sessionOrgId } = await auth();
+  const { userId } = await auth();
 
   if (!userId) {
     redirect("/sign-in");
@@ -35,7 +35,7 @@ export default async function ProgramBriefUploadPage({
     redirect("/dashboard");
   }
 
-  const organizationOrgId = user.clerkOrgId ?? sessionOrgId ?? undefined;
+  const organizationOrgId = user.clerkOrgId ?? undefined;
 
   const { clientId } = await searchParams;
 

@@ -1,6 +1,7 @@
 import { clerkClient } from "@clerk/nextjs/server";
-import type { Organization, User } from "@prisma/client";
+import type { Organization } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { attachUserToOrg } from "@/lib/orgs/membership";
 import { duplicateProgram, assignProgram, assignOnDemandProgram } from "@/lib/services/program.service";
 import { requireHouseCoach } from "@/lib/services/house-coach.service";
 import { getOrgType } from "@/lib/org-capabilities";
@@ -13,14 +14,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type EnrollResult = { ok: true; userId: string } | { ok: false; reason: "other_account" };
 
-/** A trainer, or a client already attached to a different org. */
-function isOtherAccount(user: Pick<User, "role" | "clerkOrgId">, club: Organization): boolean {
-  return user.role === "TRAINER" || Boolean(user.clerkOrgId && user.clerkOrgId !== club.clerkOrgId);
-}
-
 /**
- * Adds a freshly signed-up (or returning) Clerk user to a club: Clerk
- * membership, CLIENT row, trial. Runs synchronously on /join/[slug]/complete so
+ * Adds a freshly signed-up (or returning) Clerk user to a club: CLIENT
+ * row, trial. Runs synchronously on /join/[slug]/complete so
  * the member never lands in the app before their row exists. Safe to repeat.
  *
  * A person belongs to exactly one org (User.clerkOrgId), so anyone already
@@ -29,53 +25,15 @@ function isOtherAccount(user: Pick<User, "role" | "clerkOrgId">, club: Organizat
  */
 export async function enrollClubMember(args: { clerkUserId: string; club: Organization }): Promise<EnrollResult> {
   const { clerkUserId, club } = args;
-  const existing = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
-  if (existing && isOtherAccount(existing, club)) {
-    return { ok: false, reason: "other_account" };
-  }
-
   const client = await clerkClient();
-  const memberships = await client.users.getOrganizationMembershipList({ userId: clerkUserId });
-  const alreadyMember = memberships.data.some((m) => m.organization.id === club.clerkOrgId);
-  if (!alreadyMember) {
-    await client.organizations.createOrganizationMembership({
-      organizationId: club.clerkOrgId,
-      userId: clerkUserId,
-      role: "org:member",
-    });
-  }
-
   const clerkUser = await client.users.getUser(clerkUserId);
-  const email =
-    clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ??
-    clerkUser.emailAddresses[0]?.emailAddress;
-  if (!email) throw new Error(`Clerk user ${clerkUserId} has no email`);
 
-  let user: { id: string };
-  try {
-    user = await prisma.user.upsert({
-      where: { clerkId: clerkUserId },
-      update: { clerkOrgId: club.clerkOrgId },
-      create: {
-        clerkId: clerkUserId,
-        email,
-        firstName: clerkUser.firstName ?? "",
-        lastName: clerkUser.lastName ?? "",
-        imageUrl: clerkUser.imageUrl,
-        role: "CLIENT",
-        clerkOrgId: club.clerkOrgId,
-        onboarded: false,
-      },
-    });
-  } catch (err) {
-    // Mongo upserts aren't atomic: the Clerk membership webhook can create the
-    // same clerkId between our find and insert. Re-read and carry on.
-    if ((err as { code?: string }).code !== "P2002") throw err;
-    const raced = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
-    if (!raced) throw err;
-    if (isOtherAccount(raced, club)) return { ok: false, reason: "other_account" };
-    user = await prisma.user.update({ where: { clerkId: clerkUserId }, data: { clerkOrgId: club.clerkOrgId } });
+  const attached = await attachUserToOrg({ clerkUser, orgId: club.clerkOrgId });
+  if (!attached.ok) {
+    if (attached.reason === "other_account") return { ok: false, reason: "other_account" };
+    throw new Error(`Clerk user ${clerkUserId} has no email`);
   }
+  const user = attached.user;
 
   await ensureMemberSubscription(user.id, club);
   return { ok: true, userId: user.id };

@@ -13,6 +13,7 @@ const clerkUserMocks = vi.hoisted(() => ({
 vi.mock("@clerk/nextjs/server", () => ({
   clerkClient: vi.fn(async () => ({ organizations: clerkMocks, users: clerkUserMocks })),
 }));
+vi.mock("@/lib/orgs/org-id", () => ({ newOrgId: () => "org_new" }));
 vi.mock("@/lib/stripe", () => ({
   stripe: {
     prices: { retrieve: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -155,9 +156,9 @@ describe("parseClubInput", () => {
 });
 
 describe("createClub", () => {
-  it("creates the Clerk org without createdBy and a CLUB row", async () => {
+  it("creates a CLUB row under an app-generated org id, with no Clerk org", async () => {
     const org = await createClub(parseClubInput(valid));
-    expect(clerkMocks.createOrganization).toHaveBeenCalledWith({ name: "Pine Valley CC", maxAllowedMemberships: 20 });
+    expect(clerkMocks.createOrganization).not.toHaveBeenCalled();
     expect(prisma.organization.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         clerkOrgId: "org_new", type: "CLUB", brandingEnabled: true, joinSlug: "pine-valley", trialDays: 14,
@@ -177,10 +178,11 @@ describe("createClub", () => {
     ] as any);
     await expect(createClub(parseClubInput(valid))).rejects.toMatchObject({ code: "starter_invalid" });
   });
-  it("deletes the Clerk org if the DB write fails", async () => {
+  it("makes no Clerk org calls if the DB write fails", async () => {
     vi.mocked(prisma.organization.create).mockRejectedValue(new Error("db down"));
     await expect(createClub(parseClubInput(valid))).rejects.toThrow("db down");
-    expect(clerkMocks.deleteOrganization).toHaveBeenCalledWith("org_new");
+    expect(clerkMocks.createOrganization).not.toHaveBeenCalled();
+    expect(clerkMocks.deleteOrganization).not.toHaveBeenCalled();
   });
   it("creates the house coach after the row and returns the reloaded org", async () => {
     const org = await createClub(parseClubInput(valid));
@@ -194,7 +196,7 @@ describe("createClub", () => {
     await createClub(parseClubInput(valid));
     expect(clerkMocks).not.toHaveProperty("createOrganizationInvitation");
   });
-  it("rolls back the DB row, house coach user and Clerk org when house coach creation fails", async () => {
+  it("rolls back the DB row and house coach user (no Clerk org) when house coach creation fails", async () => {
     vi.mocked(ensureHouseCoach).mockRejectedValueOnce(new Error("clerk down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(createClub(parseClubInput(valid))).rejects.toMatchObject({ code: "house_coach_failed" });
@@ -202,14 +204,14 @@ describe("createClub", () => {
     expect(clerkUserMocks.getUserList).toHaveBeenCalledWith({ externalId: ["house-coach:org_new"], limit: 1 });
     expect(clerkUserMocks.deleteUser).toHaveBeenCalledWith("user_hc");
     expect(prisma.user.deleteMany).toHaveBeenCalledWith({ where: { clerkOrgId: "org_new", role: "TRAINER" } });
-    expect(clerkMocks.deleteOrganization).toHaveBeenCalledWith("org_new");
+    expect(clerkMocks.deleteOrganization).not.toHaveBeenCalled();
   });
-  it("still deletes the Clerk org when the house coach user cleanup fails", async () => {
+  it("still rolls back the DB when the house coach user cleanup fails", async () => {
     vi.mocked(ensureHouseCoach).mockRejectedValueOnce(new Error("clerk down"));
     clerkUserMocks.getUserList.mockRejectedValueOnce(new Error("lookup failed"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(createClub(parseClubInput(valid))).rejects.toMatchObject({ code: "house_coach_failed" });
-    expect(clerkMocks.deleteOrganization).toHaveBeenCalledWith("org_new");
+    expect(prisma.organization.delete).toHaveBeenCalledWith({ where: { clerkOrgId: "org_new" } });
   });
   it("only allows Global starters on create (no house coach yet)", async () => {
     vi.mocked(prisma.program.findMany).mockResolvedValue([
@@ -255,7 +257,7 @@ describe("createClub prices", () => {
     expect(stripe.products.create).not.toHaveBeenCalled();
     expect(stripe.prices.create).not.toHaveBeenCalled();
   });
-  it("deletes the Clerk org and archives the membership price when the coaching price fails", async () => {
+  it("archives the membership price (no Clerk org involved) when the coaching price fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(stripe.prices.create).mockImplementation((async (p: any) => {
       if (p.metadata.kind === "coaching") throw outage;
@@ -267,7 +269,7 @@ describe("createClub prices", () => {
     expect(stripe.prices.update).toHaveBeenCalledWith("price_new_membership", { active: false });
     expect(stripe.products.update).toHaveBeenCalledWith("prod_membership", { active: false });
     expect(stripe.products.update).toHaveBeenCalledWith("prod_coaching", { active: false });
-    expect(clerkMocks.deleteOrganization).toHaveBeenCalledWith("org_new");
+    expect(clerkMocks.deleteOrganization).not.toHaveBeenCalled();
     expect(prisma.organization.create).not.toHaveBeenCalled();
   });
   it("archives the created prices and products when the DB write fails", async () => {
@@ -278,7 +280,7 @@ describe("createClub prices", () => {
       ["price_new_coaching_2", { active: false }],
     ]);
     expect(vi.mocked(stripe.products.update).mock.calls.map((c) => c[0])).toEqual(["prod_membership", "prod_coaching"]);
-    expect(clerkMocks.deleteOrganization).toHaveBeenCalledWith("org_new");
+    expect(clerkMocks.deleteOrganization).not.toHaveBeenCalled();
   });
   it("archives the created prices when house coach creation fails", async () => {
     vi.mocked(ensureHouseCoach).mockRejectedValueOnce(new Error("clerk down"));
@@ -286,13 +288,6 @@ describe("createClub prices", () => {
     await expect(createClub(parseClubInput(valid))).rejects.toMatchObject({ code: "house_coach_failed" });
     expect(stripe.prices.update).toHaveBeenCalledWith("price_new_membership_1", { active: false });
     expect(stripe.products.update).toHaveBeenCalledWith("prod_membership", { active: false });
-  });
-  it("logs (doesn't swallow) a failed Clerk org rollback", async () => {
-    vi.mocked(prisma.organization.create).mockRejectedValue(new Error("db down"));
-    clerkMocks.deleteOrganization.mockRejectedValueOnce(new Error("clerk down"));
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(createClub(parseClubInput(valid))).rejects.toThrow("db down");
-    expect(spy).toHaveBeenCalledWith(expect.stringContaining("Clerk org"), "org_new", expect.any(Error));
   });
   it("does not archive anything on success", async () => {
     await createClub(parseClubInput({ ...valid, coachingAmount: "30" }));

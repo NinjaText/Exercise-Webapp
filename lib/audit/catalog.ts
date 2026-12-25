@@ -39,6 +39,7 @@ export const AUDIT_ACTION_CATALOG = {
 
   USER_INVITED: { label: "Invited user", category: "USERS", tone: "success" },
   USER_INVITE_REVOKED: { label: "Revoked invitation", category: "USERS", tone: "danger" },
+  USER_INVITE_ACCEPTED: { label: "Accepted invitation", category: "USERS", tone: "success" },
   USER_DEACTIVATED: { label: "Deactivated user", category: "USERS", tone: "danger" },
   USER_REACTIVATED: { label: "Reactivated user", category: "USERS", tone: "success" },
   USER_FREE_ACCESS_GRANTED: { label: "Gave free access", category: "USERS", tone: "info" },

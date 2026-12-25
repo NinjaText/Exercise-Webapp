@@ -4,19 +4,21 @@ import { redirect } from "next/navigation";
 import type { User } from "@prisma/client";
 import { isStaleHouseCoach } from "@/lib/clubs/house-coach-guard";
 import { isSuperAdminEmail } from "@/lib/auth/super-admin-emails";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { touchLastActive } from "@/lib/activity/last-active";
 
 export async function getCurrentUser(): Promise<User> {
-  const { userId, orgId, sessionClaims } = await auth();
+  const { userId, sessionClaims } = await auth();
   if (!userId) redirect("/sign-in");
 
-  let user = await prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { clerkId: userId },
   });
 
   if (!user) {
-    // New Clerk user: orgId present = came via org invitation = client path
-    if (orgId) redirect("/onboarding/client");
+    // New Clerk user with a pending invitation: accept it first (client path).
+    const invite = await pendingInviteRedirect(userId);
+    if (invite) redirect(invite);
     redirect("/onboarding");
   }
 
@@ -24,16 +26,6 @@ export async function getCurrentUser(): Promise<User> {
 
   // Backstop for the proxy guard (spec H9).
   if (await isStaleHouseCoach(user, sessionClaims)) redirect("/club-session/ended");
-
-  // Auto-sync clerkOrgId from the live Clerk session into the DB.
-  // This handles accounts created before Clerk Organizations were configured —
-  // the DB field stays null until the user logs in again, at which point it's fixed.
-  if (orgId && !user.clerkOrgId) {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { clerkOrgId: orgId },
-    });
-  }
 
   if (!user.onboarded) {
     if (user.role === "CLIENT") redirect("/onboarding/client");

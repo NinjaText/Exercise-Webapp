@@ -1,37 +1,22 @@
-import { clerkClient } from "@clerk/nextjs/server";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ClubError } from "@/lib/services/club-error";
 import { nullOrUnset } from "@/lib/db/mongo-null";
 
-function isNotFoundError(err: unknown): boolean {
-  const e = err as { status?: number; errors?: { code?: string }[] } | null;
-  return e?.status === 404 || !!e?.errors?.some((x) => x.code === "resource_not_found");
-}
-
 /**
- * Removes a trainer from their org. The membership webhook also nulls
- * `clerkOrgId`; doing it here too means the org reads as trainer-less at once.
+ * Removes a trainer from their org.
  * The account is also deactivated: the removed trainer still owns the org's
  * programs until ownership is transferred, so they must not keep working
  * through program actions in the meantime.
  */
 export async function removeOrgTrainer(clerkOrgId: string, trainer: User): Promise<void> {
-  const client = await clerkClient();
-  try {
-    await client.organizations.deleteOrganizationMembership({ organizationId: clerkOrgId, userId: trainer.clerkId });
-  } catch (err) {
-    // Already gone (e.g. a prior partial run): still deactivate the DB row below.
-    if (!isNotFoundError(err)) throw err;
-  }
   try {
     await prisma.user.update({ where: { id: trainer.id }, data: { clerkOrgId: null, isActive: false } });
   } catch (err) {
-    // The Clerk membership is already gone; the caller must know the DB row is stale.
-    console.error("Trainer removed in Clerk but the DB update failed:", { clerkOrgId, trainerId: trainer.id }, err);
+    console.error("Removing the trainer from the org failed:", { clerkOrgId, trainerId: trainer.id }, err);
     throw new ClubError(
       "trainer_remove_failed",
-      "The trainer was removed from the org in Clerk, but their account record could not be updated. Check the account in the database."
+      "The trainer's account record could not be updated. Check the account in the database."
     );
   }
 }

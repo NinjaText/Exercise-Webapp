@@ -31,26 +31,18 @@ beforeEach(() => {
 
 describe("removeOrgTrainer", () => {
   const trainer = { id: "t1", clerkId: "clerk_t" } as any;
-  it("deletes the trainer's Clerk membership and detaches their row", async () => {
+  it("detaches and deactivates their row without any Clerk org call", async () => {
     await removeOrgTrainer("org_club", trainer);
-    expect(clerk.deleteOrganizationMembership).toHaveBeenCalledWith({ organizationId: "org_club", userId: "clerk_t" });
+    expect(clerk.deleteOrganizationMembership).not.toHaveBeenCalled();
     expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { clerkOrgId: null, isActive: false } });
   });
-  it("still deactivates the row when the Clerk membership is already gone (404)", async () => {
-    clerk.deleteOrganizationMembership.mockRejectedValueOnce({ status: 404, errors: [{ code: "resource_not_found" }] });
-    await removeOrgTrainer("org_club", trainer);
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { clerkOrgId: null, isActive: false } });
-  });
-  it("rethrows other Clerk failures without touching the row", async () => {
-    clerk.deleteOrganizationMembership.mockRejectedValueOnce({ status: 500 });
-    await expect(removeOrgTrainer("org_club", trainer)).rejects.toMatchObject({ status: 500 });
-    expect(prisma.user.update).not.toHaveBeenCalled();
-  });
-  it("throws a ClubError when the DB update fails after the Clerk delete", async () => {
+  it("throws a ClubError when the DB update fails", async () => {
     vi.mocked(prisma.user.update).mockRejectedValueOnce(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(removeOrgTrainer("org_club", trainer)).rejects.toMatchObject({ code: "trainer_remove_failed" });
-    expect(clerk.deleteOrganizationMembership).toHaveBeenCalled();
+    await expect(removeOrgTrainer("org_club", trainer)).rejects.toMatchObject({
+      code: "trainer_remove_failed",
+      message: expect.not.stringContaining("Clerk"),
+    });
   });
 });
 

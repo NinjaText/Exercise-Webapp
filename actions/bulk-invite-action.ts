@@ -1,13 +1,14 @@
 "use server";
 
 import { activeCallerOnly } from "@/lib/auth/active-user";
-import { auth, clerkClient } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/current-user";
 import { revalidatePath } from "next/cache";
 import { logAudit, deriveActorType, AUDIT_ACTIONS } from "@/lib/services/audit-log.service";
 import { checkClientLimit } from "@/lib/billing/client-limit";
 import { isSuperAdmin } from "@/lib/current-user";
+import { createOrgInvitation } from "@/lib/services/org-invitation.service";
 
 export interface InviteEmailResult {
   email: string;
@@ -57,8 +58,8 @@ export async function bulkInviteAction(
     trainerCaller = dbUser;
   }
 
-  const uniqueEmails = [...new Set(emails)];
-  const client = await clerkClient();
+  // Normalize before de-duplicating so "A@x.com" and "a@x.com" are one invite.
+  const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const results: InviteEmailResult[] = [];
 
   // Plan client cap: invite as many as fit, refuse the rest with the reason.
@@ -78,36 +79,33 @@ export async function bulkInviteAction(
       results.push({ email, success: false, error: limitError });
       continue;
     }
+    let created: Awaited<ReturnType<typeof createOrgInvitation>>;
     try {
-      await client.organizations.createOrganizationInvitation({
-        organizationId: orgId,
-        inviterUserId: userId,
-        emailAddress: email,
-        role: "org:member",
-        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/onboarding/client`,
-      });
-      results.push({ email, success: true });
-      seatsLeft -= 1;
-
-      await logAudit({
-        actorId: actorUser.id,
-        actorType: isAdmin ? "SUPER_ADMIN" : deriveActorType(actorUser),
-        actorName: `${actorUser.firstName} ${actorUser.lastName}`,
-        action: AUDIT_ACTIONS.USER_INVITED,
-        targetType: "User",
-        targetLabel: email,
+      created = await createOrgInvitation({
         orgId,
+        email,
+        invitedBy: { id: actorUser.id, firstName: actorUser.firstName, lastName: actorUser.lastName },
       });
     } catch (err: unknown) {
-      let message = "Failed to send invitation";
-      if (err && typeof err === "object" && "errors" in err) {
-        const clerkErrors = (err as { errors: Array<{ message: string; longMessage?: string }> }).errors;
-        message = clerkErrors.map((e) => e.longMessage ?? e.message).join("; ");
-      } else if (err instanceof Error) {
-        message = err.message;
-      }
-      results.push({ email, success: false, error: message });
+      results.push({ email, success: false, error: err instanceof Error ? err.message : "Failed to send invitation" });
+      continue;
     }
+    if (!created.ok) {
+      results.push({ email, success: false, error: created.message });
+      continue;
+    }
+    results.push({ email, success: true });
+    seatsLeft -= 1;
+
+    await logAudit({
+      actorId: actorUser.id,
+      actorType: isAdmin ? "SUPER_ADMIN" : deriveActorType(actorUser),
+      actorName: `${actorUser.firstName} ${actorUser.lastName}`,
+      action: AUDIT_ACTIONS.USER_INVITED,
+      targetType: "User",
+      targetLabel: email,
+      orgId,
+    });
   }
 
   revalidatePath(isAdmin ? "/admin/users" : "/clients");

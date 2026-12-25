@@ -1,5 +1,5 @@
 import { requireSuperAdmin } from "@/lib/current-user";
-import { listClerkOrganizations } from "@/lib/services/admin.service";
+import { listOrganizations } from "@/lib/services/admin.service";
 import { GlobalGenerateWrapper } from "./global-generate-wrapper";
 import { PageShell } from "@/components/shared/page-shell";
 import { PageHeader } from "@/components/shared/page-header";
@@ -8,7 +8,7 @@ export const metadata = { title: "Generate global program" };
 
 export default async function AdminGenerateGlobalProgramPage() {
   await requireSuperAdmin();
-  const clinics = await listClerkOrganizations();
+  const clinics = await listOrganizations();
 
   return (
     <PageShell>

@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@clerk/nextjs/server";
 import { getCurrentUser, isSuperAdmin } from "@/lib/current-user";
 import { canEditExercise } from "@/components/exercises/exercise-grid";
 import { getExerciseById } from "@/lib/services/exercise.service";
@@ -21,9 +20,8 @@ interface Props {
 
 export default async function ExerciseDetailPage({ params }: Props) {
   const { id } = await params;
-  const [user, { orgId: sessionOrgId }, admin, exercise] = await Promise.all([
+  const [user, admin, exercise] = await Promise.all([
     getCurrentUser(),
-    auth(),
     isSuperAdmin(),
     getExerciseById(id),
   ]);
@@ -37,7 +35,7 @@ export default async function ExerciseDetailPage({ params }: Props) {
   // their own organization's exercises.
   const canEdit =
     user.role === "TRAINER" &&
-    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: sessionOrgId ?? user.clerkOrgId });
+    canEditExercise(exercise, { isSuperAdmin: admin, organizationId: user.clerkOrgId });
 
   return (
     <PageShell>

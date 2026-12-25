@@ -37,18 +37,13 @@ export function houseCoachEmail(clerkOrgId: string): string {
   return `house-coach+${clerkOrgId.toLowerCase()}@${senderDomain()}`;
 }
 
-function isAlreadyMemberError(err: unknown): boolean {
-  const errors = (err as { errors?: { code?: string }[] } | null)?.errors;
-  return !!errors?.some((e) => e.code === "already_a_member_in_organization");
-}
-
 function clubLogoUrl(org: Organization): string | null {
   return org.brandMarkUrl ?? org.brandLogoOnLightUrl ?? null;
 }
 
 /**
  * Idempotent: creates (or finishes creating) the club's house coach: Clerk user,
- * DB user, org membership and the `houseCoachUserId` link.
+ * DB user (in the org) and the `houseCoachUserId` link.
  */
 export async function ensureHouseCoach(org: Organization): Promise<User> {
   if (getOrgType(org) !== "CLUB") throw new ClubError("not_found", "Not a club.");
@@ -82,15 +77,6 @@ export async function ensureHouseCoach(org: Organization): Promise<User> {
       onboarded: true,
     },
   });
-  try {
-    await client.organizations.createOrganizationMembership({
-      organizationId: org.clerkOrgId,
-      userId: clerkUser.id,
-      role: "org:admin",
-    });
-  } catch (err) {
-    if (!isAlreadyMemberError(err)) throw err;
-  }
   await prisma.organization.update({ where: { id: org.id }, data: { houseCoachUserId: user.id } });
   return user;
 }

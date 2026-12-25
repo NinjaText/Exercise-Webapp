@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/services/audit-log.service", () => ({ logUserAudit: vi.fn(), AUDIT_ACTIONS: {} }));
+vi.mock("@/lib/orgs/pending-invite-redirect", () => ({ pendingInviteRedirect: vi.fn() }));
 vi.mock("@/lib/stripe", () => ({ stripe: { customers: stripeCustomers } }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
@@ -36,6 +37,7 @@ vi.mock("@/lib/services/stripe-billing.service", () => ({ createTrainerCheckoutS
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { pendingInviteRedirect } from "@/lib/orgs/pending-invite-redirect";
 import { getCapabilitiesForUser } from "@/lib/org-capabilities.server";
 import { getUserCapabilities } from "@/lib/org-capabilities";
 import { completeTrainerOnboarding } from "../onboarding-actions";
@@ -54,6 +56,7 @@ beforeEach(() => {
   vi.mocked(auth).mockResolvedValue({ userId: "clerk_1", orgId: null } as any);
   vi.mocked(currentUser).mockResolvedValue({ emailAddresses: [{ emailAddress: "a@x.com" }], imageUrl: "" } as any);
   vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+  vi.mocked(pendingInviteRedirect).mockResolvedValue(null);
   vi.mocked(prisma.user.upsert).mockResolvedValue({ id: "u1" } as any);
   vi.mocked(prisma.organization.findUnique).mockResolvedValue(null);
   vi.mocked(prisma.trainerSubscription.findUnique).mockResolvedValue(null);

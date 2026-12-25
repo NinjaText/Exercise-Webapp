@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn().mockResolvedValue({ userId: 'clerk_1' }),
-  clerkClient: vi.fn().mockResolvedValue({
-    organizations: { createOrganizationInvitation: vi.fn().mockResolvedValue({}) },
-  }),
+}))
+vi.mock('@/lib/services/org-invitation.service', () => ({
+  createOrgInvitation: vi.fn(async () => ({ ok: true, invitation: { id: 'inv_1' }, emailSent: true })),
 }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
@@ -31,15 +31,23 @@ vi.mock('@/lib/services/audit-log.service', () => ({
 import { logAudit } from '@/lib/services/audit-log.service'
 import { inviteClientAction } from '../invite-client-action'
 import { checkClientLimit } from '@/lib/billing/client-limit'
-import { clerkClient } from '@clerk/nextjs/server'
+import { createOrgInvitation } from '@/lib/services/org-invitation.service'
 
 const mockLogAudit = vi.mocked(logAudit)
 
 beforeEach(() => vi.clearAllMocks())
 
-it('logs USER_INVITED on a successful invite', async () => {
-  const result = await inviteClientAction('client@example.com')
-  expect(result.success).toBe(true)
+it('creates a DB invitation with profile + inviter and logs USER_INVITED', async () => {
+  const result = await inviteClientAction({
+    email: ' Client@Example.com ', firstName: ' Cy ', lastName: '', phone: '555',
+  })
+  expect(result).toMatchObject({ success: true, data: { email: 'client@example.com' } })
+  expect(createOrgInvitation).toHaveBeenCalledWith({
+    orgId: 'org_1',
+    email: 'client@example.com',
+    invitedBy: { id: 'trainer_1', firstName: 'Jane', lastName: 'Doe' },
+    profile: { firstName: 'Cy', lastName: undefined, phone: '555' },
+  })
   expect(mockLogAudit).toHaveBeenCalledWith(expect.objectContaining({
     action: 'USER_INVITED',
     orgId: 'org_1',
@@ -47,14 +55,22 @@ it('logs USER_INVITED on a successful invite', async () => {
   }))
 })
 
-it('refuses past the plan client limit without calling Clerk', async () => {
+it('surfaces the service error message and skips the audit', async () => {
+  vi.mocked(createOrgInvitation).mockResolvedValueOnce({
+    ok: false, error: 'already_member', message: 'This person is already a member.',
+  })
+  const result = await inviteClientAction('client@example.com')
+  expect(result).toEqual({ success: false, error: 'This person is already a member.' })
+  expect(mockLogAudit).not.toHaveBeenCalled()
+})
+
+it('refuses past the plan client limit without creating an invitation', async () => {
   vi.mocked(checkClientLimit).mockResolvedValueOnce({
     ok: false, limit: 10, used: 10, remaining: 0, plan: 'STARTER',
     error: 'Your Starter plan includes up to 10 active clients', upgradeHref: '/settings/billing',
   })
-  const client = await clerkClient()
   const result = await inviteClientAction('client@example.com')
   expect(result).toMatchObject({ success: false, code: 'client_limit', upgradeHref: '/settings/billing' })
-  expect(client.organizations.createOrganizationInvitation).not.toHaveBeenCalled()
+  expect(createOrgInvitation).not.toHaveBeenCalled()
   expect(mockLogAudit).not.toHaveBeenCalled()
 })

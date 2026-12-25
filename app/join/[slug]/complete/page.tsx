@@ -18,7 +18,7 @@ import { BrandStyle } from "@/components/branding/brand-style";
 import { getOrgBranding } from "@/lib/services/branding.service";
 import type { ResolvedBranding } from "@/lib/branding/types";
 import { toViewModel } from "@/lib/branding/types";
-import { ActivateOrg } from "./activate-org";
+import { HardNavigate } from "./hard-navigate";
 
 function JoinStatusShell({
   branding, headline, subhead, children,
@@ -108,5 +108,6 @@ export default async function JoinCompletePage({ params }: { params: Promise<{ s
     const sub = await prisma.memberSubscription.findUnique({ where: { userId: memberId } });
     if (awaitingFirstCheckout(sub)) next = `/join/${slug}/checkout`;
   }
-  return <ActivateOrg organizationId={club.clerkOrgId} next={next} />;
+  // The hop to `next` happens on the client (see HardNavigate).
+  return <HardNavigate href={next} />;
 }
